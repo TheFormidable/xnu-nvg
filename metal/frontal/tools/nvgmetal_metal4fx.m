@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* GPU probe of MetalFX over NVGMetal's Metal 4 layer (docs/METAL4.md), macOS 26. Checked: the temporal scaler of
  * MTL4FX that NVGMetal serves with DLSS, its denoised scaler over DLSS Ray Reconstruction, and its frame interpolator over DLSS Frame Generation (not validated yet: the
- * probe sets NVGMETAL_MFX_PROBE=1, without which it is not hooked), both encoded in MTL4 command buffers. Told only ("apple" lines, no verdict):
+ * probe clears NVGMETAL_MFX_PROBE: what is measured is what apps get), both encoded in MTL4 command buffers. Told only ("apple" lines, no verdict):
  * Apple's spatial scaler, which NVGMetal does not serve, as the device is and with MTLGPUFamilyMetal4 claimed in this
  * process alone (the device does not claim it). Usage:
  *   nvgmetal_metal4fx [NVGMetal.bundle]   (none: the installed device) */
@@ -113,15 +113,18 @@ static BOOL temporal(id<MTL4Compiler> comp)
 }
 
 /* a bright square moving 32 pixels a frame over a dark ground: the generated frame has it halfway, which neither of the
- * two frames nor a blend of them does */
+ * two frames nor a blend of them does. Variants: moving down, motion in other units (motionVectorScale), depth not
+ * reversed, and a UI texture (half transparent, premultiplied) the colour holds or does not hold */
 enum { FW = 640, FH = 360, SQ = 64, STEP = 32 };
-static BOOL framegen(id<MTL4Compiler> comp)
+struct fg_case { const char *name; int down, reversed, ui, composited; float scale; };
+static BOOL framegen(id<MTL4Compiler> comp, struct fg_case c)
 {
     MTLFXFrameInterpolatorDescriptor *d = [MTLFXFrameInterpolatorDescriptor new];
     d.inputWidth = d.outputWidth = FW; d.inputHeight = d.outputHeight = FH;
     d.colorTextureFormat = d.outputTextureFormat = MTLPixelFormatRGBA8Unorm;
     d.depthTextureFormat = MTLPixelFormatDepth32Float;
     d.motionTextureFormat = MTLPixelFormatRG16Float;
+    d.uiTextureFormat = c.ui ? MTLPixelFormatRGBA8Unorm : MTLPixelFormatInvalid;
     printf("framegen: supportsDevice %d, supportsMetal4FX %d\n", (int)[MTLFXFrameInterpolatorDescriptor supportsDevice:dev],
            (int)[MTLFXFrameInterpolatorDescriptor supportsMetal4FX:dev]);
     id<MTL4FXFrameInterpolator> g = [d newFrameInterpolatorWithDevice:dev compiler:comp];
@@ -138,16 +141,25 @@ static BOOL framegen(id<MTL4Compiler> comp)
     id<MTLBuffer> mbuf = [dev newBufferWithLength:FW * FH * 4 options:shared], back = [dev newBufferWithLength:FW * FH * 4 options:shared];
     id<MTLFence> fence = [dev newFence];
     g.fence = fence;
-    const int y0 = (FH - SQ) / 2;
+    id<MTLTexture> ui = c.ui ? texture(MTLPixelFormatRGBA8Unorm, FW, FH, MTLTextureUsageShaderRead) : nil;
+    id<MTLBuffer> ubuf = c.ui ? [dev newBufferWithLength:FW * FH * 4 options:shared] : nil;
+    const int ux = 400, uy = 40;   /* a 64x40 block of half-transparent red, premultiplied: (80,0,0,80) */
+    if (c.ui) {
+        memset(ubuf.contents, 0, FW * FH * 4);
+        for (int y = uy; y < uy + 40; y++)
+            for (int x = ux; x < ux + 64; x++) ((uint32_t *)ubuf.contents)[y * FW + x] = 0x80000080u;
+    }
     for (int f = 0; f < 4; f++) {
-        const int x0 = 36 + STEP * f;
+        const int along = 36 + STEP * f, x0 = c.down ? (FW - SQ) / 2 : along, y0 = c.down ? along : (FH - SQ) / 2;
         for (int y = 0; y < FH; y++)
             for (int x = 0; x < FW; x++) {
                 const int in = x >= x0 && x < x0 + SQ && y >= y0 && y < y0 + SQ, i = y * FW + x;
-                ((uint32_t *)cbuf.contents)[i] = in ? 0xffccccccu : 0xff333333u;
-                ((float *)zbuf.contents)[i] = in ? 0.5f : 0.1f;   /* reversed: nearer is larger */
+                uint32_t px = in ? 0xffccccccu : 0xff333333u;
+                if (c.composited && x >= ux && x < ux + 64 && y >= uy && y < uy + 40) px = 0xff1a1a9au;   /* the UI over the ground */
+                ((uint32_t *)cbuf.contents)[i] = px;
+                ((float *)zbuf.contents)[i] = c.reversed ? (in ? 0.5f : 0.1f) : (in ? 0.5f : 0.9f);
                 float16_t *m = (float16_t *)mbuf.contents + i * 2;
-                m[0] = in ? -STEP : 0; m[1] = 0;
+                m[0] = in && !c.down ? -STEP / c.scale : 0; m[1] = in && c.down ? -STEP / c.scale : 0;
             }
         id<MTLTexture> now = color[f & 1], before = color[!(f & 1)];
         [cb beginCommandBufferWithAllocator:alloc];
@@ -158,11 +170,13 @@ static BOOL framegen(id<MTL4Compiler> comp)
              destinationOrigin:MTLOriginMake(0, 0, 0)];
         };
         up(cbuf, now); up(zbuf, depth); up(mbuf, motion);
+        if (c.ui) up(ubuf, ui);
         [ce updateFence:fence afterEncoderStages:MTLStageBlit];
         [ce endEncoding];
         if (f) {
             g.colorTexture = now; g.prevColorTexture = before; g.depthTexture = depth; g.motionTexture = motion; g.outputTexture = out;
-            g.motionVectorScaleX = 1; g.motionVectorScaleY = 1; g.depthReversed = YES; g.shouldResetHistory = NO;
+            g.motionVectorScaleX = c.scale; g.motionVectorScaleY = c.scale; g.depthReversed = c.reversed; g.shouldResetHistory = NO;
+            g.uiTexture = ui; g.uiTextureComposited = c.composited;
             g.nearPlane = 0.1f; g.farPlane = 1000; g.fieldOfView = 60; g.aspectRatio = (float)FW / FH; g.deltaTime = 1.0f / 60;
             [g encodeToCommandBuffer:cb];
             ce = [cb computeCommandEncoder];
@@ -173,15 +187,21 @@ static BOOL framegen(id<MTL4Compiler> comp)
         }
         if (!commit()) return NO;
     }
-    /* the last pair: the square from x 100 to 132, so halfway from 116 to 180 */
-    const int xs[4] = { 105, 120, 175, 190 }, want[4] = { 0x33, 0xcc, 0xcc, 0x33 };
+    /* the last pair: the square from 100 to 132 along its way, so halfway from 116 to 180 */
+    const int at[4] = { 105, 120, 175, 190 }, want[4] = { 0x33, 0xcc, 0xcc, 0x33 };
+    const uint8_t *o = back.contents;
     int got[4];
     BOOL ok = YES;
     for (int i = 0; i < 4; i++) {
-        got[i] = ((const uint8_t *)back.contents)[((FH / 2) * FW + xs[i]) * 4];
+        got[i] = o[(c.down ? at[i] * FW + FW / 2 : (FH / 2) * FW + at[i]) * 4];
         ok = ok && abs(got[i] - want[i]) <= 40;
     }
-    printf("framegen: x105 %02x, x120 %02x, x175 %02x, x190 %02x (halfway: 33 cc cc 33)\n", got[0], got[1], got[2], got[3]);
+    printf("framegen %s: %02x %02x %02x %02x (halfway: 33 cc cc 33)\n", c.name, got[0], got[1], got[2], got[3]);
+    if (c.ui) {
+        const uint8_t *u = o + ((uy + 20) * FW + ux + 32) * 4;
+        printf("framegen %s: UI pixel %02x %02x (want 9a 1a)\n", c.name, u[0], u[1]);
+        ok = ok && abs(u[0] - 0x9a) <= 24 && abs(u[1] - 0x1a) <= 24;
+    }
     return ok;
 }
 
@@ -333,7 +353,7 @@ static BOOL family_with_metal4(id self, SEL sel, MTLGPUFamily f) { return (NSInt
 
 int main(int argc, char **argv)
 {
-    setenv("NVGMETAL_MFX_PROBE", "1", 1);   /* the frame interpolator, hooked for probes only */
+    unsetenv("NVGMETAL_MFX_PROBE");   /* everything here is what apps get by default */
     @autoreleasepool {
         if (argc > 1) {
             /* a device of the given bundle's own class: MTLCreateSystemDefaultDevice would give the installed one */
@@ -355,7 +375,14 @@ int main(int argc, char **argv)
         id<MTL4Compiler> comp = [dev newCompilerWithDescriptor:[MTL4CompilerDescriptor new] error:&e];
         if (!q || !cb || !comp) { printf("NVGMETAL_METAL4FX FAIL: no Metal 4 objects\n"); return 1; }
         check("temporal-dlss", temporal(comp));
-        check("framegen-dlss", framegen(comp));
+        {
+            static const struct fg_case cases[] = {
+                { "right", 0, 1, 0, 0, 1 }, { "down", 1, 1, 0, 0, 1 }, { "scale32", 0, 1, 0, 0, 32 }, { "depth", 0, 0, 0, 0, 1 },
+                { "ui-over", 0, 1, 1, 0, 1 }, { "ui-held", 0, 1, 1, 1, 1 } };
+            BOOL all = YES;
+            for (unsigned i = 0; i < sizeof cases / sizeof *cases; i++) { BOOL one = framegen(comp, cases[i]); printf("framegen %s %s\n", cases[i].name, one ? "ok" : "MAL"); all = all && one; }
+            check("framegen-dlss", all);
+        }
         check("denoised-dlss", denoised(comp));
         printf("NVGMETAL_METAL4FX %s %d/%d\n", passed == total ? "PASS" : "FAIL", passed, total);
         fflush(stdout);

@@ -54,7 +54,7 @@ En este Mac el TRIM de arranque de macOS cuelga el SSD (no es el driver): `SetAp
 | Probar en el Mac la instalación completa de serie (`ff605cd3`: CUDA y HDR sin preguntas) | HiDPI sigue apagado (no testeado) |
 | Captura de pantalla sin frenar WindowServer (A1) | activa en el Mac (`nvgapounlocked=1`), arranca sana; no cambia los FPS al grabar ([diseño](A1-pageoff-sin-cerrojo.md)) |
 | OpenGL sin la copia extra (PC3) | apagado (`NVGGL_LAYER=1`); Ajedrez se ve igual, sin medir ([PC3](PC3-PRESENTAR-SIN-BLIT.md)) |
-| Frame Generation por MetalFX (Metal 3 y 4): validar en la tarjeta y encenderlo | la sonda pasa en `cand13` (31-dic); sigue tras `NVGMETAL_MFX_PROBE=1`. Antes de encenderlo: componer la UI que la app no trae en el color (DLSS-G no la compone) y medir movimiento vertical, `motionVectorScale` y profundidad no invertida ([METAL4](METAL4.md#falta)) |
+| Frame Generation por MetalFX (Metal 3 y 4) | validado en la tarjeta y encendido por defecto, con la interfaz compuesta (31-dic, entra en `cand14`); falta probarlo con un juego ([METAL4](METAL4.md)) |
 | Probar en el Mac los arreglos del 31-dic (audio HDMI con VSDB corto, `trylock`/`timedlock`) | solo pruebas de host, sin instalar |
 | Potencia, relojes, ventilador y app de monitorización | hoy `tools/nvg-smi` solo lee |
 | Brillo desde macOS (DDC/CI) | solo con `tools/pruebas/brillo.sh`; a veces la escritura no se aplica |

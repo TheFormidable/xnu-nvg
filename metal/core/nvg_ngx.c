@@ -147,8 +147,9 @@ void nvg_ngx_conventions(struct nvg_ngx_answers *caps, int probe)
      * 620.85.02, tools/nvgmetal_mfx.m): the reactive mask goes to BiasCurrentColorMask and runs clean but changes nothing:
      * DLSS's transformer models ignore that hint by NVIDIA's design (Programming Guide 3.15), so a scaler with a mask is
      * still DLSS, as in the reference. H4 (28-dic, 620.85.02, MetalTest dlss_rr_*: DLAA, Quality, Performance and hardware
-     * depth, 48-64 frames with 60 % noise, error 0.008-0.010 against 0.10-0.15 noisy, 0 Xid): RR is on. FG has no MetalFX API
-     * before macOS 26: only NVGMetalDLSS.h reaches it. */
+     * depth, 48-64 frames with 60 % noise, error 0.008-0.010 against 0.10-0.15 noisy, 0 Xid): RR is on. H5, H6 (31-dic, nvgmetal_metal4fx: the
+     * generated frame halfway for motion right and down, motion scale 32, both depth conventions, UI composed or held,
+     * 0 Xid): FG is on. */
     caps->jitter_sign = 1;
     caps->conventions_validated = 1;
     caps->mask_validated = 1; caps->rr_validated = 1;

@@ -12,7 +12,7 @@
  * NVG_PENDING and Apple's MetalFX keeps serving (one log line says why). The MetalFX probe alone can ask for a
  * hypothesis (NVGMETAL_MFX_PROBE=1 with NVGMETAL_MFX_PROBE_JITTER=+1/-1) to measure it. Denoised scalers (Ray
  * Reconstruction) have a MetalFX API from macOS 26 (MTLFXTemporalDenoisedScalerDescriptor, hooked the same way, served only
- * once RR is validated on the card: H4); before it, and for the frame interpolator, NVGMetalDLSS.h (NVGMTLFrameGen.m). */
+ * once RR is validated on the card: H4); before it, and for the frame interpolator, NVGMetalDLSS.h (NVGMTLFrameGen.m). The interpolator, MetalFX's too, is served (H5, H6). */
 #import "NVGMTLInternal.h"
 #import "NVGMTLTextures.h"
 #import "NVGMTLMetal4.h"
@@ -448,8 +448,36 @@ static void install_denoised(void)
 
 /* ==== the frame interpolator (macOS 26) =============================================================================== */
 /* MTLFXFrameInterpolator and MTL4FXFrameInterpolator -> DLSS Frame Generation, over NVGMTLFrameGen.m's interpolator
- * (the property names and units are MetalFX's). Not validated on the card (nvg_mfx.h, H5 and H6): nothing is hooked
- * unless NVGMETAL_MFX_PROBE=1. A UI texture is used only when the colour already holds it: DLSS-G composes none. */
+ * (the property names and units are MetalFX's), validated on the card (H5 and H6, 31-dic: motion right and down, motion
+ * scale, both depth conventions, UI held or not). A UI texture the colour holds goes to DLSS-G; one it does not hold (MetalFX's default) is
+ * drawn over the generated frame here, as premultiplied alpha, which is what DLSS-G's own UI input takes. */
+static id<MTLRenderPipelineState> ui_over(id<MTLDevice> dev, MTLPixelFormat format)
+{
+    static NSMutableDictionary *cache; static dispatch_once_t once;
+    dispatch_once(&once, ^{ cache = [NSMutableDictionary new]; });
+    NSString *key = [NSString stringWithFormat:@"%p/%lu", (void *)dev, (unsigned long)format];
+    @synchronized (cache) {
+        id<MTLRenderPipelineState> p = cache[key];
+        if (p) return p;
+        NSError *err = nil;
+        id<MTLLibrary> lib = [dev newLibraryWithSource:@"#include <metal_stdlib>\nusing namespace metal;\n"
+            "struct V { float4 p [[position]]; float2 uv; };\n"
+            "vertex V nvg_ui_v(uint i [[vertex_id]]) { float2 q = float2((i << 1) & 2, i & 2); return { float4(q * float2(2, -2) + float2(-1, 1), 0, 1), q }; }\n"
+            "fragment float4 nvg_ui_f(V in [[stage_in]], texture2d<float> ui [[texture(0)]]) { constexpr sampler s(filter::linear); return ui.sample(s, in.uv); }\n"
+            options:nil error:&err];
+        MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
+        d.vertexFunction = [lib newFunctionWithName:@"nvg_ui_v"]; d.fragmentFunction = [lib newFunctionWithName:@"nvg_ui_f"];
+        d.colorAttachments[0].pixelFormat = format;
+        d.colorAttachments[0].blendingEnabled = YES;
+        d.colorAttachments[0].sourceRGBBlendFactor = MTLBlendFactorOne;
+        d.colorAttachments[0].destinationRGBBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
+        d.colorAttachments[0].sourceAlphaBlendFactor = MTLBlendFactorZero;
+        d.colorAttachments[0].destinationAlphaBlendFactor = MTLBlendFactorOne;
+        p = lib ? [dev newRenderPipelineStateWithDescriptor:d error:&err] : nil;
+        if (p) cache[key] = p; else NVGMTLLog("MetalFX: the UI composition pipeline failed: %s", err.localizedDescription.UTF8String);
+        return p;
+    }
+}
 @interface NVGMTLFXInterpolator : NSObject {
     id<NVGFrameInterpolator> _fg;
     NVGMTLDevice *_dev;
@@ -489,11 +517,10 @@ static void install_denoised(void)
 - (MTLTextureUsage)depthTextureUsage { return MTLTextureUsageShaderRead; }
 - (MTLTextureUsage)motionTextureUsage { return MTLTextureUsageShaderRead; }
 - (MTLTextureUsage)uiTextureUsage { return MTLTextureUsageShaderRead; }
-- (MTLTextureUsage)outputTextureUsage { return MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite; }
+- (MTLTextureUsage)outputTextureUsage { return MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite | MTLTextureUsageRenderTarget; }
 - (void)encodeToCommandBuffer:(id<MTLCommandBuffer>)commandBuffer
 {
     commandBuffer = NVGMTL4InnerCommandBuffer(commandBuffer) ?: commandBuffer;   /* MTL4FXFrameInterpolator's */
-    if (_ui && !uiTextureComposited) note("frame interpolator", "a UI texture the colour does not hold is not composed");
     _fg.colorTexture = colorTexture; _fg.prevColorTexture = prevColorTexture; _fg.depthTexture = depthTexture;
     _fg.motionTexture = motionTexture; _fg.outputTexture = outputTexture; _fg.uiTexture = uiTextureComposited ? _ui : nil;
     _fg.motionVectorScaleX = motionVectorScaleX; _fg.motionVectorScaleY = motionVectorScaleY;
@@ -502,6 +529,18 @@ static void install_denoised(void)
     _fg.shouldResetHistory = shouldResetHistory;
     [_fg encodeToCommandBuffer:commandBuffer];
     shouldResetHistory = NO;
+    if (!_ui || uiTextureComposited || !outputTexture) return;
+    id<MTLRenderPipelineState> over = (outputTexture.usage & MTLTextureUsageRenderTarget) ? ui_over(_dev, outputTexture.pixelFormat) : nil;
+    if (!over) { note("frame interpolator", "the output texture cannot be drawn on: the UI texture is not composed"); return; }
+    MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+    rp.colorAttachments[0].texture = outputTexture;
+    rp.colorAttachments[0].loadAction = MTLLoadActionLoad;
+    rp.colorAttachments[0].storeAction = MTLStoreActionStore;
+    id<MTLRenderCommandEncoder> e = [commandBuffer renderCommandEncoderWithDescriptor:rp];
+    [e setRenderPipelineState:over];
+    [e setFragmentTexture:_ui atIndex:0];
+    [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+    [e endEncoding];
 }
 @end
 
@@ -522,7 +561,7 @@ static id fg_make(id d, id device)
     id<NVGFrameInterpolator> fg = [(id<NVGMetalDLSSDevice>)device nvg_newFrameInterpolatorWithWidth:get_u(d, "outputWidth")
         height:get_u(d, "outputHeight") inputWidth:get_u(d, "inputWidth") inputHeight:get_u(d, "inputHeight")];
     if (!fg) return nil;
-    NVGMTLLog("MetalFX: frame interpolator served by DLSS Frame Generation (probe)");
+    NVGMTLLog("MetalFX: frame interpolator served by DLSS Frame Generation");
     return [[NVGMTLFXInterpolator alloc] initWithDevice:device descriptor:d interpolator:fg];
 }
 static id hook_fg_new(id self, SEL sel, id device) __attribute__((ns_returns_retained));
@@ -537,7 +576,7 @@ static BOOL hook_fg_supports4(id self, SEL sel, id device)
 static void install_interpolator(void)
 {
     Class c = NSClassFromString(@"MTLFXFrameInterpolatorDescriptor");
-    if (!c || !probe_mode()) return;
+    if (!c) return;
     Method mn = class_getInstanceMethod(c, sel_registerName("newFrameInterpolatorWithDevice:"));
     Method m4 = class_getInstanceMethod(c, sel_registerName("newFrameInterpolatorWithDevice:compiler:"));
     Method ms = class_getClassMethod(c, sel_registerName("supportsDevice:"));

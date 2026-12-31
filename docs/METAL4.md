@@ -64,7 +64,7 @@ Los escaladores DLSS propios (temporal y el de ruido, Ray Reconstruction, valida
 
 ## Frame Generation por MetalFX (28-dic)
 
-`MTLFXFrameInterpolator` y `MTL4FXFrameInterpolator` sobre el interpolador DLSS de `NVGMTLFrameGen.m`. Sin validar en la tarjeta: solo se engancha con `NVGMETAL_MFX_PROBE=1` (lo pone `nvgmetal_metal4fx`). Una textura de interfaz solo se usa si el color ya la contiene. Compila; sin probar en la GPU.
+`MTLFXFrameInterpolator` y `MTL4FXFrameInterpolator` sobre el interpolador DLSS de `NVGMTLFrameGen.m`. Validado en la tarjeta y **encendido por defecto** (31-dic, `nvgmetal_metal4fx`: cuadro a mitad de camino con movimiento a la derecha y hacia abajo, `motionVectorScale` 32, profundidad normal e invertida). La textura de interfaz que ya viene en el color va a DLSS-G; la que no (lo normal en MetalFX) se dibuja encima del cuadro generado como alfa premultiplicado. Sin probar aún con un juego que lo use.
 
 ## Codificador de machine learning (28-dic)
 
@@ -83,7 +83,7 @@ Los escaladores DLSS propios (temporal y el de ruido, Ray Reconstruction, valida
 
 ## Falta
 
-1. Validar Frame Generation en la GPU y encenderlo.
+1. Frame Generation: probarlo con un juego que use MetalFX.
 
 El escritorio con el paquete instalado y Metal 4 encendido funciona desde `cand10`.
 
