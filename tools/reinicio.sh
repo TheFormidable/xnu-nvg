@@ -211,16 +211,13 @@ if [ $N = $NUEVO ]; then
   echo "    $X/tools/reinicio.sh instalar $NUEVO $VUELTA vuelta"
   [ -z "$PAN" ] || echo "  (para quitar solo HiDPI, HDR y captura: el mismo guion con sinpantalla en vez de vuelta)"
 fi
-# NVMetrics' fan helper (a root service that talks to the card): off for the first boot of a new package; disable lets
-# it keep running until this restart. The tanda turns it on again. "vuelta" leaves it on for the next boot.
+# NVMetrics' fan helper (a root service that talks to the card) stays on across a new package: it used to be disabled
+# for the first boot and only the tanda enabled it again, so without the tanda the Mac ran without its fan curve
+# (30-31 dic). It writes nothing when it cannot reach the card. enable also undoes an earlier disable.
 FAN=org.nvmetrics.nvg.fan
 if [ -f /Library/LaunchDaemons/$FAN.plist ]; then
-  if [ $N = $NUEVO ] && [ -z "$MISMO" ]; then
-    sudo launchctl disable system/$FAN && echo "  Ayudante de ventiladores: parado tras el reinicio; lo reactiva la tanda (lánzala al arrancar)." \
-      || echo "  OJO: no pude desactivar el ayudante de ventiladores ($FAN)"
-  else
-    sudo launchctl enable system/$FAN && echo "  Ayudante de ventiladores: arranca solo tras el reinicio."
-  fi
+  sudo launchctl enable system/$FAN && echo "  Ayudante de ventiladores: arranca solo tras el reinicio." \
+    || echo "  OJO: no pude activar el ayudante de ventiladores ($FAN)"
 fi
 echo "========================================================"
 read -r -p "Enter para reiniciar (Ctrl+C para reiniciar más tarde) " _ || exit 0
