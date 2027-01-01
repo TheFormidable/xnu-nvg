@@ -37,4 +37,4 @@ Read on 1-ene-2027 with `tools/kdk_fetch.sh` from each release's Kernel Debug Ki
 
 So one family layer serves 13 to 27, and no header per release is needed there. Outside the family (kernel KPI,
 IOGraphicsFamily, WindowServer, Metal) nothing is claimed here. The 10.11 to 10.14 row compares class sizes and slot
-counts with the tables in `build/legacy/era-headers` of TheFormidable/nvidia-macos-driver (branch `fable`).
+counts with the tables in `build/legacy/era-headers` of an older tree of ours.
