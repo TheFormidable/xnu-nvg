@@ -17,8 +17,8 @@ for k in constantTable localArray twoIndices; do
 done
 for k in constantTable:%table localArray:%a; do
     n=${k%%:*}; p=${k#*:}
-    no "$n" "%matrix, ptr $p[^,]*, .*%" "a variable index written from the struct the array begins with"
-    si "$n" "\[1 x %matrix\], ptr $p[^,]*, .*%" "the variable index is not written from the type of the array"
+    no "$n" "%matrix, ptr ${p}[^,]*, .*%" "a variable index written from the struct the array begins with"
+    si "$n" "\[1 x %matrix\], ptr ${p}[^,]*, .*%" "the variable index is not written from the type of the array"
 done
 no twoIndices "[^,]*, ptr addrspace\(1\) %p[^,]*, .*%" "an address in two steps, each with a variable index"
 si twoIndices "i8, ptr addrspace\(1\) %[^,]*, i64 %" "the address is not in one step"
