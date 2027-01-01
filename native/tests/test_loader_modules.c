@@ -5,6 +5,9 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#ifdef __APPLE__
+#include <libproc.h>
+#endif
 static int threads, no_threads;
 static int make_thread(pthread_t *t, const pthread_attr_t *a, void *(*f)(void *), void *p) {
     if (no_threads) return 35;
@@ -54,14 +57,26 @@ static void drop(void) {
 }
 static void poke(unsigned i, off_t at, unsigned char c) { int fd = open(file[i], O_WRONLY); assert(fd >= 0 && pwrite(fd, &c, 1, at) == 1); close(fd); }
 
-/* whether module 1's image is its file (a byte changed there shows in a page nobody has touched) or a copy of it */
+/* whether the page of module I that holds byte AT is its file's, or a copy of it. macOS says which file a page comes from; what is
+ * written to that file later it keeps from a private mapping. Linux lets it through, in a page nobody has touched. */
+static int is_files(unsigned i, off_t at) {
+    unsigned char *b = M.mod[i].base;
+#ifdef __APPLE__
+    char path[PATH_MAX];
+    return proc_regionfilename(getpid(), (uint64_t)(uintptr_t)(b + at), path, sizeof path) > 0 && strstr(path, M.mod[i].name);
+#else
+    int fd = open(file[i], O_RDONLY); unsigned char was; assert(fd >= 0 && pread(fd, &was, 1, at) == 1); close(fd);
+    poke(i, at, was ^ 0xff);
+    int seen = b[at] == (was ^ 0xff);
+    assert(seen || b[at] == was);
+    poke(i, at, was);
+    return seen;
+#endif
+}
+/* and the whole of module 1's image */
 static int from_file(void) {
-    const off_t at = 20 << 20;
     assert(!each_module(map_module, NULL));
-    poke(1, at, 0x77);
-    int seen = M.mod[1].base[at] == 0x77;
-    assert(seen || M.mod[1].base[at] == 0x22);
-    poke(1, at, 0x22);
+    int seen = is_files(1, 20 << 20);
     assert((M.mod[1].wfd >= 0) == seen);
     return seen;
 }
@@ -77,7 +92,7 @@ static void test_from_file(void) {
     signing = 0; signing_rc = -1; assert(!from_file()); drop(); signing_rc = 0;
     signing = 0x3; assert(from_file());                 /* an ad hoc signature asks for nothing */
     assert(!protect_module(&M.mod[1]) && M.mod[1].wfd == -1 && M.mod[1].base[(40u << 20) - 1] == 0x22);
-    poke(1, 30 << 20, 0x66); assert(M.mod[1].base[30 << 20] == 0x66); poke(1, 30 << 20, 0x22);   /* and so does its code */
+    assert(is_files(1, 30 << 20));                      /* and so does its code */
     drop();
 }
 
@@ -102,7 +117,10 @@ static void test_relocated_code(int code) {
     assert(!each_module(map_module, NULL) && m->wfd >= 0 && !each_module(relocate, NULL) && !each_module(protect_module, NULL));
     uint64_t v; memcpy(&v, m->base + 2 * PAGE + 8, 8); assert(v == (uintptr_t)m->base + 0x123);
     memcpy(&v, m->base + PAGE + 16, 8); assert(v == (code ? (uintptr_t)m->base + 0x456 : 0x5555555555555555u));
-    poke(0, PAGE + 100, 0x44); assert((m->base[PAGE + 100] == 0x44) == !code);   /* code is the file's own unless a relocation is in it */
+    if (!code) assert(is_files(0, PAGE + 100));   /* code is the file's own unless a relocation is in it */
+#ifndef __APPLE__   /* which still names the file there: the page is a copy over it */
+    else assert(!is_files(0, PAGE + 100));
+#endif
     m->base[2 * PAGE] = 1;   /* data stays writable, and the file as it was */
     f = fopen(file[0], "rb"); fseek(f, 2 * PAGE, SEEK_SET); assert(fgetc(f) == 0x55); fclose(f);
     drop(); M.nmod = N; make(0, 0x11);
