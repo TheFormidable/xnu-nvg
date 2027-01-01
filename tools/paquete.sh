@@ -78,6 +78,26 @@ if [ "$(uname -s)" = Darwin ]; then   # one package for macOS 15 and 26: nothing
     [ -z "$m" ] || [ "${m%%.*}" -le 15 ] || echo "  ${f#"$P"/} ($m)"; done)
   [ -z "$nuevo" ] || { printf 'PAQUETE FAIL compilado para un macOS más nuevo que 15:\n%s\n' "$nuevo" >&2; rm -rf "$P"; exit 1; }
 fi
+# every series the driver takes compiles every shader the RTX 50 compiles (metal/shader/test_generaciones.sh, docs/GENERACIONES.md):
+# macOS 26's metallibs here; macOS 15's (not on this Mac) in docs/generaciones-24H241.txt, a PASS on a commit whose shader path is this one's
+GT=$(git -C "$X" ls-tree HEAD shader metal native/inproc 2>/dev/null | shasum -a 256 | cut -c1-16)
+if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "nota: generaciones sin comprobar en CI (no hay libs de NVIDIA)"
+else
+  R15=$(sed -n 's/^commit \([0-9a-f]\{7,40\}\) .*GENERACIONES PASS.*/\1/p' "$X/docs/generaciones-24H241.txt" 2>/dev/null | tail -1)
+  [ -n "$R15" ] && git -C "$X" diff --quiet "$R15" HEAD -- shader metal native/inproc 2>/dev/null \
+    || { echo "PAQUETE FAIL macOS 15: docs/generaciones-24H241.txt no tiene un GENERACIONES PASS de este código de shaders (${R15:-ninguno})" >&2; rm -rf "$P"; exit 1; }
+  OK=$X/build/generaciones-$GT.ok
+  if [ ! -f "$OK" ]; then
+    GL=${XNVG_GEN_LIBS:-$X/build}
+    bash "$X/metal/shader/ws_pipelines_build.sh" "$O/ws" > "$O/ws-build-$VER.log" 2>&1 \
+      || { tail -5 "$O/ws-build-$VER.log" >&2; echo "PAQUETE FAIL no compila ws_pipelines" >&2; rm -rf "$P"; exit 1; }
+    GEN_OUT=$O/generaciones-$VER bash "$X/metal/shader/test_generaciones.sh" "$O/ws/ws_pipelines" "$GL" /System/Library > "$O/generaciones-$VER.log" 2>&1
+    g=$?; grep -E "^GENERACIONES|^  " "$O/generaciones-$VER.log" | head -45 >&2
+    [ $g = 0 ] && grep -q "^GENERACIONES PASS" "$O/generaciones-$VER.log" || { echo "PAQUETE FAIL una serie rechaza shaders que la RTX 50 acepta" >&2; rm -rf "$P"; exit 1; }
+    grep "^GENERACIONES PASS" "$O/generaciones-$VER.log" > "$OK"
+  fi
+  echo "generaciones: macOS 26 $(cut -c1-60 "$OK"), macOS 15 de $R15"
+fi
 printf '#!/bin/bash\n# Doble clic o: sudo ./instalar.command\ncd "$(dirname "$0")" && exec sudo tools/xnvg instalar "$@"\n' > "$P/instalar.command"
 printf '#!/bin/bash\n# Doble clic o: sudo ./desinstalar.command\ncd "$(dirname "$0")" && exec sudo tools/xnvg quitar\n' > "$P/desinstalar.command"
 chmod +x "$P/instalar.command" "$P/desinstalar.command" "$P/tools/xnvg"
