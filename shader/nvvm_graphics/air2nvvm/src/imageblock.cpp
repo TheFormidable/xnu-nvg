@@ -2,12 +2,15 @@
 // threadgroup array "nvmtl.imageblock": the cell at coordinate (x, y) is y * stride + x, stride = threadgroup width
 // times the multiples of the threadgroup size in the coordinates (k * size + position counts k's largest value + 1).
 // An offset below one size (position + 1, say) does not widen the stride: the shader has to keep it inside.
+// A texture write from a slice of the imageblock becomes a loop of texel writes in the thread that asks for it.
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 TheFormidable
 #include "translation.h"
 #include "llvm/Analysis/AssumptionCache.h"
 #include "llvm/Analysis/ScalarEvolution.h"
 #include "llvm/Analysis/TargetLibraryInfo.h"
+#include "llvm/ADT/StringSwitch.h"
+#include "llvm/IR/PatternMatch.h"
 
 namespace a2n {
 namespace {
@@ -138,10 +141,115 @@ void retype(Instruction *root, PointerType *to) {
   }
 }
 
+const char kSliceWrite[] = "air.write_imageblock_slice_to_texture_2d";
+
+// texture.write(slice, [region,] coord): one thread copies a member of every cell of a region to the texture.
+//   (texture, member's address, has region, region origin, region size, coord, [layer,] lod, i1, access)
+// Here: two loops over the region with a cell load and an ordinary texel write, lowered later as any other.
+void expandSliceWrite(CallInst *call, uint64_t cellSize) {
+  Module &M = *call->getModule();
+  LLVMContext &C = M.getContext();
+  const StringRef name = call->getCalledFunction()->getName();
+  StringRef tail = name.drop_front(strlen(kSliceWrite));
+  const bool array = tail.consume_front("_array");
+  if (!tail.starts_with(".") || call->arg_size() != 9u + array) fail("intrinsic", "operands of " + name);
+  Value *texture = call->getArgOperand(0), *at = call->getArgOperand(5);
+  Value *layer = array ? call->getArgOperand(6) : nullptr, *lod = call->getArgOperand(6 + array);
+  Value *access = call->getArgOperand(8 + array);
+
+  // the member: a constant distance from its cell
+  const DataLayout &DL = M.getDataLayout();
+  Value *slice = call->getArgOperand(1);
+  APInt offset(DL.getIndexTypeSizeInBits(slice->getType()), 0);
+  auto *first = dyn_cast<CallInst>(slice->stripAndAccumulateConstantOffsets(DL, offset, true));
+  if (!first || !first->getCalledFunction() || first->getCalledFunction()->getName() != "air.imageblock_data")
+    fail("unsupported", "a texture write from an imageblock slice that is not a member of its cells");
+  // A slice is that member in all the cells, whichever cell its address came from (Metal: "for all pixel locations or
+  // threads in the imageblock"), so the region counts from (0, 0).
+
+  // its type: the name's last part, v4f16, f16, v2f32, v4i32...
+  const StringRef part = tail.rsplit('.').second;
+  StringRef scalar = part;
+  unsigned lanes = 1;
+  if (scalar.consume_front("v") && scalar.consumeInteger(10, lanes)) lanes = 0;
+  Type *elt = StringSwitch<Type *>(scalar).Case("f16", Type::getHalfTy(C)).Case("f32", Type::getFloatTy(C))
+                  .Case("i16", Type::getInt16Ty(C)).Case("i32", Type::getInt32Ty(C)).Default(nullptr);
+  if (!elt || !lanes || lanes > 4) fail("intrinsic", "texel type of " + name);
+  Type *member = lanes == 1 ? elt : FixedVectorType::get(elt, lanes);
+  if (offset.isNegative() || offset.getZExtValue() + DL.getTypeStoreSize(member) > cellSize)
+    fail("unsupported", "a texture write from an imageblock slice past its cell");
+
+  // for (y = 0; y < height; ++y) for (x = 0; x < width; ++x)
+  IRBuilder<> B(call);
+  Type *i32 = B.getInt32Ty(), *i16 = B.getInt16Ty();
+  Value *origin[2], *size[2];
+  const bool whole = match(call->getArgOperand(2), PatternMatch::m_Zero());
+  if (!whole && !match(call->getArgOperand(2), PatternMatch::m_One())) fail("intrinsic", "region operand of " + name);
+  for (unsigned d = 0; d < 2; ++d) {
+    origin[d] = whole ? B.getInt32(0) : B.CreateZExtOrTrunc(B.CreateExtractElement(call->getArgOperand(3), d), i32);
+    Value *n = whole ? (Value *)B.CreateCall(M.getOrInsertFunction(d ? "air.get_imageblock_height" : "air.get_imageblock_width", i16))
+                     : B.CreateExtractElement(call->getArgOperand(4), d);
+    size[d] = B.CreateZExtOrTrunc(n, i32);
+  }
+  BasicBlock *before = call->getParent(), *after = before->splitBasicBlock(call, "slice.done");
+  Function *F = before->getParent();
+  auto block = [&](const char *n) { return BasicBlock::Create(C, n, F, after); };
+  BasicBlock *rows = block("slice.rows"), *row = block("slice.row"), *texel = block("slice.texel"), *next = block("slice.next");
+  before->getTerminator()->setSuccessor(0, rows);
+  B.SetInsertPoint(rows);
+  PHINode *y = B.CreatePHI(i32, 2, "slice.y");
+  y->addIncoming(B.getInt32(0), before);
+  B.CreateCondBr(B.CreateICmpULT(y, size[1]), row, after);
+  B.SetInsertPoint(row);
+  PHINode *x = B.CreatePHI(i32, 2, "slice.x");
+  x->addIncoming(B.getInt32(0), rows);
+  B.CreateCondBr(B.CreateICmpULT(x, size[0]), texel, next);
+  B.SetInsertPoint(next);
+  y->addIncoming(B.CreateAdd(y, B.getInt32(1)), next);
+  B.CreateBr(rows);
+
+  B.SetInsertPoint(texel);
+  auto pair = [&](Value *a, Value *b, Type *lane) {
+    Value *v = PoisonValue::get(FixedVectorType::get(lane, 2));
+    v = B.CreateInsertElement(v, B.CreateZExtOrTrunc(a, lane), uint64_t(0));
+    return B.CreateInsertElement(v, B.CreateZExtOrTrunc(b, lane), uint64_t(1));
+  };
+  Value *cell = B.CreateCall(first->getFunctionType(), first->getCalledOperand(),
+                             {pair(B.CreateAdd(origin[0], x), B.CreateAdd(origin[1], y), i16), first->getArgOperand(1), first->getArgOperand(2)});
+  Value *from = B.CreateConstInBoundsGEP1_64(B.getInt8Ty(), cell, offset.getZExtValue());
+  Align align = std::min(DL.getABITypeAlign(member), commonAlignment(commonAlignment(Align(16), cellSize), offset.getZExtValue()));
+  Value *value = B.CreateAlignedLoad(member, from, align);
+  // a texel write takes four components: the ones the member lacks are 0, 0, 1, as reading such a texture gives
+  Value *full = elt->isFloatingPointTy() ? ConstantVector::get({ConstantFP::get(elt, 0), ConstantFP::get(elt, 0), ConstantFP::get(elt, 0), ConstantFP::get(elt, 1)})
+                                         : ConstantVector::get({ConstantInt::get(elt, 0), ConstantInt::get(elt, 0), ConstantInt::get(elt, 0), ConstantInt::get(elt, 1)});
+  for (unsigned i = 0; i < lanes; ++i) full = B.CreateInsertElement(full, lanes == 1 ? value : B.CreateExtractElement(value, i), i);
+  Type *lane = at->getType()->getScalarType();
+  Value *to = pair(B.CreateAdd(B.CreateZExtOrTrunc(B.CreateExtractElement(at, uint64_t(0)), i32), x),
+                   B.CreateAdd(B.CreateZExtOrTrunc(B.CreateExtractElement(at, uint64_t(1)), i32), y), lane);
+  SmallVector<Value *, 6> args{texture, to};
+  if (layer) args.push_back(layer);
+  args.append({full, lod, access});
+  SmallVector<Type *, 6> types;
+  for (Value *v : args) types.push_back(v->getType());
+  const std::string write = (Twine("air.write_texture_2d") + (array ? "_array" : "") + tail.rsplit('.').first + ".v4" + scalar).str();
+  B.CreateCall(M.getOrInsertFunction(write, FunctionType::get(B.getVoidTy(), types, false)), args);
+  x->addIncoming(B.CreateAdd(x, B.getInt32(1)), texel);
+  B.CreateBr(row);
+  call->eraseFromParent();
+}
+
 }  // namespace
 
 void Translation::lowerImageblocks() {
   if (!kernel) return;
+  SmallVector<CallInst *, 4> slices;
+  for (Instruction &I : instructions(*entry))
+    if (auto *call = dyn_cast<CallInst>(&I); call && call->getCalledFunction() && call->getCalledFunction()->getName().starts_with(kSliceWrite))
+      slices.push_back(call);
+  if (!slices.empty()) {
+    const uint64_t size = cellBytes(cast<MDNode>(desc->getOperand(2)));
+    for (CallInst *call : slices) expandSliceWrite(call, size);
+  }
   SmallVector<CallInst *, 8> data, sizes;
   for (Instruction &I : instructions(*entry))
     if (auto *call = dyn_cast<CallInst>(&I))
@@ -203,6 +311,8 @@ void Translation::lowerImageblocks() {
     call->replaceAllUsesWith(B.CreateZExtOrTrunc(wide ? width : height, call->getType()));
     call->eraseFromParent();
   }
+  // the builder stood at an instruction that is gone: an insert point saved from here on would be read after its release
+  B.SetInsertPoint(&*entry->getEntryBlock().getFirstInsertionPt());
 }
 
 }  // namespace a2n

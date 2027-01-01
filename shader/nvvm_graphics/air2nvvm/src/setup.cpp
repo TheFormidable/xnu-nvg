@@ -95,6 +95,11 @@ void Translation::setup() {
     for (Instruction &I : instructions(fn))
       if (auto *c = dyn_cast<CallInst>(&I); c && c->getCalledFunction()) {
         StringRef nm = c->getCalledFunction()->getName();
+        if (nm.starts_with("air.write_imageblock_slice_to_texture_2d") && c->arg_size() >= 9) {   // (..., lod, i1, access)
+          auto *k = dyn_cast<ConstantInt>(c->getArgOperand(c->arg_size() - 3));
+          if (!k || !k->isZero()) X.tableN = std::max(X.tableN, kTableEntries + 1);
+          continue;
+        }
         bool w = nm.starts_with("air.write_texture_"), r = nm.starts_with("air.read_texture_");
         if ((!w && !r) || nm.contains("buffer") || nm.contains("2d_ms") || c->arg_size() < 3) continue;
         if (r) { auto *acc = dyn_cast<ConstantInt>(c->getArgOperand(c->arg_size() - 1)); if (!acc || acc->getZExtValue() <= 1) continue; }

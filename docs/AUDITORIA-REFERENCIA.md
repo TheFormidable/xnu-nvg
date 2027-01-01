@@ -57,7 +57,7 @@ fila son de cuando se midió.
 
 | ID | Qué falta | Quién lo usa | Prio | K1 | Estado |
 |---|---|---|---|---|---|
-| S11 | Imageblocks/tile (`air.imageblock*`, `get_imageblock_*`) | Juegos iOS portados, MPS Lanczos | P3 | nube | Hecho en kernels (imageblock.cpp: celdas en memoria de threadgroup, escala k·tptg+tid como la referencia; `test_imageblock.sh`; llega a NVuc con el compilador de NVIDIA 620.85.02 en la nube). Sin `write_imageblock_slice_to_texture`. No validado físicamente: sonda `mpslanczos` de la tanda 50 |
+| S11 | Imageblocks/tile (`air.imageblock*`, `get_imageblock_*`) | Juegos iOS portados, MPS Lanczos | P3 | nube | Hecho en kernels (imageblock.cpp: celdas en memoria de threadgroup, escala k·tptg+tid como la referencia; `test_imageblock.sh`; llega a NVuc con el compilador de NVIDIA 620.85.02 en la nube). `write_imageblock_slice_to_texture_2d[_array]` hecho el 1-ene (los 33 kernels de QuartzCore de macOS 27 llegan a NVuc). No validado físicamente: sonda `mpslanczos` de la tanda 50 |
 
 ## Vídeo (VideoToolbox)
 

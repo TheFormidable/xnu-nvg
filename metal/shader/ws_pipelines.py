@@ -238,7 +238,7 @@ with open(OUT + '/causes.tsv', 'w') as t:
 with open(OUT + '/RESUMEN.md', 'w') as m:
     m.write('# Pipelines de WindowServer por la ruta de NVGMetal (CPU)\n\n')
     m.write('nvg_shader + estado S3 medido + blob, con los layouts del bundle (metal/frontal/compute-layout, graphics-layout). '
-            'Compilador de NVIDIA 620.70.06 sin modificar, sin GPU. Variantes: constantes de función a 0, a 1, enteros a 2 y cada bool '
+            'Compilador de NVIDIA 620.85.02 sin modificar, sin GPU. Variantes: constantes de función a 0, a 1, enteros a 2 y cada bool '
             'solo; BGRA8 y RGBA16F con mezcla premultiplicada y BGRA8 sin mezcla.\n\n')
     m.write('| biblioteca | PASS | gemelo (imageblock) | PARCIAL | FAIL | sin ejecutar |\n|---|---|---|---|---|---|\n')
     for lib, _ in LIBS:

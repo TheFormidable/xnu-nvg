@@ -26,6 +26,23 @@ void Translation::lowerVisibleTables() {
       for (MDNode *n : nm->operands())
         if (auto *f = n->getNumOperands() && n->getOperand(0) ? dyn_cast<Function>(cast<ValueAsMetadata>(n->getOperand(0))->getValue()->stripPointerCasts()) : nullptr) vis.push_back(f);
     }
+    // a pointer given to another function (RenderBox's uber_fragment: custom_effect_color takes the effect as an
+    // argument): that function comes into its caller first, so that the call it makes is the pointer's own
+    for (bool again = true; again;) {
+      again = false;
+      SmallVector<Value *, 16> reach(gfp->user_begin(), gfp->user_end());
+      for (size_t i = 0; i < reach.size() && !again; ++i)
+        for (User *u : reach[i]->users()) {
+          if (isa<BitCastInst>(u) || isa<AddrSpaceCastInst>(u)) { reach.push_back(u); continue; }
+          auto *c = dyn_cast<CallInst>(u);
+          Function *callee = c ? c->getCalledFunction() : nullptr;
+          if (!callee || callee->isDeclaration()) continue;
+          InlineFunctionInfo info;
+          if (!InlineFunction(*c, info).isSuccess()) fail("legalization", "cannot inline " + callee->getName());
+          again = true;
+          break;
+        }
+    }
     IRBuilder<> VB(C);
     for (User *u : make_early_inc_range(gfp->users())) {
       auto *ci = dyn_cast<CallInst>(u);

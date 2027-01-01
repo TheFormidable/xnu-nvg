@@ -20,6 +20,18 @@ grep -q 'imageblock.stride = mul i32 %[0-9]*, 2' "$o/t.ll"
 ! grep -q 'air.get_imageblock' "$o/t.ll"
 # the reflection-only pass (--info-local, as NVGMTLTextures.m and the pipeline's reflection run it) takes them too
 for f in shared strided; do "$bin" "$d/$f.ll" --info-local --link-auto -o "$o/i.bc" --reflect "$o/i.json"; grep -q '"status":"ok"' "$o/i.json"; done
+# texture.write(slice, region, coord): two loops, one cell load and one texel store; without a region, the whole block
+"$bin" "$d/slice.ll" --local-size 8,4,1 --link-auto --heap-index raw -o "$o/c.bc" --reflect "$o/c.json"
+"$dis" "$o/c.bc" -o - > "$o/c.ll"
+[ "$(grep -c 'call void @llvm.nvvm.surface.store' "$o/c.ll")" = 1 ]
+grep -q 'slice.y = phi i32' "$o/c.ll"; grep -q 'slice.x = phi i32' "$o/c.ll"
+grep -q 'icmp ult i32 %slice.y, 4' "$o/c.ll"; grep -q 'icmp ult i32 %slice.x, 8' "$o/c.ll"
+! grep -q 'imageblock_slice\|addrspace(4) @air' "$o/c.ll"
+sed 's/i1 true, <2 x i16> zeroinitializer, <2 x i16> <i16 8, i16 4>/i1 false, <2 x i16> zeroinitializer, <2 x i16> undef/' "$d/slice.ll" > "$o/e.ll"
+"$bin" "$o/e.ll" --local-size 8,4,1 --link-auto --heap-index raw -o "$o/e.bc" --reflect "$o/e.json"
+"$dis" "$o/e.bc" -o - | grep -q 'icmp ult i32 %slice.x, %'
+# the builder is not left at a deleted instruction: the same answer every time (it crashed one run in four)
+for i in 1 2 3 4 5 6 7 8; do "$bin" "$d/slice.ll" --classify --link-auto --heap-index raw -o /dev/null | grep -q '"status":"ok"'; done
 # what is not carried says so
 sed 's/%c = add <2 x i16> %off, %tid/%c = mul <2 x i16> %tid, %tid/' "$d/strided.ll" > "$o/u.ll"; refused "bounded linear" "$o/u.ll" --local-size 8,8,1
 sed 's/%done = icmp eq i16 %k1, 2/%done = icmp eq i16 %k1, %k/' "$d/strided.ll" > "$o/v.ll"; refused "bounded linear" "$o/v.ll" --local-size 8,8,1

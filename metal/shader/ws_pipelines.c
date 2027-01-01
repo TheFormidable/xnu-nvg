@@ -3,7 +3,7 @@
  * through the same plan NVGMetal runs before it calls the driver (nvg_shader_compute_plan / nvg_shader_render_plan:
  * AIR -> NVVM -> GLVC with the state keys -> NVIDIA's compiler -> NVuc -> the measured S3 state of the bundle's
  * layouts), then the S3 blob each would be (nvg_s3_blob_build, nvg_s3_blob_build_graphics_state: what
- * nvg_s3_pipeline hands the driver). Linux, the unmodified 620.70.06 libraries, no GPU.
+ * nvg_s3_pipeline hands the driver). Linux, the unmodified 620.85.02 libraries, no GPU.
  * Driven by ws_pipelines.py, which picks the function constants, the render states and the vertex/fragment pairs.
  *
  * usage:
@@ -148,16 +148,16 @@ static int run(int argc, char **argv)
         setenv("NVG_OFFLINE_COMPILE", "1", 1);
         void *f = dlopen(argv[2], RTLD_NOW | RTLD_LOCAL);
         void *(*vs)(const char *, const char *) = f ? (void *(*)(const char *, const char *))dlsym(f, "nvg_backend_vendor_symbol_v1") : NULL;
-        if (vs) { lookup = vs("libnvidia-glvkspirv.so.620.70.06", "__nvvm_p9Q27wN5qg");
-                  getif = vs("libnvidia-gpucomp.so.620.70.06", "nvGetCompilerInterface"); }
+        if (vs) { lookup = vs("libnvidia-glvkspirv.so.620.85.02", "__nvvm_p9Q27wN5qg");
+                  getif = vs("libnvidia-gpucomp.so.620.85.02", "nvGetCompilerInterface"); }
         if (!lookup || !getif) {
             const char *(*err)(void) = f ? (const char *(*)(void))dlsym(f, "nvg_backend_error_v1") : NULL;
             fprintf(stderr, "facade: %s\n", !f ? dlerror() : err ? err() : "no vendor symbols"); return 2;
         }
     } else {
-        snprintf(p, sizeof p, "%s/libnvidia-gpucomp.so.620.70.06", argv[2]);
+        snprintf(p, sizeof p, "%s/libnvidia-gpucomp.so.620.85.02", argv[2]);
         void *gc = dlopen(p, RTLD_NOW | RTLD_LOCAL);
-        snprintf(p, sizeof p, "%s/libnvidia-glvkspirv.so.620.70.06", argv[2]);
+        snprintf(p, sizeof p, "%s/libnvidia-glvkspirv.so.620.85.02", argv[2]);
         void *gv = dlopen(p, RTLD_NOW | RTLD_LOCAL);
         if (!gc || !gv) { fprintf(stderr, "dlopen: %s\n", dlerror()); return 2; }
         lookup = dlsym(gv, "__nvvm_p9Q27wN5qg"); getif = dlsym(gc, "nvGetCompilerInterface");
