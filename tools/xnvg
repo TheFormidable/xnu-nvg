@@ -212,6 +212,32 @@ limpiar() { # [--lista]
   if [ "${1:-}" = --lista ]; then printf '%s\n' "$l" | while IFS= read -r p; do du -sh "$p" 2>/dev/null || echo "? $p"; done; return 0; fi
   printf '%s\n' "$l" | while IFS= read -r p; do rm -rf "$p" && echo "borrada copia antigua: $p"; done
 }
+csr_hex() { # CONFIG: the four bytes of csr-active-config, as hex (little endian), or nothing
+  "${XNVG_PLISTBUDDY:-/usr/libexec/PlistBuddy}" -c 'Print :NVRAM:Add:7C436110-AB2A-4BBB-A880-FE41995C9F82:csr-active-config' "$1" 2>/dev/null \
+    | head -c 4 | od -An -tx1 | tr -d ' \n'
+}
+efi_revisar() { # CONFIG: boot-args and OpenCore settings that keep the driver from working; read only. Uses no() of compatible
+  local c=$1 PB=${XNVG_PLISTBUDDY:-/usr/libexec/PlistBuddy} G=7C436110-AB2A-4BBB-A880-FE41995C9F82 ba t v x
+  ba=" $("$PB" -c "Print :NVRAM:Add:$G:boot-args" "$c" 2>/dev/null) "
+  for t in -wegnoegpu -xnvgoff xnvg=0 nvga=0 nvgfb=0; do
+    case "$ba" in *" $t "*) no "boot-args del config.plist: quita $t (apaga la tarjeta o el driver)";; esac
+  done
+  for t in -x nv_disable; do case "$ba" in *" $t "*|*" $t="*) echo "${A}AVISO${N} boot-args: $t puede impedir que el driver funcione";; esac; done
+  # a discrete card sits behind a root port (two Pci() or more); the iGPU (one) may be disabled freely
+  x=$("$PB" -c 'Print :DeviceProperties:Add' "$c" 2>/dev/null | awk '/= Dict \{/ { p = $1 } /^ *(disable-gpu|class-code) =/ { n = gsub(/Pci\(/, "&", p); if (n >= 2) print p }' | head -n 1)
+  [ -z "$x" ] || no "DeviceProperties desactiva o disfraza una tarjeta ($x: disable-gpu o class-code): quítalo"
+  v=$(csr_hex "$c")
+  if [ -z "$v" ]; then no "falta csr-active-config en NVRAM > Add (probado: 430a0000)"
+  elif [ $((0x${v:2:2}${v:0:2} & 0x203)) -ne $((0x203)) ]; then no "csr-active-config $v no rebaja SIP lo necesario (probado: 430a0000)"; fi
+  "$PB" -c "Print :NVRAM:Delete:$G" "$c" 2>/dev/null | grep -q csr-active-config || no "csr-active-config falta en NVRAM > Delete (no se aplicaría)"
+  "$PB" -c 'Print :Kernel:Add' "$c" 2>/dev/null | awk '/Dict \{/ { w = e = 0 } /BundlePath = WhateverGreen.kext/ { w = 1 } /Enabled = true/ { e = 1 } /\}/ { if (w && e) f = 1; w = e = 0 } END { exit !f }' \
+    && echo "${A}AVISO${N} WhateverGreen activo: no probado con este driver"
+  v=$("$PB" -c 'Print :Misc:Security:SecureBootModel' "$c" 2>/dev/null)
+  [ "$v" = Disabled ] || echo "${A}AVISO${N} SecureBootModel ${v:-sin definir}: probado con Disabled"
+  v=$("$PB" -c 'Print :Booter:Quirks:ResizeAppleGpuBars' "$c" 2>/dev/null)
+  [ "${v:--1}" = -1 ] || echo "${A}AVISO${N} ResizeAppleGpuBars $v: probado con -1"
+  return 0
+}
 compatible() { # [usb]: every reason why this Mac is not supported, one line each; "usb" also checks the OpenCore stick
   local bad=0 g n b PB=${XNVG_PLISTBUDDY:-/usr/libexec/PlistBuddy}
   no() { echo "${R}NO COMPATIBLE${N} $*"; bad=1; }
@@ -234,6 +260,7 @@ compatible() { # [usb]: every reason why this Mac is not supported, one line eac
         || no "el config.plist no tiene boot-args en NVRAM > Delete"
       "$PB" -c 'Print :Kernel:Add' "$c" 2>/dev/null | grep -q 'BundlePath = Lilu.kext' && [ -d "$V_EFI/EFI/OC/Kexts/Lilu.kext" ] \
         || no "falta Lilu.kext en OpenCore (Kernel > Add)"
+      efi_revisar "$c"
     else no "no encuentro OpenCore (ni en un USB ni en el disco de arranque)"; fi
   fi
   return $bad
@@ -292,7 +319,7 @@ donde_y_sip() { # where OpenCore is (compatible usb found it) and how protected 
   local c=$V_EFI/EFI/OC/config.plist s
   s=$(diskutil info "$V_EFI" 2>/dev/null | sed -n 's/^ *Protocol: *//p')
   ok "OpenCore en $V_EFI ($([ "$s" = USB ] && echo "USB" || echo "disco de arranque"))"
-  ok "SIP ahora: $(csrutil status 2>/dev/null | sed 's/^System Integrity Protection status: *//'); csr-active-config en OpenCore: $("${XNVG_PLISTBUDDY:-/usr/libexec/PlistBuddy}" -c 'Print :NVRAM:Add:7C436110-AB2A-4BBB-A880-FE41995C9F82:csr-active-config' "$c" 2>/dev/null | xxd -p 2>/dev/null || echo "sin definir")"
+  ok "SIP ahora: $(csrutil status 2>/dev/null | sed 's/^System Integrity Protection status: *//'); csr-active-config en OpenCore: $(csr_hex "$c")"
 }
 comprobar() {
   root comprobar; compatible usb || die "este equipo no es compatible; no se ha cambiado nada"

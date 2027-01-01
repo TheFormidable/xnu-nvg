@@ -24,9 +24,9 @@ mk uname 'echo ${FAKE_ARCH:-x86_64}'
 mk ioreg 'for g in ${FAKE_GPUS-832d0000}; do printf "+-o GFX@0  <class IOPCIDevice>\n    {\n      \"vendor-id\" = <de100000>\n      \"device-id\" = <$g>\n      \"class-code\" = <00000300>\n    }\n"; done
 printf "+-o HDA@0  <class IOPCIDevice>\n      \"vendor-id\" = <de100000>\n      \"device-id\" = <be220000>\n      \"class-code\" = <00030400>\n"'
 mk diskutil 'case "$1" in list) echo "   1:  EFI EFI  200 MB  disk2s1";; info) echo "   Mount Point:  '"$V"'"; echo "   Protocol:  ${FAKE_PROTO:-USB}";; esac'
-mk PlistBuddy 'case "$2" in *NVRAM:Delete*) echo "${FAKE_DEL-boot-args}";; *) echo "  BundlePath = ${FAKE_KADD-Lilu.kext}";; esac'
+mk PlistBuddy 'case "$2" in *NVRAM:Delete*) echo "${FAKE_DEL-boot-args csr-active-config}";; *:boot-args*) echo "${FAKE_ARGS--v}";; *csr-active-config*) printf "${FAKE_CSR-\\103\\012\\000\\000}\n";; *DeviceProperties*) printf "%b" "${FAKE_DP-}";; *SecureBootModel*) echo "${FAKE_SBM-Disabled}";; *ResizeApple*) echo -1;; *) echo "  BundlePath = ${FAKE_KADD-Lilu.kext}";; esac'
 # bash 3.2 (macOS) brace-expands a sed address nested in "$(...)": the functions go to a variable first
-comp() { PATH=$F:/usr/bin:/bin X=$X XNVG_PLISTBUDDY=$F/PlistBuddy bash -c 'die() { echo "$*"; exit 1; }; R= N=; f=$(sed -n "/^usb_efi() {/,/^}/p;/^interno_efi() {/,/^}/p;/^efi_oc() /p;/^marcar_efi() {/,/^}/p;/^nvidia_gpus() {/,/^}/p;/^compatible() {/,/^}/p;/^gpu_nombre() /p;/^gpu_serie50() /p;/^VOLVER_NEGRO=/p" "$0"); eval "$f"; compatible usb && echo SI' "$X/tools/xnvg" 2>&1; }
+comp() { PATH=$F:/usr/bin:/bin X=$X XNVG_PLISTBUDDY=$F/PlistBuddy bash -c 'die() { echo "$*"; exit 1; }; R= N=; f=$(sed -n "/^usb_efi() {/,/^}/p;/^interno_efi() {/,/^}/p;/^efi_oc() /p;/^marcar_efi() {/,/^}/p;/^nvidia_gpus() {/,/^}/p;/^csr_hex() {/,/^}/p;/^efi_revisar() {/,/^}/p;/^compatible() {/,/^}/p;/^gpu_nombre() /p;/^gpu_serie50() /p;/^VOLVER_NEGRO=/p" "$0"); eval "$f"; compatible usb && echo SI' "$X/tools/xnvg" 2>&1; }
 out=$(comp); chk "compatible: RTX 5050" "^SI$"
 out=$(FAKE_BUILD=25A1 comp); chk "rechaza otro macOS" "vale 26.7.5 (25G450)"
 out=$(FAKE_BUILD=25G450 comp); chk "compatible: macOS 26.7.5" "^SI$"
@@ -47,6 +47,13 @@ out=$(PATH=$F:/usr/bin:/bin bash -c 'f=$(sed -n "/^marcar_efi() {/,/^}/p" "$0");
 out=$(FAKE_PROTO=SATA PATH=$F:/usr/bin:/bin bash -c 'f=$(sed -n "/^marcar_efi() {/,/^}/p" "$0"); eval "$f"; marcar_efi /x; echo "I=${NVG_K1_INTERNO:-no}"' "$X/tools/xnvg"); chk "disco: marca interno" "^I=1$"
 out=$(FAKE_DEL=csr-active-config comp); chk "rechaza sin NVRAM Delete" "NVRAM > Delete"
 out=$(FAKE_KADD=Otro.kext comp); chk "rechaza sin Lilu" "falta Lilu"
+out=$(FAKE_ARGS="-v -wegnoegpu" comp); chk "EFI: rechaza -wegnoegpu" "quita -wegnoegpu"
+out=$(FAKE_ARGS="-v nvgfb=0" comp); chk "EFI: rechaza nvgfb=0" "quita nvgfb=0"
+out=$(FAKE_CSR="\\000\\000\\000\\000" comp); chk "EFI: rechaza SIP entero" "no rebaja SIP"
+out=$(FAKE_DEL=boot-args comp); chk "EFI: rechaza csr fuera de Delete" "csr-active-config falta en NVRAM > Delete"
+out=$(FAKE_DP="Dict {\n    PciRoot(0x0)/Pci(0x1,0x0)/Pci(0x0,0x0) = Dict {\n        disable-gpu = 1\n    }\n}\n" comp); chk "EFI: rechaza disable-gpu en la tarjeta" "desactiva o disfraza"
+out=$(FAKE_DP="Dict {\n    PciRoot(0x0)/Pci(0x2,0x0) = Dict {\n        disable-gpu = 1\n    }\n}\n" comp); chk "EFI: la integrada puede estar apagada" "^SI$"
+out=$(FAKE_SBM=Default comp); chk "EFI: SecureBootModel solo avisa" "AVISO SecureBootModel Default"
 
 # CUDA, part of every install: the same commands as the engine packages, as the user, pinned to the package's commit
 C=$T/cu; mkdir -p "$C/pkg" "$C/home"; echo abc123 > "$C/pkg/COMMIT"
