@@ -65,7 +65,7 @@ estado() {
   case "$(sw_vers -buildVersion 2>/dev/null)" in
     24H241) aviso "macOS 15.8.3 24H241: no verificado con esta versión";;
     25G450) ok "macOS 26.7.5 25G450, versión probada";;
-    *) aviso "macOS $(sw_vers -buildVersion 2>/dev/null): solo se admiten 25G450 y 24H241";;
+    *) aviso "macOS $(sw_vers -buildVersion 2>/dev/null): no verificado con esta versión";;
   esac
   local gpu; gpu=$(system_profiler SPDisplaysDataType 2>/dev/null | awk -F': ' '/Vendor: NVIDIA/{n=1} n&&/Chipset Model/{c=$2} n&&/Device ID/&&!d{d=$2} /VRAM/&&!v{v=$2} n&&/Metal/&&!m{m=$2} END{if(n)print (c?c:"NVIDIA "d)" · "v" · Metal: "m}')
   [ -n "$gpu" ] && ok "GPU $gpu" || fallo "macOS no ve una GPU NVIDIA con Metal"
@@ -105,10 +105,10 @@ gpu_serie50() { [ $((16#$1)) -ge $((16#2B80)) ] && [ $((16#$1)) -le $((16#2FFF))
 gpu_arquitectura() { case "$1" in 1e*|1f*|21*) echo Turing;; 20*|22*|24*|25*) echo Ampere;; 23*) echo Hopper;; 26*|27*|28*) echo Ada;; *) echo Blackwell;; esac; }
 VOLVER_NEGRO="Si la pantalla queda en negro o se cuelga: arranca sin el driver (F12 y el disco interno; si OpenCore está en el disco interno, tras dos arranques fallidos el driver se aparta solo) y ejecuta: xnvg informe"
 acepta_gpu() { # outside the RTX 50 series: an explicit yes, on a terminal or in a window (the .pkg)
-  local g n; g=$(nvidia_gpus); gpu_serie50 "$g" && return 0
+  local g n; g=$(nvidia_gpus); [ -n "$g" ] && gpu_serie50 "$g" && return 0
   [ "${XNVG_SIN_VERIFICAR:-}" != si ] || return 0
-  n=$(gpu_nombre "$g")
-  local t; t="$n ($(gpu_arquitectura "$g")) NO ESTÁ VERIFICADA con xnu-nvg. Puede que no funcione. $VOLVER_NEGRO"
+  if [ -n "$g" ]; then n="$(gpu_nombre "$g") ($(gpu_arquitectura "$g"))"; else n="La tarjeta NVIDIA, ahora oculta por -wegnoegpu,"; fi
+  local t; t="$n NO ESTÁ VERIFICADA con xnu-nvg. Puede que no funcione. $VOLVER_NEGRO"
   if [ -t 0 ]; then
     printf '%s\n' "$t"; local r; read -r -p "Escribe probar para instalar igualmente: " r; [ "$r" = probar ] && return 0
   else
@@ -220,7 +220,7 @@ efi_revisar() { # CONFIG: boot-args and OpenCore settings that keep the driver f
   local c=$1 PB=${XNVG_PLISTBUDDY:-/usr/libexec/PlistBuddy} G=7C436110-AB2A-4BBB-A880-FE41995C9F82 ba t v x
   ba=" $("$PB" -c "Print :NVRAM:Add:$G:boot-args" "$c" 2>/dev/null) "
   for t in -wegnoegpu -xnvgoff xnvg=0 nvga=0 nvgfb=0; do
-    case "$ba" in *" $t "*) no "boot-args del config.plist: quita $t (apaga la tarjeta o el driver)";; esac
+    case "$ba" in *" $t "*) echo "${A}AVISO${N} boot-args: $t apaga la tarjeta o el driver; la instalación lo quita";; esac
   done
   for t in -x nv_disable; do case "$ba" in *" $t "*|*" $t="*) echo "${A}AVISO${N} boot-args: $t puede impedir que el driver funcione";; esac; done
   # a discrete card sits behind a root port (two Pci() or more); the iGPU (one) may be disabled freely
@@ -242,11 +242,12 @@ compatible() { # [usb]: every reason why this Mac is not supported, one line eac
   local bad=0 g n b PB=${XNVG_PLISTBUDDY:-/usr/libexec/PlistBuddy}
   no() { echo "${R}NO COMPATIBLE${N} $*"; bad=1; }
   [ "$(uname -m)" = x86_64 ] || no "este Mac no es x86_64"
-  b=$(sw_vers -buildVersion); # any Sequoia 15.8.x (24H*) may be tried: at boot the driver compares the system's real class layout and stays out if it differs
-  case "$b" in 25G450) ;; 24H*) echo "${A}AVISO${N} macOS $(sw_vers -productVersion) ($b): no verificado; si la disposición del sistema no cuadra, el acelerador no se adjunta";;
-    *) no "macOS $(sw_vers -productVersion) ($b): vale 26.7.5 (25G450); 15.8.x (24H) se admite como no verificado";; esac
+  b=$(sw_vers -buildVersion); # any macOS 15 or 26 may be tried: at boot the driver compares the system's real class layout and stays out if it differs
+  case "$b" in 25G450) ;; 24[A-Z]*|25[A-Z]*) echo "${A}AVISO${N} macOS $(sw_vers -productVersion) ($b): no verificado (probado en 26.7.5); si la disposición del sistema no cuadra, el acelerador no se adjunta";;
+    *) no "macOS $(sw_vers -productVersion) ($b): el driver está compilado para macOS 15 y 26";; esac
   g=$(nvidia_gpus); n=$(printf '%s' "$g" | grep -c .)
-  if [ "$n" = 0 ]; then no "no hay ninguna tarjeta NVIDIA"
+  if [ "$n" = 0 ] && sysctl -n kern.bootargs 2>/dev/null | grep -q -- '-wegnoegpu'; then echo "${A}AVISO${N} tarjeta oculta por -wegnoegpu en este arranque: la instalación lo quita"
+  elif [ "$n" = 0 ]; then no "no hay ninguna tarjeta NVIDIA"
   elif [ "$n" != 1 ]; then no "hay $n tarjetas NVIDIA: solo está probado con una"
   elif [ -z "$(gpu_nombre "$g")" ]; then no "GPU NVIDIA 0x$g: el driver de NVIDIA 620.85.02 no la admite"
   elif [ "$g" != 2d83 ]; then echo "${A}AVISO${N} $(gpu_nombre "$g") (0x$g): no verificada (probado en RTX 5050). $VOLVER_NEGRO"
@@ -259,7 +260,7 @@ compatible() { # [usb]: every reason why this Mac is not supported, one line eac
       "$PB" -c 'Print :NVRAM:Delete:7C436110-AB2A-4BBB-A880-FE41995C9F82' "$c" 2>/dev/null | grep -q boot-args \
         || no "el config.plist no tiene boot-args en NVRAM > Delete"
       "$PB" -c 'Print :Kernel:Add' "$c" 2>/dev/null | grep -q 'BundlePath = Lilu.kext' && [ -d "$V_EFI/EFI/OC/Kexts/Lilu.kext" ] \
-        || no "falta Lilu.kext en OpenCore (Kernel > Add)"
+        || { SIN_LILU=1; echo "${A}AVISO${N} sin Lilu.kext en OpenCore (Kernel > Add): AMFI quedará apagado por boot-args"; }
       efi_revisar "$c"
     else no "no encuentro OpenCore (ni en un USB ni en el disco de arranque)"; fi
   fi
@@ -529,7 +530,7 @@ instalar() {
         rm -rf "$old"; cp -R "$u" "$old"; rm -rf "$u"; cp -R "$a" "$u"
         echo "ancla AMFI cambiada en el USB (la anterior: $old)"
       fi
-      if [ "$(cat "$d/FIRMA" 2>/dev/null || echo b2)" != b2 ] || [ ! -d "$V_EFI/EFI/OC/Kexts/AMFIAnchor.kext" ] || [ ! -d "$V_EFI/EFI/OC/Kexts/Lilu.kext" ]; then
+      if [ "$(cat "$d/FIRMA" 2>/dev/null || echo b2)" != b2 ] || [ ! -d "$V_EFI/EFI/OC/Kexts/AMFIAnchor.kext" ] || [ -n "${SIN_LILU:-}" ]; then
         : > "$d/AMFI-OFF"; echo "AVISO: sin firma B2 o sin Lilu/AMFIAnchor en el USB: AMFI apagado en boot-args"; fi
     fi
     # 10 bpc, HDR and capture (A1) are the driver's own defaults; revcpu=0 keeps RestrictEvents' CPU name patch from breaking the dyld cache
@@ -544,7 +545,7 @@ instalar() {
     echo "revcpu=0${ipc:+ ipc_control_port_options=0}${con_hidpi:+ nvgfbhidpi=1}${sinhdr:+ nvgfbhdr=0}${interno:+ xnvgguard=1}" > "$d/BOOT-WITH"
     if [ -n "$interno" ]; then guardia_poner || { echo "no pude instalar la guardia de arranque"; exit 1; }; fi
     "$X/tools/tanda_final.sh" instalar "$d" || exit 1
-    if [ -n "$con_hdr" ]; then bash "$X/tools/install/nvg-hdr-override.sh" install || exit 1
+    if [ -n "$con_hdr" ]; then bash "$X/tools/install/nvg-hdr-override.sh" install || echo "AVISO: el ajuste HDR del monitor no quedó (el driver sí)"
     else bash "$X/tools/install/nvg-hdr-override.sh" remove >/dev/null; fi
     if [ -d "$d/nvgrm" ] && [ ! -f "$d/AMFI-OFF" ]; then "$X/tools/install/b2_usb.sh" "$V_EFI" || exit 1; fi
     if [ -f "$X/build/libnvg_vkapps.dylib" ]; then "$X/tools/vulkan-apps.sh" --install || exit 1; fi

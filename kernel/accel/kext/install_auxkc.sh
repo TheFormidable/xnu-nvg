@@ -53,10 +53,10 @@ holds_all() {   # <collection> <ids file>: the collection holds every id of the 
 if [ "$MODE" = remove ]; then
   BK=${2:-}
   if [ -n "$BK" ]; then
-    [ -f "$BK/AuxiliaryKernelExtensions.kc" ] || die "$BK has no collection"
+    [ -f "$BK/AuxiliaryKernelExtensions.kc" ] || [ -f "$BK/no-collection" ] || die "$BK has no collection"
     rm -rf "$EXT/NVGAccelerator.kext"
     [ -d "$BK/NVGAccelerator.kext" ] && ditto "$BK/NVGAccelerator.kext" "$EXT/NVGAccelerator.kext"
-    cp -p "$BK/AuxiliaryKernelExtensions.kc" "$KC" || die "restore the collection from $BK"
+    if [ -f "$BK/no-collection" ]; then rm -f "$KC"; else cp -p "$BK/AuxiliaryKernelExtensions.kc" "$KC"; fi || die "restore the collection from $BK"
     echo "restored from $BK; reboot to use it"; exit 0
   fi
   [ -d "$EXT/NVGAccelerator.kext" ] || die "NVGAccelerator is not installed"
@@ -76,12 +76,13 @@ NEW=$O/NVGAccelerator.kext
 grep -q '^NVGA A3m BUILD PASS$' "$O/nvga-a3m-build.txt" 2>/dev/null || die "$O is not a passing build_kext.sh output"
 (cd "$O" && shasum -a 256 -c SHA256SUMS > /dev/null) || die "SHA256SUMS of $O do not match"
 [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$NEW/Contents/Info.plist")" = "$ID" ] || die "not $ID"
-[ -f "$KC" ] || die "no existing auxiliary collection at $KC"
 
 echo "1. test collection (private folder, nothing installed)"
 T=$(mktemp -d /var/tmp/nvga.XXXX) && mkdir -p "$T/repo" || die "mktemp"
 ids_of "$KC" | grep -vFx "$ID" > "$T/want.txt"
-[ -s "$T/want.txt" ] || die "cannot read the bundles of the current collection"
+# a Mac that never had a third-party kext has no auxiliary collection yet: this makes the first one
+if [ -f "$KC" ]; then [ -s "$T/want.txt" ] || ids_of "$KC" | grep -Fxq "$ID" || die "cannot read the bundles of the current collection"
+else echo "   no auxiliary collection yet: a new one"; mkdir -p "${KC%/*}" || die "${KC%/*}"; fi
 echo "   the current collection holds $(wc -l < "$T/want.txt" | tr -d ' ') bundles"
 for x in "$EXT"/*.kext; do [ -d "$x" ] || continue; [ "$(basename "$x")" = NVGAccelerator.kext ] && continue; cp -R "$x" "$T/repo/" || die "stage $x"; done
 cp -R "$NEW" "$T/repo/" || die "stage NVGAccelerator"
@@ -97,7 +98,7 @@ echo "   PASS: the test collection holds NVGAccelerator and every bundle of the 
 
 BK=$(mktemp -d "/Library/Application Support/xnu-nvg-backup-$(date +%Y%m%d-%H%M%S).XXXX") || die "backup folder"
 echo "2. backup -> $BK"
-cp -p "$KC" "$BK/AuxiliaryKernelExtensions.kc" || die "back up the collection"
+if [ -f "$KC" ]; then cp -p "$KC" "$BK/AuxiliaryKernelExtensions.kc" || die "back up the collection"; else : > "$BK/no-collection"; fi
 [ -d "$EXT/NVGAccelerator.kext" ] && { ditto "$EXT/NVGAccelerator.kext" "$BK/NVGAccelerator.kext" || die "back up the old kext"; }
 cat > "$BK/restore.sh" <<EOR
 #!/bin/bash

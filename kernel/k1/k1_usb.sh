@@ -47,7 +47,7 @@ G=7C436110-AB2A-4BBB-A880-FE41995C9F82
 # NVG_K1_DIAG=0 (xnvg for users): only what the driver needs; -v, panic symbols and the NVRAM crumb are diagnostics
 K1ARGS="-v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1"
 [ "${NVG_K1_DIAG:-1}" != 0 ] || K1ARGS="xnvg=1"
-LEGACY_DROP="nvfb=1 nvaccel=1 nvfbheads=4 nvfbhidpi=1 -nvoff -nmdrmoff -nvkmsnosmooth"
+LEGACY_DROP="nvfb=1 nvaccel=1 nvfbheads=4 nvfbhidpi=1 -nvoff -nmdrmoff -nvkmsnosmooth -wegnoegpu -xnvgoff nvga=0 nvgfb=0"   # the last four: the card or the driver off
 die() { echo "STOP: $*" >&2; exit 1; }
 cmd=${1:?status, k1 or uvm}; shift
 [ "$cmd" != f1 ] || die "the F1 bridge profile was removed; use independent NVGDisplay + NVGFramebuffer in K1"

@@ -35,6 +35,7 @@ if [ "$MODE" != remove ]; then
 fi
 MAJOR=$(sw_vers -productVersion | cut -d. -f1)
 KARG=(); [ "$MAJOR" -ge 13 ] && KARG=(--allow-missing-kdk)
+AREPO=(); [ -d "$AEXT" ] && AREPO=(--repository "$AEXT")
 T=$(mktemp -d /tmp/nvgfb-aux.XXXXXX) || die "mktemp"
 ids() { grep -v '^/' | grep -oE '[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z0-9_-]+){2,}' | sort -u; }   # bundle identifiers in kmutil inspect output
 BEFORE=$(kmutil inspect -a x86_64 -A "$KC" 2>/dev/null | ids | grep -vxF "$ID")
@@ -45,7 +46,7 @@ mkdir -p "$T/repo"
 for x in "$EXT"/*.kext; do [ -d "$x" ] || continue; [ "$x" = "$DST" ] && continue; cp -R "$x" "$T/repo/" || die "stage $x"; done
 [ "$MODE" != remove ] && { cp -R "$SRC" "$T/repo/$NAME.kext" || die "stage $NAME"; }
 chown -R root:wheel "$T/repo" && chmod -R go-w "$T/repo" || die "permissions"
-kmutil create -n aux --volume-root / "${KARG[@]}" -B "$KB" -S "$KS" --repository "$T/repo" --repository "$AEXT" -A "$T/aux.kc" -z >"$T/kmutil.log" 2>&1 \
+kmutil create -n aux --volume-root / ${KARG[@]+"${KARG[@]}"} -B "$KB" -S "$KS" --repository "$T/repo" ${AREPO[@]+"${AREPO[@]}"} -A "$T/aux.kc" -z >"$T/kmutil.log" 2>&1 \
   || { tail -20 "$T/kmutil.log"; die "the test collection could not be built (log above); nothing was changed"; }
 INS=$(kmutil inspect -a x86_64 -A "$T/aux.kc" 2>/dev/null | ids) || die "cannot read the test collection"
 for b in $BEFORE; do printf '%s\n' "$INS" | grep -qxF "$b" || { tail -20 "$T/kmutil.log"; die "the test collection lost $b; nothing was changed"; }; done
@@ -61,10 +62,10 @@ mkdir -p "$BK" || die "cannot create $BK"
 { echo '#!/bin/sh'; echo "# puts back the auxiliary collection and $NAME.kext (or its absence) from before $(date)"
   echo "rm -rf \"$DST\""
   [ -d "$BK/$NAME.kext" ] && echo "cp -Rp \"$BK/$NAME.kext\" \"$DST\""
-  [ -f "$BK/$(basename "$KC")" ] && echo "cp -p \"$BK/$(basename "$KC")\" \"$KC\""; } > "$BK/restore.sh"
+  if [ -f "$BK/$(basename "$KC")" ]; then echo "cp -p \"$BK/$(basename "$KC")\" \"$KC\""; else echo "rm -f \"$KC\""; fi; } > "$BK/restore.sh"
 chmod 755 "$BK/restore.sh"; echo "to undo: sudo \"$BK/restore.sh\""
 if [ "$MODE" = install ]; then cp -R "$T/repo/$NAME.kext" "$DST" || die "cannot copy $NAME (backup in $BK)"; fi
-kmutil create -n aux --volume-root / "${KARG[@]}" -B "$KB" -S "$KS" --repository "$EXT" --repository "$AEXT" -A "$KC.xnu-nvg-new" -z >"$T/kmutil2.log" 2>&1 \
+kmutil create -n aux --volume-root / ${KARG[@]+"${KARG[@]}"} -B "$KB" -S "$KS" --repository "$EXT" ${AREPO[@]+"${AREPO[@]}"} -A "$KC.xnu-nvg-new" -z >"$T/kmutil2.log" 2>&1 \
   || { tail -20 "$T/kmutil2.log"; die "the collection could not be built (backup in $BK; /L/E already changed)"; }
 mv -f "$KC.xnu-nvg-new" "$KC" || die "cannot publish the collection (backup in $BK)"
 echo "backup: $BK"
