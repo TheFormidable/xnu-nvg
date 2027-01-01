@@ -64,6 +64,11 @@ if [ "$(uname -s)" = Darwin ]; then
   printf 'AMFIAnchor.kext 0.1.2, BSD-3-Clause, Copyright (c) 2026 b00t0x: https://github.com/b00t0x/AMFIAnchor/blob/main/LICENSE.txt\n' > "$P/payload/efi-kexts/AMFIAnchor.LICENSE"
   printf 'nvg_unzstd enlaza libzstd (BSD-3-Clause, Copyright (c) Meta Platforms, Inc. and affiliates): https://github.com/facebook/zstd/blob/dev/LICENSE\n' > "$P/tools/nvg_unzstd.LICENSE"
 fi
+# every candidate serves every series NVIDIA's driver takes: both GSP firmwares (Turing; Ampere and later), and an installer that lets them all in
+for f in gsp_tu10x.bin ucodes_tu10x.bin gsp_ga10x.bin ucodes_ga10x.bin; do
+  ls "$P"/payload/firmware/*/$f >/dev/null 2>&1 || grep -qs "/$f\$" "$P/payload/NVIDIA.sha256" || { echo "PAQUETE FAIL falta el firmware $f" >&2; rm -rf "$P"; exit 1; }
+done
+bash "$X/tools/install/test_xnvg.sh" > "$O/test-xnvg-$VER.log" 2>&1 || { grep FAIL "$O/test-xnvg-$VER.log" >&2; echo "PAQUETE FAIL el instalador no pasa tools/install/test_xnvg.sh" >&2; rm -rf "$P"; exit 1; }
 if [ "$(uname -s)" = Darwin ]; then   # one package for macOS 15 and 26: nothing in it may be built for a newer one only (*.nvgx: read, never loaded)
   nuevo=$(find "$P" -type f ! -name '*.nvgx' | while IFS= read -r f; do
     case "$(head -c4 "$f" | od -An -tx1 | tr -d ' \n')" in cffaedfe|cafebabe) ;; *) continue;; esac
