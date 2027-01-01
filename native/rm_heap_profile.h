@@ -117,41 +117,10 @@ static inline int icd_heap_profile(const struct nvg_heap_alloc *a){
         return !(a->size&65535u);
     return 0;
 }
-/* Field-decoded NVOS32 attr (nvos.h 620.70.06) for typed image VA
- * reservations: TEXTURE (color) or DEPTH, block-linear, 64 KiB pages in
- * VIDMEM, default physicality/coherency, compression NONE or ANY, no
- * ZCULL, snoop, coverage or reserved-heap bits. Z type and ZS packing are
- * only meaningful (and only accepted) for DEPTH. Observed: TEXTURE
- * 0x1022004 (RGBA8), DEPTH 0x1160004 (D32 float, ZS_PACKING Z32); sparse
- * residency images (sparse probe, 2026-12-04): TEXTURE 0x1020004 and
- * 0x902000{4,5,6} (DEPTH_32/64/128 bytes per texel or block), and
- * 0x9020034 for a 4-sample color image.
- * AA_SAMPLES (7:4): TEXTURE and DEPTH may take the plain 2, 4, 4_ROTATED
- * and 8 sample counts (Vulkan sparseResidency2/4/8Samples; multisample
- * depth attachments, DEPTH 0x1160014 for 2 samples).
- * The 6- and 16-sample and the VIRTUAL coverage modes are refused. */
-static inline int typed_sparse_attr(uint32_t type,uint32_t attr){
-    uint32_t aa=(attr>>4)&15u,compr=(attr>>12)&3u,format=(attr>>16)&3u,ztype=(attr>>18)&1u,zs=(attr>>19)&7u;
-    if(type!=1&&type!=2)return 0;
-    if(attr&((1u<<3)|(3u<<8)|(3u<<10)|(1u<<14)|(1u<<22)))return 0;
-    /* 14th K1 (2026-12-05, nvgmetal_caps msaa-2/4/8): DEPTH takes the same sample counts, for a multisample
-     * depth attachment (Depth32Float 2DMultisample Private: 0x1160014 for 2 samples, refused here before, so
-     * vkBindImageMemory failed with -2 and the pass had no depth target). RM sizes and places it. */
-    if(aa&&aa!=1&&aa!=2&&aa!=3&&aa!=5)return 0;
-    if((compr!=0&&compr!=2)||format!=2)return 0;
-    if(type==2&&(ztype||zs))return 0;
-    /* physicality DEFAULT or (Stage 145, images of 16 MiB and more: 0x9022004 observed) NONCONTIGUOUS */
-    uint32_t page=(attr>>23)&3u,location=(attr>>25)&3u,phys=(attr>>27)&3u,coherency=(attr>>29)&7u;
-    if(phys>1)return 0;
-    /* VIDMEM: 64 KiB pages, uncached */
-    if(location==0)return page==2&&!coherency;
-    /* K1 24H241 (2026-12-10, WindowServer's 8.4 MiB copy-route image, 27 refusals then SIGABRT in SkyLight): the ICD
-     * places a single-sample color image in system memory (LOCATION_PCI, COHERENCY_WRITE_BACK, default page size,
-     * uncompressed: 0xa2020004) and reserves its VA with the same attr. A VA reservation only; RM checks it, and the
-     * pages come from the sysmem families icd_heap_profile already accepts. Cached and write-combined coherency too. */
-    if(location==1)return type==2&&!aa&&!compr&&page!=3&&(coherency==1||coherency==2||coherency==5);
-    return 0;
-}
+/* The sparse VA of an image: DEPTH (1) or TEXTURE (2) (nvos.h). attr (samples, compression, ZCULL, Z packing, page size,
+ * location) differs by generation: an RTX 20 to 40 compresses with comptags and asks COMPR/ZCULL where an RTX 50 does not.
+ * It is a VA reservation only, so RM checks attr and attr2, as on Linux (until 1-ene only the RTX 50's attrs passed). */
+static inline int typed_sparse(uint32_t type){return type==1||type==2;}
 /* libcuda at cuDevicePrimaryCtxRetain (k1cuctx3, 2026-12-04), as NV01_MEMORY_LOCAL_USER by RM_ALLOC64: 2 MiB of VIDMEM
  * owned by its own client, flags IGNORE_BANK_PLACEMENT|ALIGNMENT_FORCE|MEMORY_HANDLE_PROVIDED|MAP_NOT_REQUIRED|
  * PERSISTENT_VIDMEM (0x1c101), attr PHYSICALITY_ALLOW_NONCONTIGUOUS with default page size, VIDMEM, no compression
@@ -254,12 +223,12 @@ static inline int heap_extra_profile(const struct nvg_heap_alloc *a){
      * SPARSE|VIRTUAL|USE_BEGIN_END|MAP_NOT_REQUIRED|MEMORY_HANDLE_PROVIDED|
      * ALIGNMENT_FORCE|FORCE_ALIGN_HOST_PAGE|GROWS_DOWN|IGNORE_BANK, 64 KiB
      * aligned. It backs no memory, so its bound is separate from the heap. */
-    if(a->flags==0x40ac10du&&a->owner==0x474c0000u&&a->memory&&(a->attr==0x9000000u||a->attr==0x1000000u)&&a->attr2==4&&
+    if(a->flags==0x40ac10du&&a->owner==0x474c0000u&&a->memory&&
        a->alignment==65536&&a->size&&!(a->size&65535u)&&a->size<=NVG_WORKER_SPARSE_VA_MAX&&!a->type)return 3;
     /* Stage 144: the same sparse reservation for compressible device-local
      * memory, NVOS32_TYPE_TEXTURE (2) with attr DEPTH_32|COMPR_ANY|
      * FORMAT_BLOCK_LINEAR|PAGE_SIZE_BIG. Still a VA reservation only. */
-    if(a->flags==0x40ac10du&&a->owner==0x474c0000u&&a->memory&&typed_sparse_attr(a->type,a->attr)&&a->attr2==4&&
+    if(a->flags==0x40ac10du&&a->owner==0x474c0000u&&a->memory&&typed_sparse(a->type)&&
        a->alignment==65536&&a->size&&!(a->size&65535u)&&a->size<=NVG_WORKER_SPARSE_VA_MAX)return 4;
     if(gl_va_profile(a))return 2;
     if(generic_phys_heap_profile(a))return 1;

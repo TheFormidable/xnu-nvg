@@ -1285,7 +1285,7 @@ static struct discovery_heap_extra *find_extra_heap(struct discovery_root *r,uin
  *   one an owned physical allocation of the same root; offsets and size are
  *   64 KiB-granular and inside both (a nonzero physical offset is legal
  *   here, as on the single-bind NVOS46 path); dmaFlags follow the NVOS46
- *   sparse rule of worker_sparse_map_locked; kindOverride must be 0.
+ *   sparse rule of worker_sparse_map_locked; RM checks kindOverride.
  * - UNMAP: an owned sparse reservation, 64 KiB-granular range inside it,
  *   dmaFlags 0.
  * - SEMAPHORE_WAIT/SIGNAL: RM validates the index against the mapper's own
@@ -1314,9 +1314,8 @@ static int mapper_op_rebuild(struct discovery_root *r,const struct nvg_mapper_op
             unsigned page=(flags>>8)&15u;
             if(!ph||ph->virt||ph->sparse){*why="physical";return 22;}
             if((m->phys_offset&65535u)||m->phys_offset>=ph->size||size>ph->size-m->phys_offset){*why="physical_range";return 95;}
-            if((flags&~0x40008f0bu)||(flags&3u)==3||page==1||page==3||page>6||((flags&0x40000000u)&&!(flags&8u))){*why="dma_flags";return 95;}
-            if(m->kind){*why="kind";return 95;}
-            out->data.map=(struct nvg_mapper_op_map){.virt=sp->handle,.virt_offset=off,.phys=ph->handle,.phys_offset=m->phys_offset,.size=size,.dma_flags=dma_flags_for(ph,flags)};
+            if((flags&~0x40088f0bu)||(flags&3u)==3||page==1||page==3||page>6||((flags&0x40000000u)&&!(flags&8u))){*why="dma_flags";return 95;}
+            out->data.map=(struct nvg_mapper_op_map){.virt=sp->handle,.virt_offset=off,.phys=ph->handle,.phys_offset=m->phys_offset,.size=size,.dma_flags=dma_flags_for(ph,flags),.kind=m->kind};
         }else{
             if(flags){*why="dma_flags";return 95;}
             out->data.unmap=(struct nvg_mapper_op_unmap){.virt=sp->handle,.virt_offset=off,.size=size};

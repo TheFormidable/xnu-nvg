@@ -147,8 +147,10 @@ int main(void)
     a.range_begin = 0x4000000u; a.range_end = UINT64_C(0xdfffffffff);
     CHECK(heap_extra_profile(&a) == 3);
     a.range_end = UINT64_MAX;
-    CHECK(heap_extra_profile(&a) == 0);
+    CHECK(heap_extra_profile(&a) == 3);   /* alloc_extra_heap checks the range against the VASPACE */
     a.range_end = UINT64_C(0xdfffffffff); a.attr = 0x1002001u;
+    CHECK(heap_extra_profile(&a) == 3);   /* RM checks attr */
+    a.type = 3;
     CHECK(heap_extra_profile(&a) == 0);
     /* what it must still refuse */
     a = mk(0xc10du, 0xa3000000u, 4, 0x870001, 65536);      /* not whole 64 KiB pages */

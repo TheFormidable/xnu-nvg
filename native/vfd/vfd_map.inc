@@ -994,7 +994,7 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
     const int gl_typed=kind==1&&gl_phys_profile(in);
     /* G5b: a VA reservation (kind 2) of an image carries its type (DEPTH/TEXTURE) only for generic_va_profile */
     const int va_typed=kind==2&&in->type!=0&&generic_va_profile(in);
-    if(kind==4?!typed_sparse_attr(in->type,in->attr):in->type!=0&&!notifier&&!gl_typed&&!va_typed&&!(kind==1&&generic_phys_heap_profile(in)))NVG_EXTRA_REFUSE(95,"type_attr");
+    if(kind==4?!typed_sparse(in->type):in->type!=0&&!notifier&&!gl_typed&&!va_typed&&!(kind==1&&generic_phys_heap_profile(in)))NVG_EXTRA_REFUSE(95,"type_attr");
     /* B5: a VA at the address the guest names (FIXED_ADDRESS_ALLOCATE: bufferDeviceAddressCaptureReplay) only for a
      * VA profile, aligned (64 KiB, or 4 KiB pages for a request without alignment), inside its own range and the owned VASPACE */
     const int fixed=kind==2&&(in->flags&NVG_NVOS32_FIXED_ADDRESS)&&heap_fixed_va_profile(in);

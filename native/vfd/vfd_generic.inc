@@ -199,14 +199,15 @@ static int dma_map_fit(uintptr_t cookie,struct nvg_dma_map *q){
  * success status the returned range is unmapped natively; the root becomes
  * uncertain only when that rollback does not succeed. */
 static int worker_sparse_map_locked(struct object *o,struct discovery_root *r,struct discovery_heap_extra *sp,struct discovery_heap_extra *phys,struct nvg_dma_map *arg){
+    /* PAGE_KIND_OVERRIDE (bit 19) and kindOverride go to RM, which checks the kind (virtual_mem.c FB_IS_KIND_SUPPORTED) */
     int fixed=(arg->flags&0x8000u)!=0;
     unsigned page=(arg->flags>>8)&15u;
     /* GL-E2, glBufferStorageMemEXT / glTexStorageMem2DEXT: GL binds the imported surface at the start of the object's own sparse VA
      * (gl_sparse_va_profile) with exactly the surface's bytes (0x4000, not whole 64 KiB) and PAGE_KIND_VIRTUAL. */
     const int gl=sp->gl_sparse&&phys->imported&&arg->length==phys->imported&&arg->flags==8u&&!arg->offset&&!arg->dma_offset;
-    if((arg->offset&65535u)||arg->offset>=phys->size||arg->flags2||arg->kind||!arg->length||(!gl&&(arg->length&65535u))||
+    if((arg->offset&65535u)||arg->offset>=phys->size||arg->flags2>2||!arg->length||(!gl&&(arg->length&65535u))||
        arg->length>phys->size-arg->offset||
-       (arg->flags&~0x40008f0bu)||(arg->flags&3u)==3||page==1||page==3||page>6||
+       (arg->flags&~0x40088f0bu)||(arg->flags&3u)==3||page==1||page==3||page>6||
        /* nvos.h: ENABLE_FORCE_COMPRESSED_MAP (bit 30) only affects
         * PAGE_KIND_VIRTUAL mappings of compressed physical memory; RM
         * decides. Stage 144 optimal-tiling color images use it. */
@@ -228,7 +229,7 @@ static int worker_sparse_map_locked(struct object *o,struct discovery_root *r,st
     for(unsigned k=0;k<r->sparse_hw;k++)if(!r->sparse_binds[k].sparse){slot=k;break;}
     if(slot==DISCOVERY_SPARSE_BIND_MAX)return 28;
     struct nvg_dma_map q={.root=r->handle,.device=r->device_native,.dma=sp->handle,.memory=phys->handle,
-        .offset=arg->offset,.length=arg->length,.flags=dma_flags_for(phys,arg->flags),.dma_offset=arg->dma_offset,.status=UINT32_MAX};
+        .offset=arg->offset,.length=arg->length,.flags=dma_flags_for(phys,arg->flags),.flags2=arg->flags2,.kind=arg->kind,.dma_offset=arg->dma_offset,.status=UINT32_MAX};
     int rc=dma_map_fit(o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=sp->handle||q.memory!=phys->handle||
         q.offset!=arg->offset||q.length!=arg->length||q.status==UINT32_MAX))rc=5;
@@ -501,8 +502,8 @@ static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
     const int fixed=!!(arg->flags&0x8000u);const uint64_t vend=virt->offset+virt->size;(void)gl_import;
     if((arg->offset&4095u)||arg->offset>phys->size||arg->length>phys->size-arg->offset||
        (fixed?((arg->dma_offset&4095u)||arg->dma_offset<virt->offset||arg->dma_offset>=vend||arg->length>vend-arg->dma_offset):arg->dma_offset!=0)||
-       arg->flags2>2||arg->kind||!arg->length||arg->length>virt->size||(arg->length&4095u)||
-       (arg->flags&~0x40068ffbu)||(arg->flags&3u)==3||((arg->flags>>8)&15u)>6||((arg->flags>>17)&3u)==3){
+       arg->flags2>2||!arg->length||arg->length>virt->size||(arg->length&4095u)||
+       (arg->flags&~0x400e8ffbu)||(arg->flags&3u)==3||((arg->flags>>8)&15u)>6||((arg->flags>>17)&3u)==3){
         /* ENABLE_FORCE_COMPRESSED_MAP (bit 30) is accepted with either PAGE_KIND. RM 620.70.06 virtual_mem.c
          * (dmaAllocMapping) only marks the source memdesc when its kind is already compressible, and the mark only
          * changes the PTE kind of a PAGE_KIND_VIRTUAL mapping to the compressed form of that same kind; with
@@ -527,7 +528,7 @@ static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
         if(slot==DISCOVERY_SPARSE_BIND_MAX)return 28;
     }
     struct nvg_dma_map q={.root=r->handle,.device=r->device_native,.dma=virt->handle,.memory=phys->handle,.offset=arg->offset,
-        .dma_offset=fixed?arg->dma_offset:0,.length=arg->length,.flags=dma_flags_for(phys,arg->flags),.flags2=arg->flags2,.status=UINT32_MAX};
+        .dma_offset=fixed?arg->dma_offset:0,.length=arg->length,.flags=dma_flags_for(phys,arg->flags),.flags2=arg->flags2,.kind=arg->kind,.status=UINT32_MAX};
     int rc=dma_map_fit(o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=virt->handle||q.memory!=phys->handle||
         q.offset!=arg->offset||q.length!=arg->length||q.status==UINT32_MAX))rc=5;

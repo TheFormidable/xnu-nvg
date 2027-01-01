@@ -538,6 +538,11 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
         a->data.alloc.offset=0x30000000;a->data.alloc.attr=0x800000u;a->data.alloc.limit=0x1fffff;memlocal_allocs++;a->status=0;return 0;
     }
     if(a->data.alloc.flags==0x400d){assert(!a->vaspace&&a->data.alloc.owner==0x474c0000u&&(a->data.alloc.memory==1||a->data.alloc.memory==2)&&a->data.alloc.attr==0x42000000u&&a->data.alloc.attr2==8);a->status=0;return 0;}
+    if(a->data.alloc.flags==0x40ac10d&&a->data.alloc.memory!=0x9acd){   /* the attrs this RM allows; any other is RM's refusal, not the registry's */
+        static const uint32_t ok[]={0x9000000u,0x1000000u,0x9020004u,0x9021004u,0x9020034u,0xa2020004u,0x1160014u,0x1160024u,0x1160054u};
+        unsigned k=0;while(k<sizeof ok/sizeof *ok&&ok[k]!=a->data.alloc.attr)k++;
+        if(k==sizeof ok/sizeof *ok||(a->data.alloc.type==1)!=(k>=6)){a->status=0x1f;return 0;}
+    }
     if(a->data.alloc.flags==0x40ac10d&&a->data.alloc.type==2&&a->data.alloc.attr==0xa2020004u&&a->data.alloc.size==0x870000){
         /* K1 24H241 16:03: RM rounds a system-memory image's VA reservation to 2 MiB (0x870000 -> 0xa00000) */
         assert(a->vaspace==0x89ab&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==0x9ac7&&a->data.alloc.attr2==4&&
@@ -546,7 +551,7 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
     }
     if(a->data.alloc.flags==0x40ac10d&&a->data.alloc.type==2){   /* typed sparse residency color image */
         assert(a->vaspace==0x89ab&&a->data.alloc.owner==0x474c0000u&&a->data.alloc.memory==0x9ac7&&
-               (a->data.alloc.attr==0x9020004u||a->data.alloc.attr==0x9020034u||a->data.alloc.attr==0xa2020004u)&&a->data.alloc.attr2==4&&
+               (a->data.alloc.attr==0x9020004u||a->data.alloc.attr==0x9021004u||a->data.alloc.attr==0x9020034u||a->data.alloc.attr==0xa2020004u)&&a->data.alloc.attr2==4&&
                a->data.alloc.alignment==65536&&a->data.alloc.size==0x400000&&a->data.alloc.width==1024&&a->data.alloc.height==1024);
         a->data.alloc.offset=0x14000000;a->status=0;return 0;
     }
@@ -709,7 +714,7 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
             if(k>=n){for(unsigned j=0;j<56;j++)assert(!o[j]);continue;}
             memcpy(&h,o+8,4);memcpy(&pad,o+12,4);assert(!pad);memcpy(&voff,o+16,8);
             if(t==1){memcpy(&ph,o+24,4);memcpy(&pad,o+28,4);memcpy(&poff,o+32,8);memcpy(&size,o+40,8);memcpy(&f,o+48,4);memcpy(&kind,o+52,4);
-                assert(h==0x9ac4&&ph==1&&!pad&&!kind&&(f&0x10u)&&!(f&~0x18u)&&!(voff&65535u)&&!(poff&65535u)&&size==0x10000);}
+                assert(h==0x9ac4&&ph==1&&!pad&&kind==(f&0x80000u?6u:0u)&&(f&0x10u)&&!(f&~0x80018u)&&!(voff&65535u)&&!(poff&65535u)&&size==0x10000);}
             else if(t==2){memcpy(&size,o+24,8);memcpy(&f,o+32,4);assert(h==0x9ac4&&!f&&size==0x10000);for(unsigned j=36;j<56;j++)assert(!o[j]);}
             else{assert(t==3||t==4);assert(!h||h<16);for(unsigned j=24;j<56;j++)assert(!o[j]);}
         }
@@ -1931,7 +1936,7 @@ int main(void){
                 struct nvg_rm_free spf={.root=a.object,.parent=dc.object,.object=0x9ac4},sppf={.root=a.object,.parent=dc.object,.object=2};
                 assert(!nvg_guest_root_free(c,&spf)&&!spf.status&&sparse_unbinds==4&&!nvg_guest_root_free(c,&sppf)&&!sppf.status);
                 struct nvg_heap32 sp2=sp;sp2.data.alloc.memory=0x9ac6;sp2.data.alloc.offset=0;sp2.data.alloc.attr=0x1000000u;sp2.data.alloc.size=0x20000;
-                struct nvg_heap32 sp2bad=sp2;sp2bad.data.alloc.attr=0x11000000u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&sp2bad)==-1);
+                struct nvg_heap32 sp2bad=sp2;sp2bad.data.alloc.attr=0x11000000u;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&sp2bad)&&sp2bad.status==0x1f);
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&sp2)&&!sp2.status&&sp2.data.alloc.offset==0x12000000);
                 struct nvg_rm_free sp2f={.root=a.object,.parent=dc.object,.object=0x9ac6};
                 assert(!nvg_guest_root_free(c,&sp2f)&&!sp2f.status);
@@ -1942,16 +1947,18 @@ int main(void){
                 {
                     struct nvg_heap32 tx=sp;tx.data.alloc.memory=0x9ac7;tx.data.alloc.offset=0;tx.data.alloc.type=2;tx.data.alloc.attr=0x9020004u;
                     tx.data.alloc.size=0x400000;tx.data.alloc.width=1024;tx.data.alloc.height=1024;
-                    struct nvg_heap32 txbad=tx;txbad.data.alloc.attr=0x9020074u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
-                    txbad=tx;txbad.data.alloc.attr=0x9020064u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
+                    struct nvg_heap32 txbad=tx;txbad.data.alloc.attr=0x9020074u;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)&&txbad.status==0x1f);
+                    txbad=tx;txbad.data.alloc.attr=0x9020064u;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)&&txbad.status==0x1f);
                     txbad=tx;txbad.data.alloc.width=40000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
                     txbad=tx;txbad.data.alloc.height=0;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
                     txbad=tx;txbad.data.alloc.type=0;txbad.data.alloc.attr=0x9000000u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
-                    txbad=tx;txbad.data.alloc.type=1;txbad.data.alloc.attr=0x1160074u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
-                    txbad=tx;txbad.data.alloc.type=1;txbad.data.alloc.attr=0x1160044u;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
+                    txbad=tx;txbad.data.alloc.type=1;txbad.data.alloc.attr=0x1160074u;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)&&txbad.status==0x1f);
+                    txbad=tx;txbad.data.alloc.type=1;txbad.data.alloc.attr=0x1160044u;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)&&txbad.status==0x1f);
                     assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&tx)&&!tx.status&&tx.data.alloc.offset==0x14000000);
                     struct nvg_rm_free txf={.root=a.object,.parent=dc.object,.object=0x9ac7};
                     assert(!nvg_guest_root_free(c,&txf)&&!txf.status);
+                    struct nvg_heap32 txc=tx;txc.data.alloc.offset=0;txc.data.alloc.attr=0x9021004u;   /* COMPR_REQUIRED: RTX 20 to 40 */
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txc)&&!txc.status);assert(!nvg_guest_root_free(c,&txf)&&!txf.status);
                     struct nvg_heap32 tx4=tx;tx4.data.alloc.offset=0;tx4.data.alloc.attr=0x9020034u;
                     assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&tx4)&&!tx4.status&&tx4.data.alloc.offset==0x14000000);
                     assert(!nvg_guest_root_free(c,&txf)&&!txf.status);
@@ -1971,10 +1978,10 @@ int main(void){
                     const uint32_t sysbad[]={0xa2020034u,0xa2022004u,0xa3820004u,0x02020004u,0xa6020004u};
                     for(unsigned k=0;k<sizeof sysbad/sizeof *sysbad;k++){
                         txbad=tx;txbad.data.alloc.offset=0;txbad.data.alloc.attr=sysbad[k];
-                        assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
+                        assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)&&txbad.status==0x1f);
                     }
                     txbad=tx;txbad.data.alloc.offset=0;txbad.data.alloc.type=1;txbad.data.alloc.attr=0xa2160004u;
-                    assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)==-1&&*e==95);
+                    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&txbad)&&txbad.status==0x1f);
                     /* 14th K1 (nvgmetal_caps msaa-2/4/8): the multisample depth attachment, DEPTH 2, 4 and 8 samples, 64 KiB */
                     for(unsigned k=0;k<3;k++){
                         struct nvg_heap32 dm=tx;dm.data.alloc.offset=0;dm.data.alloc.type=1;dm.data.alloc.attr=k==0?0x1160014u:k==1?0x1160024u:0x1160054u;
@@ -3066,7 +3073,7 @@ int main(void){
                 #define MSUB_REFUSED(err) do{mop_count(n);unsigned before=mapper_submits;assert(nvg_guest_gpu_info(oc,&sub)==-1&&*e==(err)&&mapper_submits==before);}while(0)
                 uint32_t n=4;mop_clear();
                 mop_put(0,3,0,1,0,0,0,0,0);
-                mop_put(1,1,0x9ac4,0x10000,1,0x10000,0x10000,0,0);
+                mop_put(1,1,0x9ac4,0x10000,1,0x10000,0x10000,0x80000,6);   /* PAGE_KIND_OVERRIDE: RM checks the kind */
                 mop_put(2,1,0x9ac4,0x1ff0000,1,0,0x10000,8,0);
                 mop_put(3,4,0,2,0,0,0,0,0);
                 mop_count(n);
@@ -3078,7 +3085,6 @@ int main(void){
                 mop_put(1,1,0x9ac4,0x10000,0x9ac4,0,0x10000,0,0);MSUB_REFUSED(22);            /* reservation as physical */
                 mop_put(1,1,0x9ac4,0x10000,0xdead,0,0x10000,0,0);MSUB_REFUSED(22);            /* not owned */
                 mop_put(1,1,0x9ac4,0x10000,1,0,0x10000,0x108,0);MSUB_REFUSED(95);             /* 4 KiB page size */
-                mop_put(1,1,0x9ac4,0x10000,1,0,0x10000,0,0xfe);MSUB_REFUSED(95);              /* kind override */
                 mop_put(1,0,0,0,0,0,0,0,0);MSUB_REFUSED(95);                                   /* NOP */
                 mop_put(1,5,0,0,0,0,0,0,0);MSUB_REFUSED(95);                                   /* unknown type */
                 mop_put(1,2,0x9ac4,0x10000,0,0,0x10000,1,0);MSUB_REFUSED(95);                 /* NVOS47 flags */
