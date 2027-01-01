@@ -107,5 +107,14 @@ rm -rf "$P"; mkdir -p "$P"
 if [ "$(id -u)" != 0 ]; then
   chmod a-w "$P"; sis poner "$S"; t "without permission it asks for it once, and puts it all" eval '[ $rc = 0 ] && [ "$(wc -l < "$T/sudo" | tr -d " ")" = 1 ] && is "$P/lib/libcudart.so.12" "cudart, newer" && [ -x "$P/bin/nvidia-smi" ] && is "$W" "$P/cuda/bin"'
 else sis poner "$S"; t "an empty /usr/local" eval '[ $rc = 0 ] && is "$P/lib/libcudart.so.12" "cudart, newer" && [ -x "$P/bin/nvidia-smi" ] && is "$W" "$P/cuda/bin"'; fi
+# ---- a Mac without Command Line Tools: the package carries it compiled, NVIDIA's files come apart
+rm -rf "$P" "$T/pkg" "$T/nv"; mkdir -p "$P"; [ -d "$T/away" ] && [ ! -d "$T/home" ] && mv "$T/away" "$T/home"
+bash "$H/../native/cuda/tools/tree_lib.sh" "$O" "$S" > /dev/null; echo ngx > "$O/libnvg_ngx_probe.so"
+sis empaquetar "$S" "$T/pkg/cuda"; t "packaged: ours alone" eval '[ $rc = 0 ] && [ -f "$T/pkg/cuda/runtime/libnvg_vulkan.dylib" ] && [ ! -d "$T/pkg/cuda/vendor-local" ] && ! grep -rqx NVIDIA "$T/pkg/cuda" && [ ! -e "$T/pkg/cuda/runtime/libnvg_ngx_probe.so" ]'
+t "packaged: says which of NVIDIA's files it needs, by content" eval 'grep -q " vendor-local/620.85.02/libcuda.so.620.85.02$" "$T/pkg/cuda/NVIDIA.sha256" && grep -q "^vendor-local/620.85.02/libcuda.so.1 libcuda.so.620.85.02$" "$T/pkg/cuda/NVIDIA.links"'
+mkdir -p "$T/nv/vendor-local/620.85.02"; echo NVIDIA > "$T/nv/vendor-local/620.85.02/libcuda.so.620.85.02"; rm -rf "$T/home" "$O"
+sis poner-hecho "$T/pkg/cuda" "$T/nv"; t "installed from the package, with no tree" eval '[ $rc = 0 ] && is "$P/lib/libcudart.dylib" "cudart, newer" && [ -x "$P/bin/nvidia-smi" ] && is "$L/vendor-local/620.85.02/libcuda.so.620.85.02" NVIDIA && is "$W" "$P/cuda/bin"'
+sis estado; t "and it is whole" [ $rc = 0 ]
+sis quitar; t "and it all comes off" eval '[ $rc = 0 ] && [ ! -e "$P/cuda" ] && [ ! -e "$P/lib/libcudart.dylib" ] && [ ! -e "$L" ]'
 [ $fails = 0 ] && { echo "CUDA_SISTEMA PASS $n checks"; exit 0; }
 echo "CUDA_SISTEMA FAIL $fails of $n"; exit 1

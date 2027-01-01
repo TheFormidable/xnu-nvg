@@ -304,6 +304,7 @@ cuda() {   # the CUDA libraries and compiler, in the same folder the engine pack
   local home ref R libre; home=$(eval echo "~$CU"); R=$home/xnu-nvg-motores/xnu-nvg
   ref=$(cat "$X/COMMIT" 2>/dev/null || git -C "$X" rev-parse HEAD 2>/dev/null) || ref=
   [ -n "$ref" ] || { echo "CUDA: no sé de qué versión es este paquete"; return 1; }
+  if [ -d "$X/cuda/runtime" ] && ! con_clt; then cuda_hecha; return; fi
   como_usuario xcrun --sdk macosx --show-sdk-path >/dev/null 2>&1 || {
     como_usuario xcode-select --install 2>/dev/null; echo "CUDA: faltan las Command Line Tools de Apple. Acepta su ventana y luego: xnvg cuda"; return 1; }
   libre=$(df -g "$home" | awk 'NR==2{print $4}')
@@ -313,6 +314,38 @@ cuda() {   # the CUDA libraries and compiler, in the same folder the engine pack
   como_usuario env NVG_VENDOR_ROOT="$R/vendor-local" "$R/tools/xnvg-cuda" setup || return 1
   "$R/tools/cuda-sistema.sh" poner "$R/vendor-local/cuda-sdk" || return 1   # as root, or asking for the password
   echo "CUDA listo: cualquier programa la encuentra, y un proyecto con CUDA se compila como en Linux (cmake -B build)"
+}
+con_clt() { xcode-select -p >/dev/null 2>&1 && xcrun --sdk macosx --show-sdk-path >/dev/null 2>&1; }   # xcode-select first: asks nothing
+cuda_hecha() { # no Command Line Tools: the libraries come compiled in the package; only NVIDIA's files are fetched
+  local H=$X/cuda W h f n nv run z tmp skip
+  W=$S/descargas/cuda-hecha; [ "$(id -u)" = 0 ] || W=$(eval echo "~$CU")/Library/Caches/xnu-nvg/cuda-hecha
+  nv=$(sed -n '1s|.*vendor-local/\([0-9.]*\)/.*|\1|p' "$H/NVIDIA.sha256"); [ -n "$nv" ] || { echo "CUDA: el paquete no dice qué necesita de NVIDIA"; return 1; }
+  mkdir -p "$W/vendor-local/$nv" || return 1
+  echo "CUDA ya compilada: bajando las bibliotecas de NVIDIA..."
+  bash "$X/tools/cuda-toolkit.sh" "$W/vendor-local/$nv" sdk || return 1
+  rm -rf "$W/vendor-local/cuda-sdk"   # headers: only for compiling
+  falta() { while read -r h f; do [ -f "$W/$f" ] && [ "$(shasum -a 256 "$W/$f" | awk '{print $1}')" = "$h" ] || echo "$h $f"; done < "$H/NVIDIA.sha256"; }
+  local m; m=$(falta)
+  if [ -n "$m" ]; then   # the driver's own, from NVIDIA's .run (already downloaded for the driver)
+    for f in "$S/descargas/NVIDIA-Linux-x86_64-$nv.run" "$(eval echo "~$CU")/Downloads/NVIDIA-Linux-x86_64-$nv.run"; do [ -f "$f" ] && { run=$f; break; }; done
+    [ -n "${run:-}" ] || { echo "CUDA: falta NVIDIA-Linux-x86_64-$nv.run (déjalo en Descargas y: xnvg cuda)"; return 1; }
+    skip=$(head -n 40 "$run" | LC_ALL=C sed -n 's/^skip=\([0-9][0-9]*\)$/\1/p' | head -n 1); [ -n "$skip" ] || return 1
+    z=${NVG_UNZSTD:-$X/tools/nvg_unzstd}; [ -x "$z" ] || z=$(command -v zstd) || { echo "CUDA: falta tools/nvg_unzstd"; return 1; }
+    case $z in */zstd) z="$z -dc";; esac
+    tmp=$(mktemp -d "${TMPDIR:-/tmp}/xnvg-cuda.XXXXXX") || return 1
+    # shellcheck disable=SC2086
+    tail -n +"$skip" "$run" | $z | { tar -xf - -C "$tmp" && cat >/dev/null; } || { rm -rf "$tmp"; return 1; }
+    find "$tmp" -type f -exec shasum -a 256 {} + > "$tmp.idx"
+    while read -r h f; do
+      n=$(awk -v h="$h" '$1 == h { sub(/^[^ ]+ +/, ""); print; exit }' "$tmp.idx")
+      case $f in /*|*..*) n=;; esac
+      [ -n "$n" ] && mkdir -p "$W/$(dirname "$f")" && cp "$n" "$W/$f"
+    done <<< "$m"
+    rm -rf "$tmp" "$tmp.idx"
+    m=$(falta); [ -z "$m" ] || { echo "CUDA: faltan archivos de NVIDIA:"; echo "$m" | awk '{print "  " $2}' | head; return 1; }
+  fi
+  while read -r f n; do [ -z "$f" ] || ln -sfn "$n" "$W/$f" || return 1; done < "$H/NVIDIA.links"
+  "$X/tools/cuda-sistema.sh" poner-hecho "$H" "$W"
 }
 cuda_fuera() { "$X/tools/cuda-sistema.sh" "$1"; }   # volver|quitar: what it put in the system
 donde_y_sip() { # where OpenCore is (compatible usb found it) and how protected this boot is
@@ -412,7 +445,7 @@ instalar() {
   local con_cuda=1 con_hidpi= con_hdr=1
   [ -z "${XNVG_SIN_DESCARGA:-}" ] || { con_cuda=; aviso "--no-descarga: sin CUDA (se baja de NVIDIA). Con red: xnvg cuda"; }
   if [ -n "$con_cuda" ]; then
-    xcrun --sdk macosx --show-sdk-path >/dev/null 2>&1 || { xcode-select --install 2>/dev/null; die "CUDA necesita las Command Line Tools de Apple: acepta su ventana y repite la instalación. No se ha cambiado nada"; }
+    [ -d "$X/cuda/runtime" ] || con_clt || { xcode-select --install 2>/dev/null; die "CUDA necesita las Command Line Tools de Apple: acepta su ventana y repite la instalación. No se ha cambiado nada"; }
     local h; h=$(eval echo "~$(persona)")
     [ -d "$h/xnu-nvg-motores/xnu-nvg/vendor-local" ] || [ "$(df -g "$h" | awk 'NR==2{print $4}')" -ge 20 ] || die "hacen falta 20 GB libres en $h para instalarlo completo. No se ha cambiado nada"
   fi

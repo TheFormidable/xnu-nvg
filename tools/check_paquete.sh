@@ -85,7 +85,7 @@ $nv"
   if [ -z "$KX" ]; then   # symlinked nvgrm/nvgdisplay (reinicio15b) are followed; a kext folder with no kext is a FAIL
     for d in nvgrm nvgdisplay nvga nvgfb; do [ -e "$P/$d" ] && { bad "símbolos: $d/ sin ningún .kext"; return; }; done
     skip "símbolos: no hay kexts en el paquete"; return; fi
-  if ! command -v nm >/dev/null || ! command -v kmutil >/dev/null || [ ! -x /usr/libexec/PlistBuddy ] \
+  if { [ "$(uname -s)" = Darwin ] && ! xcode-select -p >/dev/null 2>&1; } || ! command -v nm >/dev/null || ! command -v kmutil >/dev/null || [ ! -x /usr/libexec/PlistBuddy ] \
      || ! nm -u /usr/bin/true >/dev/null 2>&1; then
     skip "símbolos de $(echo "$KX" | wc -l | tr -d ' ') kexts: sin nm/kmutil/PlistBuddy (Command Line Tools); compilar.sh sí lo comprueba"; return
   fi

@@ -61,7 +61,7 @@ mk xcrun 'exit ${FAKE_NOCLT:-0}'; mk xcode-select 'echo CLT'; mk df 'printf "h\n
 mkdir -p "$C/pkg/tools"; for p in xnvg-cuda cuda-sistema.sh; do printf '#!/bin/sh\necho "%s $*" >> %s/log\n[ "%s $1" != "${FALLA:-}" ]\n' "$p" "$C" "$p" > "$C/pkg/tools/$p"; chmod +x "$C/pkg/tools/$p"; done
 mk git 'echo "git $*" >> '"$C"'/log; case "$1 $2" in "init -q") mkdir -p "$3/.git" "$3/tools"; cp '"$C"'/pkg/tools/* "$3/tools/";; esac'
 cu() { rm -rf "$C/home/xnu-nvg-motores" "$C/home/.xnvg-licencias" "$C/log"; cuq "$@"; }
-cuq() { PATH=$F:/usr/bin:/bin X=$C/pkg H=$C/home S=$C/state ST=$C/instalado XNVG_ACEPTO=${ACEPTO-si} bash -c 'id() { echo me; }; como_usuario() { "$@"; }; persona() { echo me; }; f=$(sed -n "/^cuda() {/,/^}/p;/^cuda_fuera() {/,/^}/p;/^acepta() {/,/^}/p;/^licencias() /,/^}/p" "$0" | sed "s#\$(eval echo \"~\$CU\")#\$H#;s#h=\$(eval echo \"~\${SUDO_USER:-\$(id -un)}\")#h=\$H#"); eval "$f"; "$@"' "$X/tools/xnvg" "${@:-cuda}" 2>&1; }
+cuq() { PATH=$F:/usr/bin:/bin X=$C/pkg H=$C/home S=$C/state ST=$C/instalado XNVG_ACEPTO=${ACEPTO-si} bash -c 'id() { echo me; }; como_usuario() { "$@"; }; persona() { echo me; }; f=$(sed -n "/^cuda() {/,/^}/p;/^cuda_hecha() {/,/^}/p;/^con_clt() /p;/^cuda_fuera() {/,/^}/p;/^acepta() {/,/^}/p;/^licencias() /,/^}/p" "$0" | sed "s#\$(eval echo \"~\$CU\")#\$H#;s#h=\$(eval echo \"~\${SUDO_USER:-\$(id -un)}\")#h=\$H#"); eval "$f"; "$@"' "$X/tools/xnvg" "${@:-cuda}" 2>&1; }
 out=$(cu; cat "$C/log"); chk "cuda: baja la versión del paquete" "fetch -q --depth 1 origin abc123"; chk "cuda: ejecuta setup completo, con extras" "^xnvg-cuda setup$"
 R=$C/home/xnu-nvg-motores/xnu-nvg
 out=$(grep -v '^git' "$C/log" | tr '\n' ';'); chk "cuda: la prepara y la pone a la vista de cualquier programa, en ese orden" "^xnvg-cuda setup;cuda-sistema.sh poner $R/vendor-local/cuda-sdk;$"
@@ -71,6 +71,15 @@ cu > /dev/null; rm "$C/log"
 out=$(cuq cuda_fuera volver; cat "$C/log" | tr '\n' ';'); chk "cuda: la vuelta atrás la quita del sistema" "^cuda-sistema.sh volver;$"
 rm -rf "$R" "$C/log"; out=$(cuq cuda_fuera quitar; echo "rc=$?"; cat "$C/log"); chk "cuda: quitar, sin el árbol" "^cuda-sistema.sh quitar$"; chk "cuda: y sin error" "^rc=0$"
 out=$(FAKE_NOCLT=1 cu); chk "cuda: sin Command Line Tools avisa" "faltan las Command Line Tools"
+# without them and with CUDA compiled in the package: NVIDIA's files are fetched and it is put, with no git and no setup
+mkdir -p "$C/pkg/cuda/runtime"; : > "$C/pkg/cuda/NVIDIA.links"
+printf '%s  vendor-local/1.2.3/libx.so\n' "$(echo nv | shasum -a 256 | awk '{print $1}')" > "$C/pkg/cuda/NVIDIA.sha256"
+printf '#!/bin/sh\necho nv > "$1/libx.so"\n' > "$C/pkg/tools/cuda-toolkit.sh"
+out=$(FAKE_NOCLT=1 cu; cat "$C/log"); chk "cuda ya compilada: se pone sin compilar" "^cuda-sistema.sh poner-hecho $C/pkg/cuda "
+if grep -qE "^git|xnvg-cuda" "$C/log"; then echo "FAIL cuda ya compilada: no usa git ni setup"; fail=1; else echo "PASS cuda ya compilada: no usa git ni setup"; fi
+printf '#!/bin/sh\necho otra > "$1/libx.so"\n' > "$C/pkg/tools/cuda-toolkit.sh"
+out=$(FAKE_NOCLT=1 cu; echo "rc=$?"); chk "cuda ya compilada: un archivo distinto no se pone" "falta NVIDIA-Linux"
+rm -rf "$C/pkg/cuda"
 out=$(FAKE_FREE=3 cu); chk "cuda: sin disco avisa" "hacen falta 20 GB"
 out=$(ACEPTO= cu </dev/null); chk "licencias: sin aceptar no se baja nada" "Faltan por aceptar"
 [ ! -e "$C/log" ] && echo "PASS licencias: sin git ni setup" || { echo "FAIL licencias: bajó sin aceptar"; fail=1; }

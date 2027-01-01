@@ -27,6 +27,11 @@ for f in build/libnvg_vkapps.dylib build/libnvg_vkpresent.dylib build/nvg_vkpres
 done
 # the short test "xnvg comprobar" runs (tools/prueba/corta.sh): its own script builds the probes and copies what they need
 if [ -f "$X/tools/prueba/compilar.sh" ] && [ "$(uname -s)" = Darwin ]; then bash "$X/tools/prueba/compilar.sh" "$P"; fi
+# CUDA compiled here (tools/xnvg-cuda setup's tree), so that the user's Mac needs no compiler to have it
+ARBOL=${XNVG_CUDA_ARBOL:-$X/vendor-local/cuda-sdk}
+if [ "$(uname -s)" = Darwin ] && [ -x "$ARBOL/bin/nvidia-smi" ]; then
+  bash "$X/tools/cuda-sistema.sh" empaquetar "$ARBOL" "$P/cuda" || { echo "PAQUETE FAIL no pude empaquetar CUDA" >&2; exit 1; }
+else echo "PAQUETE AVISO sin CUDA compilada ($ARBOL): el usuario necesitará las Command Line Tools"; fi
 git -C "$X" rev-parse HEAD > "$P/COMMIT" 2>/dev/null || rm -f "$P/COMMIT"   # xnvg cuda fetches this same version
 cp -Rp "$D" "$P/payload"; rm -f "$P/payload/instalar.log" "$P/payload/vuelta-atras.txt"
 echo "$VER" > "$P/payload/VERSION"
