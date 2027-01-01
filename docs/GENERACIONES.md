@@ -31,3 +31,17 @@ nuestro código daba por hecho de la RTX 5050, la única probada, y cómo queda 
 - La tabla de formatos (`nvg_format_table.h`) se midió en la 5050 con el mismo driver.
 - Firmware GSP de Turing (`gsp_tu10x`), modos de pantalla de cada monitor, Xid, vídeo y rendimiento.
 - ViewportToNDC, VTMTSComputeFunction y los metallib de 15.8.5 que rechazó la 4060 con cand15.3.
+
+## Versiones de macOS (de Monterey a 27)
+
+| macOS | Tablas del acelerador | Shaders del sistema en la prueba | Cargado alguna vez |
+|---|---|---|---|
+| 12 Monterey | sin datos: hace falta el KDK 12.7 de Apple | sin metallib | no |
+| 13 Ventura, 14 Sonoma | iguales a 24H241 (kernel/accel/README.md) | sin metallib | no |
+| 15 Sequoia (24H241, 24H350) | medidas | sí (24H241) | sí, RTX 5050 y RTX 4060 |
+| 26 Tahoe (25G450) | medidas | sí (25G342 y 25G450) | sí, RTX 5050 |
+| 27 | casi iguales (kernel/accel/README.md) | sin metallib | no |
+
+Huecos concretos: el KDK de 12.7 y los metallib de /System/Library de 12, 13, 14 y 27 (se copian de un Mac o
+de una máquina virtual con esa versión, y nunca se suben a un repositorio público). Además, hoy los binarios piden
+como mínimo macOS 15: bajar a 12 es un trabajo aparte, sin empezar.

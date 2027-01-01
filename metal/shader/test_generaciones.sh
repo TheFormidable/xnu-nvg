@@ -36,7 +36,7 @@ ops() {   # <cc|base> <out>
 # 2. the system's libraries, each its own (ws_pipelines.py WS_PIPELINES_ALL), from one directory of links
 mkdir -p "$O/ml"
 for d in "$@"; do
-  find "$d" -name '*.metallib' -type f 2>/dev/null | while IFS= read -r f; do ln -sf "$f" "$O/ml/$(echo "${f#/}" | tr '/ ' '__')"; done
+  find -L "$d" -name '*.metallib' -type f 2>/dev/null | while IFS= read -r f; do ln -sf "$f" "$O/ml/$(echo "${f#/}" | tr '/ ' '__')"; done
 done
 nml=$(ls "$O/ml" | wc -l | tr -d ' ')
 sys() {   # <cc|base> <out dir>
