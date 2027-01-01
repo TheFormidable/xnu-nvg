@@ -38,6 +38,13 @@ limpio; cp "$T/ref" "$T/s/payload/renombrado.dat"; XNVG_SIN_NVIDIA=1 want fail "
 limpio; printf '\317\372\355\376........__nvg_elf.......' > "$T/s/payload/gemelo.bin"; XNVG_SIN_NVIDIA=1 want fail "$T/s"
 limpio; : > "$T/s/payload/nvoptix.bin"; XNVG_SIN_NVIDIA=1 want fail "$T/s"
 limpio; : > "$T/s/payload/libnvg_ngx_probe.so"; XNVG_SIN_NVIDIA=1 want fail "$T/s"
+# compiled CUDA: our Mach-O re-exports are named like NVIDIA's libraries; only there, only Mach-O, and never a twin or a listed file
+R=$T/s/cuda/runtime; stub() { mkdir -p "$R"; printf '\317\372\355\376 reexport' > "$1"; }
+limpio; stub "$R/libcuda.so.1"; XNVG_SIN_NVIDIA=1 want pass "$T/s"
+limpio; stub "$T/s/payload/libcuda.so.1"; XNVG_SIN_NVIDIA=1 want fail "$T/s"
+limpio; mkdir -p "$R"; printf '\177ELF' > "$R/libcuda.so.1"; XNVG_SIN_NVIDIA=1 want fail "$T/s"
+limpio; mkdir -p "$R"; printf '\317\372\355\376....__nvg_elf' > "$R/libcuda.so.1"; XNVG_SIN_NVIDIA=1 want fail "$T/s"
+limpio; stub "$R/libcuda.so.1"; echo cosa > "$R/otro.dat"; printf '%s  vendor-local/x\n' "$( (command -v shasum >/dev/null 2>&1 && shasum -a 256 "$R/otro.dat" || sha256sum "$R/otro.dat") | awk '{print $1}')" > "$T/s/cuda/NVIDIA.sha256"; XNVG_SIN_NVIDIA=1 want fail "$T/s"
 # a crafted VERSION (path or shell syntax) is refused by paquete.sh and compilar.sh before they write anything
 mkdir -p "$T/v"
 for v in '../x' 'a/b' 'a;id' '$(id)' 'a b' '"q' '-x' 'a..b'; do
