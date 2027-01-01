@@ -192,7 +192,7 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
         else if(o->root_uncertain)rc=16;
         else if(!r||!root_access(r)||!r->numa_known||!o->card_known||
             !r->subdevice_native||!s||(arg->device!=r->subdevice_guest&&!(s->device_ok&&r->device_native&&arg->device==r->device_guest)))rc=22;
-        else if(!((s->cls==NVG_RM_HOPPER_USERMODE&&s->bar1<=1&&d->device&&arg->length==NVG_WORKER_MAP_BYTES&&native_flags==0)||
+        else if(!((NVG_IS_USERMODE(s->cls)&&s->bar1<=1&&d->device&&arg->length==NVG_WORKER_MAP_BYTES&&native_flags==0)||
                   (s->cls==NVG_RM_RUSD&&!d->device&&arg->length==NVG_WORKER_RUSD_BYTES&&native_flags==1)||
                   /* a heap that was made mappable by the MAP_FIXED request only (request_flags kept from its alloc) takes only it */
                   (s->cls==NVG_HEAP_MAP_KIND&&(arg->offset?arg->offset<s->map.bytes&&arg->length<=s->map.bytes-arg->offset&&s->map.request_flags!=NVG_MAP_FIXED_CUDA_FLAGS:

@@ -1393,6 +1393,7 @@ static int legacy_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
 }
 /* NV0000_CTRL_CLIENT_GET_ADDR_SPACE_TYPE: query only owned memory
  * or Subdevice resources; never reinterpret raw native handles. */
+static uint32_t handle_native(struct discovery_root *r,uint32_t h);
 static int worker_addr_space(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->flags||arg->size!=sizeof(struct nvg_addr_space))return 95;
     struct nvg_addr_space in;
@@ -1420,7 +1421,8 @@ static int worker_addr_space(nvg_vfd fd,struct nvg_rm_control *arg){
             if(r->regmem_guest==in.object)native=r->regmem_native;
             if(r->fbmem_guest==in.object)native=r->fbmem_native;
             for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++)if(r->subres[k].native&&r->subres[k].guest==in.object)native=r->subres[k].native;
-            if(!native)rc=22;
+            if(!native)native=handle_native(r,in.object);   /* any other object of this root: RM knows its address space, or says it has none */
+            if(!native||native==r->handle)rc=22;
             else{
                 struct nvg_addr_space local={.object=native,.map_flags=in.map_flags};
                 struct nvg_rm_control q={.client=r->handle,.object=r->handle,.cmd=NVG_ADDR_SPACE_TYPE,

@@ -142,7 +142,11 @@ _Static_assert(sizeof(struct nvg_ctxshare_params)==16,"context share ABI");
 #define NVG_IS_COMPUTE(c) NVG_CLASS_IS(c,0xc0u)
 #define NVG_IS_OFA(c) NVG_CLASS_IS(c,0xfau)
 #define NVG_IS_NVDEC(c) NVG_CLASS_IS(c,0xb0u)
-#define NVG_IS_NVENC(c) NVG_CLASS_IS(c,0xb7u)
+#define NVG_IS_NVENC(c) (NVG_CLASS_IS(c,0xb7u)||(c)==0xb4b7u)   /* 0xb4b7: TU117 (GTX 1650) keeps Volta's encoder */
+/* the doorbell: 0xc361, 0xc461, 0xc561 (RTX 20 to 40; no parameters), 0xc661 and 0xc761 (optional NV_HOPPER_USERMODE_A_PARAMS).
+ * The RM lists several for one card and the ICD picks: 0xc361 on an RTX 4060, 0xc661 on an RTX 5050 (resource_list.h). */
+#define NVG_IS_USERMODE(c) NVG_CLASS_IS(c,0x61u)
+#define NVG_USERMODE_HAS_PARAMS(c) (NVG_IS_USERMODE(c)&&(uint32_t)(c)>=0xc661u)
 #define NVG_IS_I2M(c) ((c)==0xa140u||(c)==0xcd40u)   /* inline to memory: Turing to Ada, and Blackwell */
 #define NVG_RM_VIDEO_CLASS(c) (NVG_IS_NVDEC(c)||NVG_IS_NVENC(c))
 #define NVG_BSP_PARAMS_BYTES 12u

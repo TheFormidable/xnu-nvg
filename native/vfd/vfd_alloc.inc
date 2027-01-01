@@ -1790,7 +1790,7 @@ static int free_discovery_va(struct object *o,struct discovery_root *r,struct nv
  * Only nonprivileged usermode, documented RUSD polling bits and null
  * ZBC params. Allocation is separate from CPU mapping and submission. */
 static int discovery_subres_class(uint32_t cls){
-    return cls==NVG_RM_HOPPER_USERMODE||cls==NVG_RM_RUSD||cls==NVG_RM_ZBC||cls==NVG_RM_BINAPI;
+    return NVG_IS_USERMODE(cls)||cls==NVG_RM_RUSD||cls==NVG_RM_ZBC||cls==NVG_RM_BINAPI;
 }
 static int alloc_discovery_subres(struct object *o,struct nvg_rm_alloc *arg){
     if(!root_discovery||!register_query)return 95;
@@ -1800,7 +1800,8 @@ static int alloc_discovery_subres(struct object *o,struct nvg_rm_alloc *arg){
        arg->parent!=r->subdevice_guest||!arg->object||root_guest_used(r,arg->object))return 22;
     union {struct nvg_usermode_params um;struct nvg_rusd_params rusd;struct nvg_binapi_params bin;} p={0};
     size_t size=arg->size;
-    if(arg->cls==NVG_RM_HOPPER_USERMODE){
+    if(NVG_IS_USERMODE(arg->cls)){
+        if(size&&!NVG_USERMODE_HAS_PARAMS(arg->cls))return 95;
         if(size!=0&&size!=sizeof(p.um))return 95;
         if(size){int rc=caps_copyin(&p.um,arg->params,size);if(rc)return rc;}
         else if(arg->params)return 95;
@@ -1833,7 +1834,7 @@ static int alloc_discovery_subres(struct object *o,struct nvg_rm_alloc *arg){
     if(rc){NVG_UNCERTAIN(o);return rc;}
     /* RUSD (0xde) is mapped by NVOS33 with either hDevice: libcuda names the Subdevice, NVIDIA's NVML the Device (ox36);
      * RM resolves the object below either */
-    if(!q.status)r->subres[k]=(struct discovery_subres){.guest=arg->object,.native=q.object,.cls=arg->cls,.bar1=arg->cls==NVG_RM_HOPPER_USERMODE?p.um.bar1:0,
+    if(!q.status)r->subres[k]=(struct discovery_subres){.guest=arg->object,.native=q.object,.cls=arg->cls,.bar1=NVG_IS_USERMODE(arg->cls)?p.um.bar1:0,
         .device_ok=arg->cls==NVG_RM_RUSD};
     arg->status=q.status;return 0;
 }

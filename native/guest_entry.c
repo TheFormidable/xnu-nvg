@@ -337,10 +337,10 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
         if(!rc)arg->status=a.status;
         return rc;
     }
-    if((x.cls==NVG_RM_HOPPER_USERMODE||x.cls==NVG_RM_RUSD||x.cls==NVG_RM_ZBC||x.cls==NVG_RM_BINAPI)&&
+    if((NVG_IS_USERMODE(x.cls)||x.cls==NVG_RM_RUSD||x.cls==NVG_RM_ZBC||x.cls==NVG_RM_BINAPI)&&
        !x.size&&!x.flags&&!x.rights&&x.root&&x.parent&&x.parent!=x.root&&x.object){
         size_t size=x.cls==NVG_RM_RUSD?sizeof(struct nvg_rusd_params):
-            x.cls==NVG_RM_HOPPER_USERMODE&&x.params?sizeof(struct nvg_usermode_params):
+            NVG_USERMODE_HAS_PARAMS(x.cls)&&x.params?sizeof(struct nvg_usermode_params):
             x.cls==NVG_RM_BINAPI&&x.params?sizeof(struct nvg_binapi_params):0;
         union {struct nvg_rusd_params rusd;struct nvg_usermode_params um;struct nvg_binapi_params bin;} p={0};
         if((size&&!x.params)||(!size&&x.params)){*nvg_errno_location()=95;return -1;}
@@ -356,8 +356,8 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
         if(nvg_io_take()){
             int saved=errno;
             fprintf(stderr,"NVG_SUBRESOURCE_INPUT class=0x%x bytes=%zu bar1=%u priv=%u mask=0x%llx\n",
-                x.cls,size,x.cls==NVG_RM_HOPPER_USERMODE?p.um.bar1:0,
-                x.cls==NVG_RM_HOPPER_USERMODE?p.um.priv:0,
+                x.cls,size,NVG_USERMODE_HAS_PARAMS(x.cls)?p.um.bar1:0,
+                NVG_USERMODE_HAS_PARAMS(x.cls)?p.um.priv:0,
                 (unsigned long long)(x.cls==NVG_RM_RUSD?p.rusd.mask:0));fflush(stderr);errno=saved;
         }
         struct nvg_rm_alloc a={.root=x.root,.parent=x.parent,.object=x.object,.cls=x.cls,

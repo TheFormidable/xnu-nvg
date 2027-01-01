@@ -181,9 +181,11 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
         a->object=0xbee0cc00u;a->status=0;return 0;
     }
     if(a->cls==NVG_RM_BINAPI){assert(a->root==0x1235&&a->parent==0x789a&&((!a->params&&!a->size)||(a->params&&a->size==4&&!((const struct nvg_binapi_params*)(uintptr_t)a->params)->reserved)));a->object=0xbee01010u;a->status=0;return 0;}
-    if(a->cls==NVG_RM_HOPPER_USERMODE||a->cls==NVG_RM_RUSD||a->cls==NVG_RM_ZBC){
+    if(NVG_IS_USERMODE(a->cls)||a->cls==NVG_RM_RUSD||a->cls==NVG_RM_ZBC){
         assert((a->root==0x1235||a->root==0x1234)&&a->parent==0x789a);
-        if(a->cls==NVG_RM_HOPPER_USERMODE){
+        if(NVG_IS_USERMODE(a->cls)&&!NVG_USERMODE_HAS_PARAMS(a->cls)){
+            assert(!a->params&&!a->size);   /* RS_NONE in RM's resource_list.h */
+        }else if(NVG_IS_USERMODE(a->cls)){
             assert(a->size==2);const struct nvg_usermode_params *u=(const void*)(uintptr_t)a->params;assert(u->bar1<=1&&!u->priv);
         }else if(a->cls==NVG_RM_RUSD){
             assert(a->size==8&&((struct nvg_rusd_params*)(uintptr_t)a->params)->mask==(a->root==0x1234?2u:4u));
@@ -800,7 +802,7 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
     if(q->cmd==NVG_ADDR_SPACE_TYPE){
         assert((q->client==0x1235||q->client==0x1234)&&q->object==q->client&&q->size==12);
         struct nvg_addr_space *a=(void*)(uintptr_t)q->params;
-        assert(a->object==(q->client==0x1235?0xbee01000u:0xbee02000u)&&!a->type);a->type=3;q->status=0;return 0;
+        assert((a->object==(q->client==0x1235?0xbee01000u:0xbee02000u)||(q->client==0x1234&&a->object==0xbee01000u))&&!a->type);a->type=3;q->status=0;return 0;
     }
     if(q->cmd==NVG_GSYNC_ATTACHED_IDS){
         assert(q->client==q->object&&q->size==16);
@@ -2730,6 +2732,31 @@ int main(void){
         assert(!nvg_guest_root_free(oc,&gf)&&!gf.status&&generic_frees==1);   /* RM's free does not read the parent named */
         assert(nvg_guest_gpu_info(oc,&gq)==-1&&*e==22);
         puts("RM_WORKER_GENERIC_FIXTURE PASS: control and class with no adapter to RM on RM's names, fd/watchdog/memory classes kept, parent/name checks, free");
+    }
+    {   /* the RTX 4060's ICD (tester, 1-ene): 0xc361 without parameters, its address space, the 64 KiB doorbell. And the
+         * number of every other generation */
+        const uint32_t um[]={0xc361,0xc461,0xc561,0xc661,0xc761};unsigned starts=map_starts,cpu=map_cpu_ends,rmend=map_rm_ends,upd=map_updates,cl=closes;const unsigned sa=subres_allocs,sf=subres_frees;
+        for(unsigned k=0;k<sizeof um/sizeof um[0];k++){
+            subres_allocs=0;struct nvg_usermode_params op={0};
+            struct nvg_rm_alloc64 a={.root=oroot.object,.parent=osa.object,.object=0xbeefc360,.cls=um[k],.params=um[k]>=0xc661?(uintptr_t)&op:0};
+            if(um[k]<0xc661){a.params=(uintptr_t)&op;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&a)==-1&&*e==95);a.params=0;}
+            assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&a)&&!a.status);
+            struct nvg_addr_space as={.object=a.object};
+            struct nvg_rm_control aq={.client=oroot.object,.object=oroot.object,.cmd=NVG_ADDR_SPACE_TYPE,.params=(uintptr_t)&as,.size=sizeof as};
+            assert(!nvg_guest_gpu_info(oc,&aq)&&!aq.status&&as.object==a.object&&as.type==3);
+            int f=nvg_guest_open("/dev/nvidia0",2,0);assert(f>=3);
+            struct nvg_linux_map_mem m={.root=oroot.object,.device=osa.object,.memory=a.object,.length=65536,.fd=f};
+            map_starts=0;
+            assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&m)&&!m.status&&map_starts==1);
+            uint64_t at=0;assert(!nvg_guest_map_claim(f,65536,3,1,m.linear,&at)&&at);
+            assert(!nvg_guest_close(f)&&!nvg_guest_map_munmap(at,65536));
+            struct nvg_linux_unmap_mem u={.root=oroot.object,.device=osa.object,.memory=a.object,.linear=at};
+            assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_UNMAP_MEMORY,&u)&&!u.status);
+            struct nvg_rm_free fr={.root=oroot.object,.parent=osa.object,.object=a.object};
+            assert(!nvg_guest_root_free(oc,&fr)&&!fr.status);
+        }
+        map_starts=starts;map_cpu_ends=cpu;map_rm_ends=rmend;map_updates=upd;closes=cl;subres_allocs=sa;subres_frees=sf;
+        puts("RM_USERMODE_GENERATIONS_FIXTURE PASS: 0xc361 0xc461 0xc561 0xc661 0xc761: alloc, address space, doorbell map, free");
     }
     struct nvg_usermode_params mup={.bar1=1};
     struct nvg_rm_alloc64 ma={.root=oroot.object,.parent=osa.object,.object=0xbeefc360,.cls=NVG_RM_HOPPER_USERMODE,.params=(uintptr_t)&mup};
