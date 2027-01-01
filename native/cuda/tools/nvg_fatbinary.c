@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "nvg_ptx_host.h"
 int nvFatbinCreate(void **, const char **, size_t); int nvFatbinDestroy(void **); const char *nvFatbinGetErrorString(int);
 int nvFatbinAddPTX(void *, const char *, size_t, const char *, const char *, const char *);
 int nvFatbinAddCubin(void *, const void *, size_t, const char *, const char *);
@@ -54,6 +55,7 @@ int main(int argc, char **argv)
             free(data); if (!(data = slurp(tmp, &n))) { fprintf(stderr, "fatbinary: cannot read %s\n", tmp); return 1; }
             remove(tmp);
         }
+        if (ptx) ptx_drop_host_tables(data, n);
         e = ptx ? nvFatbinAddPTX(h, data, n + 1, sm, file, NULL) : nvFatbinAddCubin(h, data, n, sm, file);
         if (e) { fprintf(stderr, "fatbinary: %s (sm_%s, %s) refused: %d (%s)\n", file, sm, ptx ? "PTX" : "cubin", e, nvFatbinGetErrorString(e)); return 1; }
         free(data); images++;

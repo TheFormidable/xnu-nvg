@@ -4,6 +4,7 @@
 // (llama.cpp's quantized matrix kernels) uses beyond plain arithmetic.
 #include <cuda_runtime.h>
 #include <cuda_fp16.h>
+#include <cuda/atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -93,10 +94,25 @@ __global__ void k_given(feat_pair *p, uint32_t *u, float *f, uint32_t *y)
     f[0] = 1.5f; is(atomicAdd(&f[0], 2.25f) == 1.5f && f[0] == 3.75f);
     *y = ok;
 }
+// the atomic functions with an order and a scope, which cuda::atomic is made of and that header writes too: every thread at once
+__global__ void k_atomic(const uint32_t *x, uint32_t *y, int n)
+{
+    const int i = blockIdx.x * blockDim.x + threadIdx.x; if (i >= n) return;
+    __nv_atomic_fetch_add(&y[0], 1u, __NV_ATOMIC_RELAXED, __NV_THREAD_SCOPE_DEVICE);
+    __nv_atomic_fetch_max(&y[1], (uint32_t)i, __NV_ATOMIC_SEQ_CST, __NV_THREAD_SCOPE_SYSTEM);
+    __nv_atomic_fetch_add((uint64_t *)&y[2], (uint64_t)x[i], __NV_ATOMIC_ACQ_REL, __NV_THREAD_SCOPE_DEVICE);
+    cuda::atomic_ref<uint32_t, cuda::thread_scope_device>(y[4]).fetch_add(3, cuda::memory_order_relaxed);
+    if (i % 16 == 0) {
+        uint32_t old = __nv_atomic_load_n(&y[5], __NV_ATOMIC_RELAXED, __NV_THREAD_SCOPE_DEVICE);
+        while (!__nv_atomic_compare_exchange_n(&y[5], &old, old + 1, false, __NV_ATOMIC_ACQ_REL, __NV_ATOMIC_ACQUIRE, __NV_THREAD_SCOPE_DEVICE)) {}
+    }
+    if (threadIdx.x == 0) __nv_atomic_store_n(&y[16 + blockIdx.x], blockIdx.x + 1, __NV_ATOMIC_RELEASE, __NV_THREAD_SCOPE_DEVICE);
+    else while (__nv_atomic_load_n(&y[16 + blockIdx.x], __NV_ATOMIC_ACQUIRE, __NV_THREAD_SCOPE_DEVICE) != blockIdx.x + 1) {}
+}
 static float pick_cpu(int k, float v) { switch (k) { case 0: return v + 1.0f; case 1: return v * 3.0f; case 2: return v - 5.0f; case 3: return v * v; case 4: return -v; case 5: return v + 0.5f; case 6: return v * 0.25f; default: return 0.0f; } }
 static uint32_t perm_cpu(uint32_t a, uint32_t b, uint32_t s) { uint64_t v = ((uint64_t)b << 32) | a; uint32_t r = 0; for (int k = 0; k < 4; k++) r |= (uint32_t)((v >> (8 * ((s >> (4 * k)) & 7))) & 0xff) << (8 * k); return r; }
 
-static const char *names[] = { "base", "args", "shared", "dp4a", "shfl", "half", "wait", "pdl", "switch", "bits", "redux", "trap", "given" };
+static const char *names[] = { "base", "args", "shared", "dp4a", "shfl", "half", "wait", "pdl", "switch", "bits", "redux", "trap", "given", "atomic" };
 int main(int argc, char **argv)
 {
     const int N = (int)(sizeof names / sizeof names[0]); const int n = 1 << 16; int t = -1, bad = 0;
@@ -135,6 +151,7 @@ int main(int argc, char **argv)
         const uint64_t one[2] = { 1, 2 }; const uint32_t u[3] = { 0x01020304u, 0, 0 };
         RT(cudaMemcpy(da, one, 16, cudaMemcpyHostToDevice)); RT(cudaMemcpy(db, u, 12, cudaMemcpyHostToDevice)); k_given<<<1, 1>>>((feat_pair *)da, db, dy, dc);
     }
+    if (t == 13) { k_atomic<<<g, b>>>(da, dc, n); }
     RT(cudaGetLastError()); RT(cudaDeviceSynchronize());
     RT(cudaMemcpy(r.data(), dy, n * 4, cudaMemcpyDeviceToHost)); RT(cudaMemcpy(ri.data(), dc, n * 4, cudaMemcpyDeviceToHost));
     if (t == 0) for (int i = 0; i < n; i++) bad += r[i] != 2.0f * x[i] + 1.0f;
@@ -154,6 +171,11 @@ int main(int argc, char **argv)
     if (t == 10) for (int i = 0; i < n; i += 32) { uint32_t sm = 0, mx = 0; int lo = 0x7fffffff; for (int k = 0; k < 32; k++) { const uint32_t v = xi[i + k] & 0xffff; sm += v; mx = v > mx ? v : mx; lo = (int)v - 40000 < lo ? (int)v - 40000 : lo; }
         for (int k = 0; k < 32; k++) bad += ri[i + k] != sm + 3 * mx + (uint32_t)lo; }
     if (t == 12) for (int k = 0; k < 11; k++) if (!(ri[0] >> k & 1)) { bad++; printf("CUDA_FEAT given: number %d is not as with nvcc\n", k); }
+    if (t == 13) {
+        uint64_t sum = 0, got; for (int i = 0; i < n; i++) sum += xi[i]; memcpy(&got, &ri[2], 8);
+        bad = (ri[0] != (uint32_t)n) + (ri[1] != (uint32_t)n - 1) + (got != sum) + (ri[4] != 3u * (uint32_t)n) + (ri[5] != (uint32_t)n / 16);
+        for (uint32_t k = 0; k < g.x; k++) bad += ri[16 + k] != k + 1;
+    }
     printf("CUDA_FEAT %s %s: %d wrong\n", bad ? "FAIL" : "PASS", g_name, bad);
     return bad != 0;
 }

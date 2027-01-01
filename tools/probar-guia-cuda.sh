@@ -81,7 +81,8 @@ muestra() {
   arranca muestra-1 ': 3$' build/mi_motor; arranca muestra-2 ': 3$' sin/mi_motor; arranca muestra-3 ': 3$' ./mi_motor
   arranca muestra-4 '^0 tarjetas, error 100$' ./hay_cuda
 }
-trae() { local i; for i in 1 2 3; do ! git -C "$S" fetch -q --depth 1 "$@" || return 0; sleep 5; done; return 1; }   # la red falla a veces
+red() { local i; for i in 1 2 3; do ! "$@" || return 0; sleep 5; done; return 1; }   # lo que baja algo, otra vez si se corta
+trae() { red git -C "$S" fetch -q --depth 1 "$@"; }
 codigo() {   # codigo URL VERSIÓN [ETIQUETAS]: el de su autor, en $S. Sin ETIQUETAS, sus versiones no llevan número
   local v=$2
   if [ -n "$ultima" ]; then
@@ -93,7 +94,7 @@ codigo() {   # codigo URL VERSIÓN [ETIQUETAS]: el de su autor, en $S. Sin ETIQU
   [ "$(git -C "$S" rev-parse -q --verify HEAD)" = "$v" ] || { trae "$1" "$v" && git -C "$S" checkout -qf FETCH_HEAD; } || fin 1 "no se pudo bajar $1 $v"
   di "$1 $v"
 }
-piezas() { local i; for i in 1 2 3; do ! git -C "$S" submodule update -q --init --recursive --depth 1 || return 0; sleep 5; done; fin 1 "no se pudieron bajar las piezas de $1"; }
+piezas() { red git -C "$S" submodule update -q --init --recursive --depth 1 || fin 1 "no se pudieron bajar las piezas de $1"; }
 para_mac() {   # para_mac URL BASE URL_DE_LA_RAMA COMMIT ARCHIVO: el cambio de la rama de Mac en ese archivo, y solo en él
   toca=$5; git -C "$S" diff --quiet -- "$5" || return 0
   { trae "$1" "$2" && trae "$3" "$4" && git -C "$S" diff "$2" "$4" -- "$5" | git -C "$S" apply; } || fin 1 "el cambio de $5 no entra"
@@ -108,6 +109,7 @@ motor() {   # motor NOMBRE: su código, la orden de su documentación y lo que s
   ollama) codigo https://github.com/ollama/ollama 8a71c43b48a2f3adc89651b62d0ee95060f08cea '^v[0-9.]+$'; cd "$S" || exit 1   # v0.40.25
     paso $1-configurar "$L" cmake -S llama/server --preset darwin -DGGML_CUDA=ON -DGGML_METAL=OFF -DCMAKE_CUDA_ARCHITECTURES=$arq
     paso $1-compilar "$L" cmake --build build/llama-server-darwin --target llama-server --parallel "$J"
+    red "$L" go mod download > "$R/$1-piezas.txt" 2>&1 || fin 1 "no se pudieron bajar las piezas de $1"
     paso $1-go "$L" go build -trimpath .; b=build/llama-server-darwin/bin/llama-server ;;
   whisper.cpp) codigo https://github.com/ggml-org/whisper.cpp 96ec4d9823e9d0211944172da35f9f29134af990 '^v[0-9.]+$'; cd "$S" || exit 1   # v1.9.6
     paso $1-configurar "$L" cmake -B build -DGGML_CUDA=ON -DGGML_METAL=OFF ${arr[@]+"${arr[@]}"}

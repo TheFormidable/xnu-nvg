@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "nvg_ptx_host.h"
 int nvPTXCompilerCreate(void **, size_t, const char *); int nvPTXCompilerDestroy(void **);
 int nvPTXCompilerCompile(void *, int, const char *const *);
 int nvPTXCompilerGetCompiledProgramSize(void *, size_t *); int nvPTXCompilerGetCompiledProgram(void *, void *);
@@ -50,6 +51,7 @@ int main(int argc, char **argv)
     if (!in) { fprintf(stderr, "ptxas: no input file\n"); return 1; }
     size_t len = 0; char *ptx = slurp(in, &len);
     if (!ptx) { fprintf(stderr, "ptxas: cannot read %s\n", in); return 1; }
+    ptx_drop_host_tables(ptx, len);
     void *h = NULL; int e = nvPTXCompilerCreate(&h, len, ptx);
     if (e) { fprintf(stderr, "ptxas: nvPTXCompilerCreate = %d%s\n", e, e == 100 ? " (the xnu-nvg runtime is not available; see above)" : ""); return 1; }
     e = nvPTXCompilerCompile(h, n, opts);

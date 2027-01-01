@@ -3,7 +3,9 @@
 # The device code the tree's nvcc writes, where clang by itself would write another than NVIDIA's compiler. With the real
 # clang, after tools/xnvg-cuda setup; no GPU needed:
 #   - it is optimized whatever the command says about the host's code, unless -G asks to debug it;
+#   - by itself (-ptx, -cubin, -fatbin), it goes to the very file the command names, which may be open already;
 #   - what a function of the processor says when the card's code is being compiled is no error;
+#   - a constant table of the processor's functions, in sight of other files, is none of the card's code;
 #   - __nv_atomic_*, nvcc's own atomic functions, each with every memory order and scope it takes. What is expected is what
 #     nvcc 12.9.86 writes. They need a clang whose NVPTX backend writes orders and scopes (23, the one setup brings).
 set -u
@@ -17,6 +19,10 @@ for o in "" -O0 -O1 -g; do   # code that is not optimized keeps its variables in
   t "the device code is optimized with ${o:-no -O}" eval 'ptx k.cu $o && ! grep -q __local_depot out.ptx'
 done
 t "-G leaves it as it is written" eval 'ptx k.cu -G && grep -q __local_depot out.ptx'
+for x in ptx:version cubin:ELF fatbin:ELF; do   # Python gives nvcc a file it has open, and reads there what nvcc wrote
+  : > dado; exec 3< dado; "$N" -arch=sm_90 -${x%:*} k.cu -o dado > err 2>&1
+  t "-${x%:*} writes in the file it is given, when it is there, and not another in its place" eval 'grep -aq "${x#*:}" <&3'; exec 3<&-
+done
 
 cat > side.cu <<'CU'
 #include <cuda_runtime.h>
@@ -36,6 +42,24 @@ int main() {
 CU
 t "a function of the processor is not judged when compiling for the card, as with nvcc" eval '"$N" -arch=sm_90 -c side.cu -o side.o > err 2>&1'
 t "and a call to the wrong side is still an error" eval '! "$N" -arch=sm_90 -DWRONG -c side.cu -o side.o > err 2>&1 && grep -q "error: .*__trap" err'
+
+cat > table.cu <<'CU'
+#include <cuda_runtime.h>
+struct ops { bool (*split)(int); int size[9]; };   // an engine's table of what it does with each card, for the rest of its files
+extern const ops engine; extern const ops *const engines[1];
+__constant__ int sizes[2] = { 3, 5 };
+static __global__ void k(int *p) { *p = 1; }
+static bool split(int n) { k<<<1, 1>>>(nullptr); return n; }
+const ops engine = { split, { 8, 1, 7, 2, 6, 9, 4, 3, 5 } }; const ops *const engines[1] = { &engine };
+__global__ void w(int *p) {
+  *p = engine.size[1];   // known when compiling: nothing is read from the table, with nvcc either
+#ifdef WRONG
+  *p = engine.size[p[1] & 7];
+#endif
+}
+CU
+t "a constant table of the processor's functions, for other files to see, stays out of the card's code" eval '"$N" -arch=sm_90 -c table.cu -o table.o > err 2>&1 && strings -a table.o | grep -q "^\.visible \.const" && ! strings -a table.o | grep -q "u64 engine"'
+t "unless the card reads it, which is an error" eval '! "$N" -arch=sm_90 -DWRONG -c table.cu -o table.o > err 2>&1 && grep -q "Cannot take address of function" err'
 
 cat > at.cu <<'CU'
 #include <cuda_runtime.h>
