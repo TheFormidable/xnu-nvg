@@ -81,6 +81,8 @@ Lo que `bin/nvcc` añade a la orden de clang, y por qué. El propio guion lo cue
 | `__nv_atomic_*` están dentro de `nvcc` y en ninguna cabecera | La misma cabecera las define, con clang 23: cada orden y cada alcance, como los escribe `nvcc` 12.9.86 (31-dic) |
 | clang no trae todas las funciones que `nvcc` da a un núcleo: `nan`, `nanf`, `__isGridConstant`, `__nv_bswap*`, `__nv_aligned_device_malloc`, `atomicCAS` y `atomicExch` de 16 bytes (sm_90) y `__fadd2_*`, `__fmul2_*` y `__ffma2_*` (sm_100). Y `new` pide su cabecera | La misma cabecera las define (1-ene) |
 | `atomicAdd` y las demás que no dicen para quién: `nvcc` las hace atómicas para la tarjeta, y clang 23 para todo el sistema, que es otra instrucción | `nvg_cuda_before.h`, leída antes que la cabecera de clang (1-ene) |
+| Al compilar para la tarjeta, clang daba por error que una función del procesador llame a una de la tarjeta (las macros de ggml que miran `__CUDA_ARCH__`); `nvcc` ahí no la mira | `-fgpu-defer-diag` (1-ene) |
+| Hay programas que leen `nvcc --version` contando líneas (`cudarc`, la biblioteca de CUDA de Rust) | Las mismas cinco líneas que el de NVIDIA, con la versión en la cuarta (1-ene) |
 | Un núcleo con `__cluster_dims__` se lanzaría con grupos de un bloque: clang no lleva esa orden al código de tarjeta | La misma cabecera lo convierte en un error al compilar: [en el código](#en-el-código) |
 | CMake elige el runtime estático, que no tenemos | Ese nombre (`libcudart_static`) lleva al compartido |
 | El `ld` de Apple se cae con un código de tarjeta de más de 256 MB | Ese código va en un segmento propio |
@@ -249,7 +251,7 @@ Ninguna necesita tarjeta, salvo donde se dice. Pasan en cada cambio en un Mac de
 | Prueba | Qué comprueba |
 | --- | --- |
 | `native/cuda/tools/test_cuda_driver.sh` | La traducción de cada opción de `nvcc` |
-| `native/cuda/tools/test_device_code.sh` | Con el clang de verdad: el código de tarjeta sale optimizado se diga lo que se diga, y las `__nv_atomic_*` con su orden y su alcance |
+| `native/cuda/tools/test_device_code.sh` | Con el clang de verdad: el código de tarjeta sale optimizado se diga lo que se diga, las `__nv_atomic_*` con su orden y su alcance, y lo que es del procesador no se juzga al compilar para la tarjeta |
 | `native/cuda/tools/test_device_api.py` | Con el clang de verdad, un núcleo por cada función que las cabeceras de NVIDIA dan a la tarjeta: compilan, no llaman a nada que no exista, las atómicas valen para quien dice `nvcc`, y el ensamblador de NVIDIA las acepta |
 | `native/cuda/tools/test_fast_math.sh` | Lo de [coma flotante](#coma-flotante). Con `gpu` detrás, en la tarjeta |
 | `native/cuda/tools/test_cluster_dims.sh` | Que `__cluster_dims__` no pase sin avisar |

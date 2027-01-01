@@ -33,10 +33,12 @@ if [ -z "$clang" ]; then for c in "$top"/../cuda-build/LLVM-*/bin/clang++; do [ 
 
 NV_ARCHS="75 80 86 87 88 89 90 100 103 107 110 120 121"   # what NVIDIA's PTX compiler of this driver writes; the first is the default
 where() { echo "#\$ TOP=$top"; echo "#\$ NVVMIR_LIBRARY_DIR=$top/nvvm/libdevice"; echo "#\$ CUDA_VERSION=12.9"; }
-about() {   # in the form build systems read: CMake looks for "clang version", others for the release and what follows the last V
+about() {   # in the form build systems read: CMake looks for "clang version", others for the release, in the fourth line, and the last V
   echo "nvcc: the CUDA compiler of xnu-nvg for macOS: clang, and NVIDIA's own compiler for the device code"
   "$clang" --version 2>/dev/null | sed -n 1p
+  echo "CUDA toolkit: $top"
   echo "Cuda compilation tools, release 12.9, V12.9.79"
+  echo "Build cuda_12.9.r12.9/xnu-nvg"
 }
 usage() {
   cat <<'EOF'
@@ -359,7 +361,7 @@ if [ ${#srcs[@]} != 0 ] && [ $cuda = 1 ]; then
   [ $have_list = 1 ] || out+=(-U__CUDA_ARCH_LIST__ "-D__CUDA_ARCH_LIST__=$codes")
   # clang 20 and later would use their new offloading driver, which links device code with nvlink (NVIDIA ships none
   # for macOS) and packs no PTX: this is the pipeline every clang has, with the PTX next to the device code
-  out+=(--no-offload-new-driver -Wno-unknown-cuda-version -Wno-pass-failed)
+  out+=(--no-offload-new-driver -Wno-unknown-cuda-version -Wno-pass-failed -fgpu-defer-diag)
   out+=(-imacros "$top/nvg-compat/nvg_cuda_before.h" -include "$top/nvg-compat/nvg_cuda_clang_fix.h")   # see each
   for x in "${ptxas[@]}"; do out+=(-Xcuda-ptxas "$x"); done
   # The -O of an nvcc command is about the host's code: the device code is optimized with any of them and with none, unless

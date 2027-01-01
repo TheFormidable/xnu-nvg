@@ -421,6 +421,7 @@ t "macOS: the clang < 21 fix is included" seq_ -include "$S/nvg-compat/nvg_cuda_
 t "macOS: and the macros that go before clang's own CUDA header" seq_ -imacros "$S/nvg-compat/nvg_cuda_before.h"
 t "macOS: libc++ is allowed and the toolkit's version is not warned about" eval 'has -D_ALLOW_UNSUPPORTED_LIBCPP && has -Wno-unknown-cuda-version'
 t "a loop the optimizer could not unroll is not a warning, as with nvcc (it would be an error with -Werror)" has -Wno-pass-failed
+t "a function of the processor is not judged when compiling for the card, as with nvcc" has -fgpu-defer-diag
 t "compiling adds nothing for the linker" no grep -q -- '-Wl,\|^-L' "$T/argv"
 
 run "$D" -x cuda -c k.cu -o k.o "--cuda-path=/elsewhere" -isysroot /my/sdk -D__CUDA_ARCH_LIST__=700
@@ -511,7 +512,7 @@ run "$N" -v __cmake_determine_cuda
 t "nvcc -v says where the tree is, as CMake reads it" eval '[ "$rc" = 0 ] && grep -Fxq "#\$ TOP=$S" "$T/out" && [ ! -e "$T/runs" ]'
 t "and nothing else: CMake takes it for clang, which is what it is" no grep -q "Cuda compiler driver" "$T/out"
 run "$N" --version
-t "nvcc --version names the CUDA release" grep -q 'release 12\.9, V12\.9\.' "$T/out"
+t "nvcc --version names the CUDA release, in the line NVIDIA's does (the crate Rust programs use counts them)" eval '[ "$(sed -n 4p "$T/out")" = "Cuda compilation tools, release 12.9, V12.9.79" ] && [ "$(sed -n 5p "$T/out" | cut -d/ -f1)" = "Build cuda_12.9.r12.9" ] && [ $(($(wc -l < "$T/out"))) = 5 ]'
 t "the compiler that does the work, which is what CMake goes by, and what follows the last V is the version, as Meson reads it" eval \
   'grep -q "clang version 19\.1\.7" "$T/out" && no grep -q "Cuda compiler driver" "$T/out" && case "$(tr "\n" " " < "$T/out")" in *V12.9.79*V*) false ;; *V12.9.79*) ;; *) false ;; esac'
 # where build systems look: a link in the system's folders, to a tree that is itself behind a link

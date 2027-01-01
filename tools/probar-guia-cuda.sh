@@ -66,7 +66,7 @@ done
 printf '#!/bin/bash\nexec env -i HOME="%s" USER="$USER" TMPDIR="${TMPDIR:-/tmp}" TERM=dumb PATH="%s" "$@"\n' "$W/casa" "$camino" > "$L" && chmod +x "$L"
 # para qué tarjeta: la de este Mac, que es lo que piden las órdenes de los motores; si no tiene, hay que nombrar una
 arq=120; ! "$L" nvidia-smi -L 2> /dev/null | grep -q '^GPU 0' || arq=native
-di "$("$L" nvcc --version | tail -1), para: $arq"
+di "$("$L" nvcc --version | sed -n 4p), para: $arq"
 
 muestra() {
   local f; rm -rf "$W/muestra"; mkdir "$W/muestra"; cd "$W/muestra" || exit 1
@@ -81,7 +81,7 @@ muestra() {
   arranca muestra-1 ': 3$' build/mi_motor; arranca muestra-2 ': 3$' sin/mi_motor; arranca muestra-3 ': 3$' ./mi_motor
   arranca muestra-4 '^0 tarjetas, error 100$' ./hay_cuda
 }
-trae() { git -C "$S" fetch -q --depth 1 "$@"; }
+trae() { local i; for i in 1 2 3; do ! git -C "$S" fetch -q --depth 1 "$@" || return 0; sleep 5; done; return 1; }   # la red falla a veces
 codigo() {   # codigo URL VERSIÓN [ETIQUETAS]: el de su autor, en $S. Sin ETIQUETAS, sus versiones no llevan número
   local v=$2
   if [ -n "$ultima" ]; then
@@ -93,7 +93,7 @@ codigo() {   # codigo URL VERSIÓN [ETIQUETAS]: el de su autor, en $S. Sin ETIQU
   [ "$(git -C "$S" rev-parse -q --verify HEAD)" = "$v" ] || { trae "$1" "$v" && git -C "$S" checkout -qf FETCH_HEAD; } || fin 1 "no se pudo bajar $1 $v"
   di "$1 $v"
 }
-piezas() { git -C "$S" submodule update -q --init --recursive --depth 1 || fin 1 "no se pudieron bajar las piezas de $1"; }
+piezas() { local i; for i in 1 2 3; do ! git -C "$S" submodule update -q --init --recursive --depth 1 || return 0; sleep 5; done; fin 1 "no se pudieron bajar las piezas de $1"; }
 para_mac() {   # para_mac URL BASE URL_DE_LA_RAMA COMMIT ARCHIVO: el cambio de la rama de Mac en ese archivo, y solo en él
   toca=$5; git -C "$S" diff --quiet -- "$5" || return 0
   { trae "$1" "$2" && trae "$3" "$4" && git -C "$S" diff "$2" "$4" -- "$5" | git -C "$S" apply; } || fin 1 "el cambio de $5 no entra"
@@ -121,7 +121,8 @@ motor() {   # motor NOMBRE: su código, la orden de su documentación y lo que s
     paso $1-configurar "$L" cmake -B build -DWITH_CUDA=ON -DWITH_MKL=OFF -DWITH_ACCELERATE=ON -DOPENMP_RUNTIME=NONE -DCMAKE_CUDA_ARCHITECTURES=$arq
     paso $1-compilar "$L" cmake --build build --config Release -j "$J"; b=build/libctranslate2.dylib ;;
   candle) codigo https://github.com/huggingface/candle 31f35b147389700ed2a178ee66a91c3cc25cc80d '^[0-9.]+$'; cd "$S" || exit 1   # 0.11.0
-    paso $1-compilar "$L" env RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" CARGO_HOME="$W/cargo" cargo build --release --features cuda -p candle-core --example cuda_basics
+    [ $arq = native ] || arr=(CUDA_COMPUTE_CAP=$arq)   # la busca él con nvidia-smi
+    paso $1-compilar "$L" env RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" CARGO_HOME="$W/cargo" ${arr[@]+"${arr[@]}"} cargo build --release --features cuda -p candle-core --example cuda_basics
     b=target/release/examples/cuda_basics ;;
   *)
     if [ $1 = strata ]; then set -- $1 https://github.com/Niko1221/Strata 64056e7d70b1a39ab2a69bb5bb33896e881a7bfd https://github.com/TheFormidable/Strata 6477d69f1d3a74f5fec5a1cedcae877f38bee5c8

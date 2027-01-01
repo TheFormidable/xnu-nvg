@@ -3,6 +3,7 @@
 # The device code the tree's nvcc writes, where clang by itself would write another than NVIDIA's compiler. With the real
 # clang, after tools/xnvg-cuda setup; no GPU needed:
 #   - it is optimized whatever the command says about the host's code, unless -G asks to debug it;
+#   - what a function of the processor says when the card's code is being compiled is no error;
 #   - __nv_atomic_*, nvcc's own atomic functions, each with every memory order and scope it takes. What is expected is what
 #     nvcc 12.9.86 writes. They need a clang whose NVPTX backend writes orders and scopes (23, the one setup brings).
 set -u
@@ -16,6 +17,25 @@ for o in "" -O0 -O1 -g; do   # code that is not optimized keeps its variables in
   t "the device code is optimized with ${o:-no -O}" eval 'ptx k.cu $o && ! grep -q __local_depot out.ptx'
 done
 t "-G leaves it as it is written" eval 'ptx k.cu -G && grep -q __local_depot out.ptx'
+
+cat > side.cu <<'CU'
+#include <cuda_runtime.h>
+#ifdef __CUDA_ARCH__   // how ggml says it, in functions of both sides and of one
+#define STOP __trap()
+#else
+#define STOP __builtin_abort()
+#endif
+static int f(int x) { if (x) STOP; return x; }
+__global__ void k(int *p) { *p = 1; }
+int main() {
+#ifdef WRONG
+  __trap();
+#endif
+  return f(0);
+}
+CU
+t "a function of the processor is not judged when compiling for the card, as with nvcc" eval '"$N" -arch=sm_90 -c side.cu -o side.o > err 2>&1'
+t "and a call to the wrong side is still an error" eval '! "$N" -arch=sm_90 -DWRONG -c side.cu -o side.o > err 2>&1 && grep -q "error: .*__trap" err'
 
 cat > at.cu <<'CU'
 #include <cuda_runtime.h>

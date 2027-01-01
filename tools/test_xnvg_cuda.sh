@@ -314,13 +314,15 @@ fuente() {   # fuente NAME FILE CONTENT URL...: a repository of the test in plac
   local u; for u in "${@:4}"; do echo "$u $d" >> "$T/urls"; done
 }
 fijo() { echo "$1 $("$git_real" -C "$T/src/$2" rev-parse HEAD)" >> "$T/shas"; }
-fijos() { grep -oE '\b[0-9a-f]{40}\b' "$PG" | sed -n "$1p"; }   # the commits in the script: Ollama, then each Strata's and its Mac branch's
+de() { grep -oE "https://github.com/$1 [0-9a-f]{40}" "$PG" | cut -d' ' -f2; }   # the commit the script names for a repository
 fuente llama.cpp ggml.c x https://github.com/ggml-org/llama.cpp; fijo "$(sed -n 's/^LLAMA_COMMIT=//p' "$H/cuda-llama.sh")" llama.cpp
-fuente ollama go.mod x https://github.com/ollama/ollama; fijo "$(fijos 1)" ollama; "$git_real" -C "$T/src/ollama" tag v9.1.0
-for e in strata polystrata; do
-  [ $e = strata ] && { u="https://github.com/Niko1221/Strata https://github.com/TheFormidable/Strata"; i=2; } || { u="https://github.com/simplexai-labs/PolyStrata https://github.com/TheFormidable/PolyStrata"; i=4; }
-  fuente $e engine/src/core/pinned.cu '#include <linux/mman.h>' $u; fijo "$(fijos $i)" $e
-  echo app > "$T/src/$e/app.txt"; fuente $e engine/src/core/pinned.cu '// a Mac has no linux/mman.h'; fijo "$(fijos $((i + 1)))" $e
+fuente ollama go.mod x https://github.com/ollama/ollama; fijo "$(de ollama/ollama)" ollama; "$git_real" -C "$T/src/ollama" tag v9.1.0
+for e in ggml-org/whisper.cpp leejet/stable-diffusion.cpp LostRuins/koboldcpp OpenNMT/CTranslate2 huggingface/candle; do
+  fuente "$e" code.c x "https://github.com/$e"; fijo "$(de $e)" "$e"
+done
+for e in Niko1221/Strata simplexai-labs/PolyStrata; do
+  d=${e#*/}; fuente $d engine/src/core/pinned.cu '#include <linux/mman.h>' "https://github.com/$e" "https://github.com/TheFormidable/$d"; fijo "$(de $e)" $d
+  echo app > "$T/src/$d/app.txt"; fuente $d engine/src/core/pinned.cu '// a Mac has no linux/mman.h'; fijo "$(de TheFormidable/$d)" $d
 done
 cat > "$GB/git" <<EOF
 #!/bin/bash
@@ -351,6 +353,9 @@ case \$PWD in
   prog build/bin/llama-completion 'echo "\$*" > "$T/llama.args"; [ ! -e "$T/calor" ] || { echo 75 > "$T/temp"; exec sleep 60; }; echo "offloaded 33/33 layers to GPU"; echo "        eval time = 1 ms (54.00 tokens per second)"' ;;
 */ollama) prog \$2/bin/llama-server 'echo "Available devices:"' ;;
 */strata) prog build/strata 'echo "  --gpu LIST  run on these GPUs"' ;;
+*/whisper.cpp) prog build/ggml/src/libggml-cuda.dylib :; prog build/bin/whisper-cli 'echo "usage: whisper-cli" >&2' ;;
+*/stable-diffusion.cpp) prog build/bin/sd-cli 'echo "Usage: sd-cli"' ;;
+*/ctranslate2) prog build/libctranslate2.dylib :; prog build/cli/ct2-translator 'echo "--device DEVICE"' ;;
 */polystrata) prog build/strata-poly '[ ! -e "$T/no-abre" ] || kill -ABRT \$\$; echo "usage: strata-poly --model FILE.gguf" >&2; exit 2' ;;
 esac
 EOF
@@ -359,7 +364,18 @@ cat > "$Q/bin/go" <<EOF
 echo "\${PWD##*/}: go \$*" >> "$T/pedido"
 printf '#!/bin/sh\n%s\n' 'case \$1 in serve) echo \$\$ > "$T/serve.pid"; echo "offloaded 33/33 layers to GPU"; exec sleep 60 ;; run) echo "eval rate:            53.00 tokens/s" >&2 ;; --version) echo "ollama version is 9" ;; esac' > ollama; chmod +x ollama
 EOF
-printf '#!/bin/sh\nprintf "#!/bin/sh\\n[ \\"\\$CUDA_VISIBLE_DEVICES\\" = -1 ] && echo \\"no CUDA-capable device is detected: 3\\" || echo \\"en la tarjeta: 3\\"\\n" > mi_motor; chmod +x mi_motor\n' > "$Q/bin/make"
+cat > "$Q/bin/make" <<EOF
+#!/bin/bash
+echo "\${PWD##*/}: make \$*" >> "$T/pedido"
+[ "\${PWD##*/}" != koboldcpp ] || { : > koboldcpp_cublas.so; exit; }
+printf '#!/bin/sh\n[ "\$CUDA_VISIBLE_DEVICES" = -1 ] && echo "no CUDA-capable device is detected: 3" || echo "en la tarjeta: 3"\n' > mi_motor; chmod +x mi_motor
+EOF
+cat > "$Q/bin/cargo" <<EOF
+#!/bin/bash
+echo "\${PWD##*/}: \${CUDA_COMPUTE_CAP:-the card} cargo \$*" >> "$T/pedido"; f=target/release/examples/cuda_basics; mkdir -p "\${f%/*}"
+printf '#!/bin/sh\n[ "\$CUDA_VISIBLE_DEVICES" != -1 ] || { echo "CUDA_ERROR_NO_DEVICE" >&2; exit 1; }\necho "conv1d: [1]"\n' > \$f; chmod +x \$f
+EOF
+printf '#!/bin/sh\necho "<CDLL ./koboldcpp_cublas.so>"\n' > "$Q/bin/python3"
 printf '#!/bin/sh\nprintf "#!/bin/sh\\n[ \\"\\$CUDA_VISIBLE_DEVICES\\" = -1 ] && echo \\"0 tarjetas, error 100\\" || echo \\"1 tarjetas, error 0\\"\\n" > hay_cuda; chmod +x hay_cuda\n' > "$Q/bin/cc"
 printf '#!/bin/sh\n[ ! -e "%s/xid" ] || echo "kernel: NVRM: Xid (PCI:0000:01:00): 13, a fault"\n' "$T" > "$GB/log"
 chmod +x "$GB/"* "$Q/bin/"* "$Q/cuda/bin/"*; echo 40 > "$T/temp"; : > "$T/modelo.gguf"
@@ -369,7 +385,11 @@ guia
 t "the guide's own files and llama.cpp, by default; and with no card in this Mac the RTX 50 series is named (last: $last)" eval '[ "$rc" = 0 ] && [ "$last" = "FIN todo (sin usar la tarjeta)" ] && pide "muestra: -B build -DMI_MOTOR_CUDA=ON" && pide "muestra: -B sin" && pide "llama.cpp: -B build -DGGML_CUDA=ON -DGGML_METAL=OFF -DCMAKE_CUDA_ARCHITECTURES=120" && pide "llama.cpp: --build build --config Release -j 3"'
 t "its files are the guide's, whole" eval '[ "$(cat "$U/muestra/suma.cu")" = "$(sed -n "/^\*\*.suma.cu.\*\*/,/^\`\`\`$/p" "$H/../docs/OTROS-MOTORES.md" | sed "1,3d;\$d")" ] && grep -q "^NVCC" "$U/muestra/Makefile" && grep -q "$Q/cuda/lib/libcuda.dylib" "$U/muestra/hay_cuda.c"'
 t "each command sees what a new Terminal would: nothing of this project, and nvcc where 'instalar' leaves it, at the end of the PATH" eval 'no grep -q "^NVG_\|^GUIA_\|^DYLD_\|^CMAKE\|^CUDA" "$T/entorno" && grep -q "^HOME=$U/casa$" "$T/entorno" && grep -q "^PATH=$Q/bin:/usr/bin:/bin:.*:$Q/cuda/bin" "$T/entorno"'
-: > "$T/card"; guia llama.cpp ollama
+guia whisper.cpp stable-diffusion.cpp koboldcpp ctranslate2 candle
+t "the engines this project never touched are asked for with their own option for CUDA and no more (last: $last)" eval '[ "$rc" = 0 ] && pide "whisper.cpp: -B build -DGGML_CUDA=ON -DGGML_METAL=OFF -DCMAKE_CUDA_ARCHITECTURES=120" && pide "stable-diffusion.cpp: -B build -DSD_CUDA=ON -DGGML_METAL=OFF -DCMAKE_CUDA_ARCHITECTURES=120" && pide "koboldcpp: make -j3 LLAMA_CUBLAS=1 koboldcpp_cublas" && pide "ctranslate2: -B build -DWITH_CUDA=ON -DWITH_MKL=OFF -DWITH_ACCELERATE=ON -DOPENMP_RUNTIME=NONE -DCMAKE_CUDA_ARCHITECTURES=120" && pide "candle: 120 cargo build --release --features cuda -p candle-core --example cuda_basics" && [ "$(grep -c "su código, sin tocar$" "$T/out")" = 5 ]'
+: > "$T/card"; guia gpu candle
+t "with a card candle finds it by itself, and its example runs there (last: $last)" eval '[ "$rc" = 0 ] && [ "$last" = "FIN todo" ] && pide "candle: the card cargo build --release --features cuda -p candle-core --example cuda_basics" && grep -q "^conv1d:" "$T/out"'
+guia llama.cpp ollama
 t "with a card, llama.cpp is asked for CUDA in place of Metal, and Ollama the same of its own preset for a Mac (last: $last)" eval '[ "$rc" = 0 ] && pide "llama.cpp: -B build -DGGML_CUDA=ON -DGGML_METAL=OFF" && pide "ollama: -S llama/server --preset darwin -DGGML_CUDA=ON -DGGML_METAL=OFF -DCMAKE_CUDA_ARCHITECTURES=native" && pide "ollama: --build build/llama-server-darwin --target llama-server --parallel 3" && pide "ollama: go build -trimpath ." && no grep -q muestra "$T/pedido" && grep -q "ollama: compilado para sm_120; su código, sin tocar" "$T/out"'
 guia strata polystrata
 t "Strata and PolyStrata carry one change, in one file, and it is said (last: $last)" eval '[ "$rc" = 0 ] && pide "strata: -S engine -B build -DCMAKE_BUILD_TYPE=Release -DSTRATA_ENABLE_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=native" && pide "polystrata: --build build --target strata-poly -j3" && [ "$(cat "$U/strata/engine/src/core/pinned.cu")" = "// a Mac has no linux/mman.h" ] && [ ! -e "$U/strata/app.txt" ] && [ "$(grep -c "su código, con el cambio de pinned.cu" "$T/out")" = 2 ]'
