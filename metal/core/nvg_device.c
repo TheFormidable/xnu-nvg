@@ -443,7 +443,10 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         if (want_rt && fas.accelerationStructure && frq.rayQuery) { pas.pNext = p13.pNext; p13.pNext = &pas; }
         VkPhysicalDeviceShaderSMBuiltinsPropertiesNV psm = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_SM_BUILTINS_PROPERTIES_NV };
         if (sm_builtins) { psm.pNext = p13.pNext; p13.pNext = &psm; }
-        VkPhysicalDeviceCudaKernelLaunchPropertiesNV pcc = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_CUDA_KERNEL_LAUNCH_PROPERTIES_NV };
+        /* VK_NV_cuda_kernel_launch's properties live in vulkan_beta.h, which not every Vulkan SDK ships: the same layout,
+         * by its registry number (VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_CUDA_KERNEL_LAUNCH_PROPERTIES_NV = 1000307004) */
+        struct { VkStructureType sType; void *pNext; uint32_t computeCapabilityMinor, computeCapabilityMajor; } pcc =
+            { .sType = (VkStructureType)1000307004 };
         if (cuda_launch) { pcc.pNext = p13.pNext; p13.pNext = &pcc; }
         VkPhysicalDeviceProperties2 p2 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &p12 };
         d->vk.GetPhysicalDeviceProperties2(d->phys, &p2);
