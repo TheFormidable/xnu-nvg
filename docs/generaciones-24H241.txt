@@ -1,0 +1,1 @@
+commit f3ed660 ws_pipelines.c sha256 114e148853156f4cdb771e8a238128580a25023231f8e080568918e015713296 macOS 24H241 (metallib de /System/Library) + sondas de hito-escritorio, libs NVIDIA 620.85.02 Linux: GENERACIONES PASS cc 7.5 8.6 8.9: all 1843 that the RTX 50 takes (888 ops, 968 metallib jobs)
