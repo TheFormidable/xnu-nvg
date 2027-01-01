@@ -41,7 +41,10 @@ Se repite solo: `kernel/accel/tools/kdk_fetch.sh 26C60 DIR`, `check_witness.py`,
 ## Lo que no se sabe todavía
 
 - **Metal de 27**: comparado 26.7.5 (25G450) con 27.3.1 (26C91), las dos cachés Intel: 27 añade 28 métodos a los protocolos que NVGMetal cumple ([lista](../metal/docs/spec/macos27-nuevos.txt)). Ninguno debería cerrar una app: la red de `NVGMTLDevice.m` responde cero o nil y lo anota, que para los `supports*` significa «no lo tengo». Por escribir cuando haya un 27 donde probarlo: los tensores de varios planos y la prioridad de las colas de Metal 4. Se repite con `metal_cache.py` y `cruce_cache.py` (`metal/tools/selectores`). Comparar listas no prueba que Metal de 27 acepte el driver: falta arrancarlo.
-- Shaders del sistema de 27: cobertura de AIR→NVVM sin medir.
+- **Shaders del sistema de 27**: medidos con air2nvvm en CPU sobre los metallib de 27.3.1 (26C91) y comparados con 26.7.5 (25G450). «Traducida» es que air2nvvm la acepta; no prueba que se vea bien ni que el compilador de NVIDIA la admita.
+  - Escritorio (QuartzCore, SkyLight, RenderBox, CoreUI, MediaCoreUI): 316 de 325 funciones de vértices y fragmentos, incluidas todas las nuevas del cristal (`glass_*`, `sdf_*`). Las 9 que faltan son de RenderBox, del mismo tipo que las 5 que ya faltan en 26: 8 piden la función que la app enlaza al crear el pipeline y la otra es `uber_fragment`.
+  - QuartzCore trae 30 kernels de desenfoque y copia nuevos (`compute_simd_blur_*`, `narrow_blur_*_compute`, `downsample_*_compute`…) que usan imageblocks, memoria de las GPU de Apple, y no se traducen. En 26 ya había 16 así y el escritorio funciona sin ellos; los `narrow_blur` tienen además versión de fragmento. Falta ver al arrancar que 27 no los elige en nuestra tarjeta.
+  - CoreImage: 186 de 186 kernels. Resto del sistema, muestra de 2794 funciones en 209 bibliotecas: 2601 (93 %). Lo que falta es casi todo de RealityKit, Vista, CinematicFraming y otras que usan imageblocks o inicializadores sin traducir.
 - CUDA, Vulkan y OpenGL: su cargador depende de cómo trate AMFI el código mapeado.
 - WindowServer, traducido, con nuestro bundle de Metal.
 

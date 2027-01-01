@@ -34,7 +34,8 @@ def una(job):
         out, err, code = p.stdout, p.stderr, p.returncode
     except subprocess.TimeoutExpired:
         out, err, code = '', 'timeout (300 s)', -1
-    with open(os.path.join(crudo, f'{sha[:16]}__{re.sub(r"[^\w.-]", "_", fn)}.txt'), 'w') as f:
+    limpio = re.sub(r'[^\w.-]', '_', fn)   # fuera de la f-string: Python 3.9 no admite ahí la barra invertida
+    with open(os.path.join(crudo, f'{sha[:16]}__{limpio}.txt'), 'w') as f:
         f.write(f'exit {code}\n--- stdout\n{out}\n--- stderr\n{err}\n')
     try:
         j = json.loads(out.strip().splitlines()[-1])
