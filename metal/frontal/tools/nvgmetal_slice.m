@@ -18,7 +18,7 @@ static NSString *const SRC = @"#include <metal_stdlib>\nusing namespace metal;\n
     "  threadgroup_barrier(mem_flags::mem_threadgroup_imageblock);\\\n"
     "  threadgroup_imageblock Cell *o = ib.data(ushort2(0));\n"
     "kernel void whole(ARGS) { FILL if (all(tid == 0)) t.write(ib.slice(o->a), tg * n); }\n"
-    "kernel void part(ARGS) { FILL if (all(tid == 0)) t.write(ib.slice(o->a), ushort2(5, 3), tg * n); }\n"
+    "kernel void part(ARGS) { FILL if (all(tid == 0)) t.write(ib.slice(o->a, ushort2(5, 3)), tg * n); }\n"
     "kernel void second(ARGS) { FILL if (all(tid == 0)) t.write(ib.slice(o->b), tg * n); }\n";
 
 enum { W = 64, H = 48, G = 16 };

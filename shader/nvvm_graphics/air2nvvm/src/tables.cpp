@@ -55,7 +55,7 @@ void Translation::lowerVisibleTables() {
       std::vector<CallInst *> calls;
       for (size_t w = 0; w < work.size(); ++w) {
         Value *x = work[w];
-        if (auto *c = dyn_cast<CallInst>(x); c && c->isIndirectCall() && std::find(work.begin(), work.end(), c->getCalledOperand()) != work.end()) { calls.push_back(c); work[w] = nullptr; continue; }
+        if (auto *c = dyn_cast<CallInst>(x); c && c->isIndirectCall() && (c->getCalledOperand() == ci || std::find(work.begin(), work.end(), c->getCalledOperand()) != work.end())) { calls.push_back(c); work[w] = nullptr; continue; }
         if (isa<BitCastInst>(x) || isa<AddrSpaceCastInst>(x)) { for (User *uu : x->users()) work.push_back(uu); continue; }
         if (x != ci) fail("metadata", "a visible function pointer used other than to call it");
       }
