@@ -22,10 +22,10 @@ left=$(grep -rlE '^(lib-one|lib-two|fw|twin)$' "$d" || true)
 [ -z "$left" ] || { echo "FAIL queda NVIDIA: $left"; exit 1; }
 [ ! -e "$L/libcublas.so.12" ] && [ ! -e "$d/nvgmetal/NVGMetal.bundle/Contents/MacOS/nvg-optional-cublas.manifest" ] && [ ! -e "$L/libnvg_ngx_probe.so" ] || { echo "FAIL toolkit"; exit 1; }
 [ "$(cat "$d/FIRMA")" = local ] && [ -f "$d/nuestro" ] && (cd "$d" && sha256sum -c --quiet SHA256SUMS) || { echo "FAIL paquete"; exit 1; }
-sed -i '/libstdc++/d' "$d/NVIDIA.sha256"
+sed -i.x '/libstdc++/d' "$d/NVIDIA.sha256"
 tar -cf - -C "$T/run" . | zstd -q > "$T/payload.zst"
 { printf '#!/bin/sh\nskip=4\n# cabecera\n'; cat "$T/payload.zst"; } > "$T/fake.run"
-sed -i "s/^NV_SHA=.*/NV_SHA=$(sha256sum "$T/fake.run" | awk '{print $1}')/" "$d/NVIDIA.env"
+sed -i.x "s/^NV_SHA=.*/NV_SHA=$(sha256sum "$T/fake.run" | awk '{print $1}')/" "$d/NVIDIA.env"; rm -f "$d"/NVIDIA.*.x
 # as on the Mac: the decompressor, the cache and the temp folder live under "Application Support", with a space
 S="$T/Application Support"; mkdir -p "$S/tools" "$S/tmp"; printf '#!/bin/sh\nexec zstd -dc\n' > "$S/tools/nvg_unzstd"; chmod +x "$S/tools/nvg_unzstd"
 export NVG_UNZSTD="$S/tools/nvg_unzstd" TMPDIR="$S/tmp"
