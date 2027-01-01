@@ -8,8 +8,8 @@
 #                             toolkit CUDA 12.9 de NVIDIA (cada uno con su SHA-256) y el árbol. En un Mac sin nada
 #                             descarga unos 3,8 GB y ocupa unos 7,2 GB. Repetirlo solo trae y compila lo que falte o haya
 #                             cambiado
-#   xnvg-cuda instalar        lo pone donde cualquier programa o compilación lo busca: /usr/local/cuda, nvcc y nvidia-smi
-#                             en el PATH y las librerías en /usr/local/lib (tools/cuda-sistema.sh). Desde entonces un
+#   xnvg-cuda instalar        lo pone donde cualquier programa o compilación lo busca: /usr/local/cuda, nvcc y nvidia-smi en
+#                             el PATH de cada Terminal nueva y las librerías en /usr/local/lib (tools/cuda-sistema.sh). Un
 #                             proyecto con CUDA se compila como en Linux, sin esta herramienta: cmake -B build. Lo que
 #                             abren los programas es una copia: tras un setup que lo cambie, instalar otra vez
 #   xnvg-cuda desinstalar     quita eso
@@ -142,7 +142,9 @@ setup)
   ;;
 instalar)
   [ "$(id -u)" != 0 ] || die "sin sudo: si hace falta la contraseña, se pide"
-  listo; "$X/tools/cuda-sistema.sh" poner "$S" ;;
+  listo; "$X/tools/cuda-sistema.sh" poner "$S"
+  # en GitHub los pasos que siguen no son una Terminal nueva, que es la que lee /etc/paths.d
+  if [ -n "${GITHUB_PATH:-}" ]; then echo "${NVG_CUDA_PREFIX:-/usr/local}/cuda/bin" >> "$GITHUB_PATH"; fi ;;
 desinstalar)
   [ "$(id -u)" != 0 ] || die "sin sudo: si hace falta la contraseña, se pide"
   listo; instalada || { echo "CUDA no está instalada desde este clon"; exit 0; }

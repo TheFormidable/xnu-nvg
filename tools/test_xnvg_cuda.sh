@@ -210,6 +210,7 @@ x6 instalar
 t "instalar puts CUDA where programs look for it" eval '[ "$rc" = 0 ] && [ "$P6/cuda/bin" -ef "$S6/bin" ] && [ -e "$P6/lib/libcuda.so.1" ]'
 t "and each library carries there the path it is found at, and is signed again" eval '[ "$(cat "$P6/lib/libcudart.dylib")" = "$P6/cuda/lib/libcudart.12.dylib" ] && [ "$(cat "$P6/lib/libcuda.so.1")" = "$P6/cuda/lib/libcuda.1.dylib" ] && grep -q "/libcudart.dylib$" "$T/signed"'
 t "and the tree, used by its own path, is as it was" [ "$(cat "$B6/libcudart.dylib")" = "@rpath/libcudart.dylib" ]
+GITHUB_PATH=$T/gh-path x6 instalar; t "on GitHub the next steps are no new Terminal: nvcc is put in the PATH of theirs" eval '[ "$rc" = 0 ] && [ "$(cat "$T/gh-path")" = "$P6/cuda/bin" ]'
 rm -f "$T/signed"; x6 instalar; t "instalar again changes nothing" eval '[ "$rc" = 0 ] && [ ! -e "$T/signed" ]'
 x6 setup; t "nor does a later setup, and there is nothing to put" eval '[ "$rc" = 0 ] && [ ! -e "$T/signed" ] && ! grep -q "instalar" "$T/out"'
 : > "$T/newer"; NVG_CUDA_REBUILD=1 x6 setup; rm "$T/newer"
@@ -333,7 +334,7 @@ cat > "$GB/otool" <<EOF
 EOF
 printf '#!/bin/sh\n[ -e "%s/sin-nucleos" ] || echo ".target sm_120"\n' "$T" > "$GB/strings"
 printf '#!/bin/sh\nexit 0\n' > "$GB/curl"
-printf '#!/bin/sh\necho "Build cuda_12.9"\n' > "$Q/bin/nvcc"
+printf '#!/bin/sh\necho "Build cuda_12.9"\n' > "$Q/cuda/bin/nvcc"
 cat > "$Q/bin/nvidia-smi" <<EOF
 #!/bin/sh
 case "\$*" in -L) [ -e "$T/card" ] || exit 9; echo "GPU 0: a card" ;; *temperature.gpu*) while cat "$T/temp"; do sleep 0.1; done ;; esac
@@ -361,13 +362,13 @@ EOF
 printf '#!/bin/sh\nprintf "#!/bin/sh\\n[ \\"\\$CUDA_VISIBLE_DEVICES\\" = -1 ] && echo \\"no CUDA-capable device is detected: 3\\" || echo \\"en la tarjeta: 3\\"\\n" > mi_motor; chmod +x mi_motor\n' > "$Q/bin/make"
 printf '#!/bin/sh\nprintf "#!/bin/sh\\n[ \\"\\$CUDA_VISIBLE_DEVICES\\" = -1 ] && echo \\"0 tarjetas, error 100\\" || echo \\"1 tarjetas, error 0\\"\\n" > hay_cuda; chmod +x hay_cuda\n' > "$Q/bin/cc"
 printf '#!/bin/sh\n[ ! -e "%s/xid" ] || echo "kernel: NVRM: Xid (PCI:0000:01:00): 13, a fault"\n' "$T" > "$GB/log"
-chmod +x "$GB/"* "$Q/bin/"*; echo 40 > "$T/temp"; : > "$T/modelo.gguf"
+chmod +x "$GB/"* "$Q/bin/"* "$Q/cuda/bin/"*; echo 40 > "$T/temp"; : > "$T/modelo.gguf"
 guia() { rm -f "$T/pedido"; GUIA_DIR="$U" NVG_CUDA_PREFIX="$Q" NVG_JOBS=3 NVG_GPU_LOCK="$GL" NVG_GPU_TRIES=1 NVG_GPU_POLL=0 MODELO="${modelo-$T/modelo.gguf}" PATH="$GB:$PATH" run bash "$PG" "$@"; pedido=$(cat "$T/pedido" 2>/dev/null); last=$(tail -1 "$U/resultado/estado.txt" 2>/dev/null | cut -d' ' -f2-); }
 pide() { printf '%s\n' "$pedido" | grep -qxF -- "$1"; }
 guia
 t "the guide's own files and llama.cpp, by default; and with no card in this Mac the RTX 50 series is named (last: $last)" eval '[ "$rc" = 0 ] && [ "$last" = "FIN todo (sin usar la tarjeta)" ] && pide "muestra: -B build -DMI_MOTOR_CUDA=ON" && pide "muestra: -B sin" && pide "llama.cpp: -B build -DGGML_CUDA=ON -DGGML_METAL=OFF -DCMAKE_CUDA_ARCHITECTURES=120" && pide "llama.cpp: --build build --config Release -j 3"'
 t "its files are the guide's, whole" eval '[ "$(cat "$U/muestra/suma.cu")" = "$(sed -n "/^\*\*.suma.cu.\*\*/,/^\`\`\`$/p" "$H/../docs/OTROS-MOTORES.md" | sed "1,3d;\$d")" ] && grep -q "^NVCC" "$U/muestra/Makefile" && grep -q "$Q/cuda/lib/libcuda.dylib" "$U/muestra/hay_cuda.c"'
-t "each command sees what a new Terminal would: nothing of this project, and nvcc first in the PATH" eval 'no grep -q "^NVG_\|^GUIA_\|^DYLD_\|^CMAKE\|^CUDA" "$T/entorno" && grep -q "^HOME=$U/casa$" "$T/entorno" && grep -q "^PATH=$Q/bin:/usr/bin:/bin:" "$T/entorno"'
+t "each command sees what a new Terminal would: nothing of this project, and nvcc where 'instalar' leaves it, at the end of the PATH" eval 'no grep -q "^NVG_\|^GUIA_\|^DYLD_\|^CMAKE\|^CUDA" "$T/entorno" && grep -q "^HOME=$U/casa$" "$T/entorno" && grep -q "^PATH=$Q/bin:/usr/bin:/bin:.*:$Q/cuda/bin" "$T/entorno"'
 : > "$T/card"; guia llama.cpp ollama
 t "with a card, llama.cpp is asked for CUDA in place of Metal, and Ollama the same of its own preset for a Mac (last: $last)" eval '[ "$rc" = 0 ] && pide "llama.cpp: -B build -DGGML_CUDA=ON -DGGML_METAL=OFF" && pide "ollama: -S llama/server --preset darwin -DGGML_CUDA=ON -DGGML_METAL=OFF -DCMAKE_CUDA_ARCHITECTURES=native" && pide "ollama: --build build/llama-server-darwin --target llama-server --parallel 3" && pide "ollama: go build -trimpath ." && no grep -q muestra "$T/pedido" && grep -q "ollama: compilado para sm_120; su código, sin tocar" "$T/out"'
 guia strata polystrata

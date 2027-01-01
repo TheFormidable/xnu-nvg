@@ -45,7 +45,7 @@ jobs:
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)" && xcodebuild -version
       - name: CUDA en el sistema, como la deja el instalador
         run: |
-          foto() { ls -A /usr/local; ls -A /Library/GPUBundles 2> /dev/null || true; ls -lA /usr/local/bin /usr/local/lib; }
+          foto() { ls -A /usr/local; ls -A /Library/GPUBundles 2> /dev/null || true; ls -lA /usr/local/bin /usr/local/lib /etc/paths.d/; }
           foto > "$RUNNER_TEMP/antes"
           bajado() { netstat -ibn | awk '$3 ~ /^<Link/ && $1 ~ /^en/ { t += $7 } END { printf "%d MB received\n", t / 1000000 }'; }
           bajado; tools/xnvg-cuda setup; bajado
@@ -64,8 +64,10 @@ jobs:
       - name: Lo que ve un programa cualquiera
         run: |
           # the environment of somebody who opens Terminal: no variable of ours, no folder of this repository
-          printf '%s\n' '#!/bin/bash' 'exec env -i HOME="$HOME" USER="$USER" TMPDIR="$TMPDIR" TERM=dumb PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" "$@"' > "$RUNNER_TEMP/limpio"
+          printf '%s\n' '#!/bin/bash' 'exec env -i HOME="$HOME" USER="$USER" TMPDIR="$TMPDIR" TERM=dumb PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/cuda/bin" "$@"' > "$RUNNER_TEMP/limpio"
           chmod +x "$RUNNER_TEMP/limpio"; L=$RUNNER_TEMP/limpio; cd "$RUNNER_TEMP"
+          [ "$(command -v nvcc)" = /usr/local/cuda/bin/nvcc ]   # in this job's own steps, as in the guide's workflow
+          for s in zsh bash; do env -i HOME="$HOME" USER="$USER" TERM=dumb /bin/$s -lc 'echo "$PATH"; command -v nvcc' | tee terminal.txt; [ "$(tail -1 terminal.txt)" = /usr/local/cuda/bin/nvcc ]; done
           $L nvcc --version; $L nvidia-smi || true; $L cmake --version | head -1
           # dlopen, by the names a program for macOS or one written for Linux tries. By its place, always. By a bare name macOS
           # looks in the program's rpath and among what it has loaded (/usr/local/lib too, for one built with an SDK of before macOS 13)
@@ -106,6 +108,18 @@ jobs:
           $L cmake -B build --install-prefix "$PWD/fuera"; $L cmake --build build; $L cmake --install build > /dev/null; $L build/libre
           otool -D build/libnucleos.dylib | grep -x '@rpath/libnucleos.1.dylib'; ls -l build/libaparte.so
           mv build otro; $L fuera/bin/libre
+          # the module CMake had before it knew the language (find_package(CUDA)), which OpenCV and many older projects use. It takes
+          # the toolkit to be where the nvcc of the PATH is
+          mkdir ../viejo; cd ../viejo; cp ../libre/nucleos.cu ../libre/main.cpp .
+          printf '%s\n' 'cmake_minimum_required(VERSION 3.10)' 'if(POLICY CMP0146)' 'cmake_policy(SET CMP0146 OLD)' 'endif()' 'project(viejo CXX)' 'find_package(CUDA REQUIRED)' 'message(STATUS "CUDA ${CUDA_VERSION_STRING} in ${CUDA_TOOLKIT_ROOT_DIR}")' \
+            'set(CUDA_NVCC_FLAGS -arch=sm_120 --use_fast_math)' 'cuda_add_library(nucleos SHARED nucleos.cu)' 'cuda_add_executable(viejo main.cpp)' 'target_link_libraries(viejo nucleos ${CUDA_cublas_LIBRARY})' > CMakeLists.txt
+          $L cmake -B build | tee salida.txt; grep -q 'CUDA 12.9 in /usr/local/cuda$' salida.txt; $L cmake --build build; $L build/viejo; otool -L build/libnucleos.dylib | grep /usr/local/cuda/lib/libcudart
+          # a cache of what was compiled (ccache), which llama.cpp and others use when they find one: it asks nvcc for the text of the
+          # file (-E), and the second time the object comes from the cache
+          curl -sSfL -o "$RUNNER_TEMP/cc.tgz" https://github.com/ccache/ccache/releases/download/v4.14.4/ccache-4.14.4-darwin.tar.gz
+          echo "de1429cbcd37d761c5b01153aa99f6f7df7b9a6796d0bd6661bea72782954c72  $RUNNER_TEMP/cc.tgz" | shasum -a 256 -c; tar xzf "$RUNNER_TEMP/cc.tgz" -C "$RUNNER_TEMP"
+          cc="$L env CCACHE_DIR=$RUNNER_TEMP/cc $RUNNER_TEMP/ccache-4.14.4-darwin/ccache"
+          for i in 1 2; do $cc nvcc -arch=sm_120 -c nucleos.cu -o $i.o; done; cmp 1.o 2.o; $cc -s | tee cc.txt; grep -qE 'Hits: +1 / +2' cc.txt
       - name: Lo que promete la guía, y el motor con su orden
         id: motor
         run: |
@@ -116,4 +130,4 @@ jobs:
         if: ${{ !cancelled() && steps.motor.outcome != 'skipped' }}
         run: |
           tools/xnvg-cuda desinstalar
-          { ls -A /usr/local; ls -A /Library/GPUBundles 2> /dev/null || true; ls -lA /usr/local/bin /usr/local/lib; } | diff "$RUNNER_TEMP/antes" - && echo "el Mac está como estaba"
+          { ls -A /usr/local; ls -A /Library/GPUBundles 2> /dev/null || true; ls -lA /usr/local/bin /usr/local/lib /etc/paths.d/; } | diff "$RUNNER_TEMP/antes" - && echo "el Mac está como estaba"

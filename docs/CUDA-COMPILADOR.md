@@ -14,10 +14,11 @@ NVIDIA no publica `nvcc` para macOS. El de xnu-nvg es clang (LLVM) contra las ca
 
 ## Qué pone en el sistema
 
-`tools/xnvg-cuda instalar` (y el instalador de xnu-nvg, con `tools/cuda-sistema.sh`) deja dos cosas:
+`tools/xnvg-cuda instalar` (y el instalador de xnu-nvg, con `tools/cuda-sistema.sh`) deja tres cosas:
 
 - `/Library/GPUBundles/xnu-nvg-cuda`: una copia de lo que abre un programa, que es nuestras librerías (`lib/` y `runtime/`) y las de NVIDIA (`vendor-local/`). Es de root, vale para todos los usuarios del Mac y no necesita el clon. Está en `/Library` porque macOS deja leer ahí a las apps aisladas (*sandbox*), y no en la carpeta de una persona. En APFS no ocupa más disco.
-- `/usr/local/cuda`: una carpeta de enlaces, con `bin`, `include` y lo demás del clon, y con `lib` de esa copia.
+- `/usr/local/cuda`: una carpeta de enlaces, con `bin`, `include` y lo demás del clon, y con `lib` de esa copia. Además, `/usr/local/bin/nvidia-smi` y los nombres de las librerías en `/usr/local/lib`.
+- `/etc/paths.d/xnu-nvg-cuda`: pone `/usr/local/cuda/bin` en el PATH de cada Terminal nueva, para `nvcc`. En `/usr/local/bin` no se pone: el CMake antiguo, muchos `Makefile` y Python deducen la carpeta de CUDA de la de `nvcc`. En un trabajo de GitHub, `instalar` lo añade al PATH de los pasos siguientes.
 
 Cada librería de la copia lleva escrito dónde está: `/usr/local/cuda/lib/libcudart.12.dylib`. Es lo que apunta en su interior el programa que se enlaza con ella, y por eso no hace falta `rpath`. Las del clon no cambian: por su propia ruta, el árbol se usa como si no estuviera instalado. Tras otro `setup` que compile algo nuevo, otro `instalar` lo lleva a la copia; `setup` avisa si hace falta.
 
@@ -94,6 +95,9 @@ Lo que `bin/nvcc` añade a la orden de clang, y por qué. El propio guion lo cue
 | `-extended-lambda`, `-expt-relaxed-constexpr` | No hacen falta: clang siempre los admite |
 | `-arch`, `-code`, `-gencode`, `all`, `all-major`, `native` | Las mismas; las tarjetas anteriores a sm_75 pasan a sm_75 |
 | `-ptx`, `-cubin`, `-fatbin`, `-lib` | Lo mismo que `nvcc` |
+| `-Xcompiler`, `-Xlinker`, `-Xptxas` | Se parten por comas y espacios, con las comillas y las barras de `nvcc` |
+| `-E` | El texto que lee la tarjeta con la primera arquitectura, como `nvcc`. Detrás, dentro de un `#if 0`, lo que leen las demás y el procesador: así ccache y sccache ven cualquier cambio |
+| `-M`, `-MM` | Una lista, como la de `nvcc`, con los archivos de la tarjeta y los del procesador. `-MD` y `-MMD` al compilar dan solo los del procesador: si cambias una cabecera que solo incluye el código de tarjeta, recompila a mano |
 | `-ccbin`, `-threads`, `-lineinfo`, `-diag-suppress`, `-compress-mode`… | Se aceptan y no hacen nada: son del trabajo interno de `nvcc` |
 | `-rdc=true`, `-dc`, `-dlink`, `-ltoir` | Error que nombra la opción: necesitan `nvlink`, que NVIDIA no publica para macOS. **Pendiente**: la vía sería `libnvJitLink`, que sí tenemos |
 | `-optix-ir`, `-cuda`, `-run`, `-clean` | Error que nombra la opción |

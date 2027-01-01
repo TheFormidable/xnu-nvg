@@ -54,9 +54,10 @@ arranca() {   # arranca NOMBRE TEXTO ORDEN...: abre, encuentra sus librerías y 
 dice() { grep -Eq "$2" "$R/$1.txt" || { tail -5 "$R/$1.txt" | cut -c1-300; fin 1 "$1 no dice «$2»"; }; }
 
 di "== macOS $(sw_vers -productVersion 2> /dev/null):$motores${gpu:+, en la tarjeta}"
-[ -d "$P/cuda/bin" ] && [ -x "$P/bin/nvcc" ] || fin 1 "CUDA no está instalada en $P: tools/xnvg-cuda setup y tools/xnvg-cuda instalar"
-# el entorno de quien abre Terminal. cmake y go son los de este Mac; si no tiene cmake, el que bajó setup
-camino=$P/bin:/usr/bin:/bin:/usr/sbin:/sbin
+[ -x "$P/cuda/bin/nvcc" ] || fin 1 "CUDA no está instalada en $P: tools/xnvg-cuda setup y tools/xnvg-cuda instalar"
+# el entorno de quien abre Terminal: el PATH de macOS y, al final, lo que se instala con /etc/paths.d, como nuestro nvcc. cmake
+# y go son los de este Mac; si no tiene cmake, el que bajó setup
+camino=$P/bin:/usr/bin:/bin:/usr/sbin:/sbin:$P/cuda/bin
 for o in cmake go; do
   b=$(command -v $o || ls "$P"/cuda/bin/../../cuda-build/$o-*/CMake.app/Contents/bin/$o 2> /dev/null | head -1)
   [ -z "$b" ] || camino=$camino:$(dirname "$b")

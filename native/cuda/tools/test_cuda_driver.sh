@@ -23,6 +23,24 @@ for a in "\$@"; do
 done
 printf '%s\n' "\$@" > "$T/argv"; { printf '%s ' "\$@"; echo; } >> "$T/runs"
 [ -z "\${FAKE_FAIL:-}" ] || exit 7
+# the text of a CUDA file (-E) and the files it reads (-M, -MM): each side by itself, and as clang, no -o for more than one
+q=; side=; arch=; to=; cu=
+for a in "\$@"; do
+  case \$q\$a in -E|-M|-MM) q=; what=\$a ;; --cuda-device-only) side=card ;; --cuda-host-only) side=host ;; --cuda-gpu-arch=*) arch="\$arch \${a#*=}" ;;
+    o:*) to=\$a ;; *.cu) cu=\$a ;; esac
+  q=; [ "\$a" != -o ] || q=o:
+done
+if [ -n "\${what:-}" ] && [ -n "\$cu" ]; then
+  [ -n "\$side" ] && sides=\$side || { sides="card host"; [ -z "\$to" ] || { echo "error: cannot specify -o when generating multiple output files" >&2; exit 1; }; }
+  [ -z "\$to" ] || exec > "\$to"
+  for x in \$sides; do
+    for y in \$([ \$x = host ] && echo x || echo \$arch); do
+      [ \$y != x ] || y=
+      if [ "\$what" = -E ]; then echo "# 1 \"\$cu\""; echo "int \$x\$y;"; else printf 'k.o: %s with\\\\ space.h \\\\\\n  %s.h both.h\\n' "\$cu" "\$x\$y"; fi
+    done
+  done
+  exit 0
+fi
 while [ \$# -gt 0 ]; do [ "\$1" != -o ] || : > "\$2"; shift; done
 EOF
 # what the tree's own programs were asked: the assembler, the packer, the question to the card, the one that moves the
@@ -327,8 +345,27 @@ NV -arch sm_35 -c a.cpp
 t "and not a word is said about them: no device code is made" eval '[ "$rc" = 0 ] && [ ! -s "$T/err" ] && has -D__CUDA_ARCH_LIST__=750'
 FAKE_CLANG=23 NV -arch sm_110 -c a.cpp
 t "nor is anything of the device's compiler asked for" eval 'has -D__CUDA_ARCH_LIST__=1100 && no has --no-cuda-version-check'
+# one text for a CUDA file, as nvcc gives: what the card's compiler reads for the first architecture. A cache (ccache) keeps
+# objects by it, and finds in it the files they come from: the rest goes behind it, where no compiler looks
+NV -gencode arch=compute_80,code=sm_80 -gencode arch=compute_90,code=sm_90 -E k.cu -o k.ii
+t "-E of a CUDA file is one text, in the file -o names" eval '[ "$rc" = 0 ] && [ "$(grep -v "^#" "$T/work/k.ii" | head -1)" = "int cardsm_80;" ] && [ "$(${CXX:-c++} -E -P -x c++ "$T/work/k.ii" | grep .)" = "int cardsm_80;" ]'
+t "with what the other architectures and the host read behind it" eval 'grep -q "^int cardsm_90;" "$T/work/k.ii" && grep -q "^int host;" "$T/work/k.ii" && [ "$(grep -c "^# 1 \"k.cu\"" "$T/work/k.ii")" = 3 ]'
+cp "$T/work/k.ii" "$T/one"; NV -gencode arch=compute_80,code=sm_80 -gencode arch=compute_90,code=sm_90 -E k.cu
+t "and the same without -o" cmp -s "$T/out" "$T/one"
+run "$D" -x cuda --cuda-gpu-arch=sm_120 -E -o k.ii k.cu
+t "and for what calls it by clang's name" eval '[ "$rc" = 0 ] && [ "$(${CXX:-c++} -E -P -x c++ "$T/work/k.ii" | grep .)" = "int cardsm_90;" ]'
+run "$D" -x cuda --cuda-host-only -E k.cu -o k.ii
+t "who asks clang for one side gets that one" eval '[ "$rc" = 0 ] && [ "$(grep -c . "$T/runs")" = 1 ] && [ "$(cat "$T/work/k.ii")" = "$(printf "# 1 \"k.cu\"\nint host;")" ]'
+deps() { printf '%s : %s \\\n    with\\ space.h \\\n    cardsm_75.h \\\n    both.h \\\n    host.h\n\n' "$1" k.cu; }
+NV -MM k.cu -o k.d
+t "the files a CUDA file reads are those of the card's code and the host's, a line each, as nvcc writes them and find_package(CUDA) reads them" eval '[ "$rc" = 0 ] && deps k.o | cmp -s - "$T/work/k.d"'
+NV -M k.cu; t "and the same without -o" eval 'deps k.o | cmp -s - "$T/out"'
+NV -M -MF k2.d k.cu; t "or in the file -MF names" eval 'deps k.o | cmp -s - "$T/work/k2.d" && [ ! -s "$T/out" ]'
+NV -E -MD -MF k3.d k.cu; t "-MF next to -E is the list that -MD writes, not where the text goes (sccache asks so)" eval 'grep -q "^int host;" "$T/out" && seq_ -MF k3.d && [ ! -e "$T/work/k3.d" ]'
+FAKE_FAIL=1 NV -E k.cu -o no.ii; t "one that cannot be read stops with the compiler's code" eval '[ "$rc" = 7 ] && [ "$(grep -c . "$T/runs")" = 1 ]'
+NV -E k.cu k2.cu; t "two files: each one by itself" eval '[ "$rc" = 0 ] && [ "$(grep -c "^int cardsm_75;" "$T/out")" = 2 ] && [ "$(grep -c "^#endif" "$T/out")" = 2 ]'
 NV -M a.cpp k.cu
-t "-M (and -E) of all of them reads each one its way" eval '[ "$(grep -c . "$T/runs")" = 2 ] && of k.cu | grep -q -- "cuda-gpu-arch" && no eval "of a.cpp | grep -q \"cuda-gpu-arch\|clang_fix\""'
+t "-M (and -E) of all of them reads each one its way" eval 'of k.cu | grep -q -- "cuda-gpu-arch" && no eval "of a.cpp | grep -q \"cuda-gpu-arch\|clang_fix\""'
 FAKE_FAIL=1 NV a.cpp k.cu -o prog2
 t "one that does not compile stops it there, with the compiler's code" eval '[ "$rc" = 7 ] && [ "$(grep -c . "$T/runs")" = 1 ] && [ ! -e "$T/work/prog2" ]'
 
@@ -342,6 +379,11 @@ run "$D" -x cuda -c k.cu -o k.o -Xcompiler "-Wall -Wextra" --compiler-options=-f
 t "-Xcompiler options joined in one argument, as CMake projects pass them" eval 'has -Wall && has -Wextra && has -fPIC'
 run "$D" k.o -o prog -Xlinker -rpath,/x --linker-options=-dead_strip
 t "-Xlinker options go to the linker" eval 'has -Wl,-rpath,/x && has -Wl,-dead_strip && no has -Xlinker'
+# what NVIDIA's nvcc 12.9 does with the value of these options, seen with its -dryrun: it parts it at the commas that are not
+# between "", takes \x for x, and hands the rest to a shell. CMake's find_package(CUDA) counts on it: ,"-fPIC","-g"
+run "$D" -x cuda -c k.cu -o k.o -Xcompiler ',"-fPIC","-DA=b c"' -Xcompiler '-DQ=\\\"z\\\"' -Xcompiler '"-DC=x,y",-g' --compiler-options "'-DS=1 2' -Wall" -Xptxas ',"-v","--opt-level=2"'
+t "what is in quotes, as find_package(CUDA) writes it" eval 'has -fPIC && has "-DA=b c" && has "-DQ=\"z\"" && has "-DC=x,y" && has -g && has "-DS=1 2" && has -Wall && seq_ -Xcuda-ptxas -v && seq_ -Xcuda-ptxas --opt-level=2 && no has ""'
+run "$D" k.o -o prog -Xlinker ',"-rpath","/a b"'; t "and for the linker" has "-Wl,-rpath,/a b"
 run "$D" -x cuda -c k.cu -o k.o -G
 t "-G is debug information for the device code" eval 'has -g && has --cuda-noopt-device-debug && no has -G'
 t "and leaves that code as it is written" no seq_ -Xarch_device -O3

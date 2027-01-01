@@ -28,6 +28,7 @@ git clone --depth 1 --branch claude/nvga-24H241 https://github.com/TheFormidable
 ```
 
 - Descarga unos 3,8 GB y ocupa unos 7,2 GB. Con `export NVG_TOOLKIT_NO_EXTRAS=1` antes (solo el runtime, NVRTC y cuBLAS), 1,8 GB y 4,5 GB, en unos 10 minutos en un Mac de GitHub.
+- Después, abre una ventana nueva de Terminal: las que ya estaban abiertas no conocen `nvcc`.
 - En `/usr/local` solo pone enlaces, y no toca nada que ya hubiera. Si ese Mac tiene otro CUDA en `/usr/local/cuda`, se para y lo dice. `~/xnu-nvg/tools/xnvg-cuda desinstalar` lo quita todo.
 - Lo que abre un programa queda copiado en `/Library/GPUBundles/xnu-nvg-cuda`, para cualquier usuario del Mac. `~/xnu-nvg` solo hace falta para compilar.
 
@@ -36,9 +37,10 @@ git clone --depth 1 --branch claude/nvga-24H241 https://github.com/TheFormidable
 | Qué busca | Dónde está |
 | --- | --- |
 | El toolkit | `/usr/local/cuda`, con `bin`, `include`, `lib` y `lib64`. Es CUDA 12.9 |
-| `nvcc` | En el PATH. Entiende las opciones del de NVIDIA; por dentro es clang ([diferencias](CUDA-COMPILADOR.md#diferencias-entre-nvcc-y-clang)) |
+| `nvcc` | `/usr/local/cuda/bin`, que está en el PATH de cada Terminal nueva. Entiende las opciones del de NVIDIA; por dentro es clang ([diferencias](CUDA-COMPILADOR.md#diferencias-entre-nvcc-y-clang)) |
 | `nvidia-smi` | En el PATH: la tabla, `-L`, `--query-gpu=…`, `--query-compute-apps=…`, `-l` |
-| CMake | `enable_language(CUDA)`, `find_package(CUDAToolkit)` y sus nombres (`CUDA::cudart`, `CUDA::cublas`, `CUDA::nvml`…), sin decirle nada |
+| CMake | `enable_language(CUDA)`, `find_package(CUDAToolkit)` y sus nombres (`CUDA::cudart`, `CUDA::cublas`, `CUDA::nvml`…), sin decirle nada. También el antiguo `find_package(CUDA)`, que usan OpenCV y otros proyectos con años |
+| ccache y sccache | Guardan también lo compilado con CUDA. llama.cpp los usa él solo si los encuentra |
 | El enlazador | `-lcuda`, `-lcudart`, `-lcublas`… en `/usr/local/cuda/lib` y en `/usr/local/lib` |
 | Al ejecutarse, lo que se enlazó | Cada librería lleva escrito su sitio (`/usr/local/cuda/lib/libcudart.12.dylib`): sin `rpath` ni `DYLD_LIBRARY_PATH` |
 | Al ejecutarse, con `dlopen` | `/usr/local/cuda/lib/libcuda.dylib`. Es la ruta que ya miran en un Mac, por ejemplo, Blender y Numba |
@@ -225,7 +227,7 @@ Esto no lo puede resolver el driver, porque está en el código de cada motor:
 | `__cluster_dims__` en un núcleo | No compila, y el mensaje dice cómo dar la forma del grupo al lanzar ([ejemplo](CUDA-COMPILADOR.md#en-el-código)) | Pendiente, nuestro |
 | Un proyecto que exige CUDA 13 (`find_package(CUDAToolkit 13)`) | El toolkit es el 12.9, aunque el driver ya habla 13.5 | Pendiente, nuestro |
 | Usar la tarjeta como `root` o desde un servicio del sistema | El driver solo la da a programas de un usuario | Es así a propósito |
-| Una app aislada (*sandbox*: las de la App Store) | `cuInit` da 999: macOS no la deja abrir una de las dos conexiones de CUDA con el driver, ni leer librerías de tu carpeta personal | Pendiente, nuestro: [la causa](../k1-results/cuda-20261231-estandar/RESUMEN.md#2-otros-tipos-de-app) y cómo arreglarla, sabidas |
+| Una app aislada (*sandbox*: las de la App Store) | Encuentra las librerías, pero `cuInit` da 999: macOS no la deja abrir una de las dos conexiones de CUDA con el driver | Pendiente, nuestro: [la causa](../k1-results/cuda-20261231-estandar/RESUMEN.md#2-otros-tipos-de-app), sabida; el arreglo, en un paquete próximo |
 | Varias tarjetas (NCCL) y métricas de hardware (nvperf) | No están | Sin planes |
 
 ## Probar y ver qué pasa
@@ -269,6 +271,8 @@ Cinco motores corren ya con este CUDA en un Mac Intel. Aquí está todo lo que h
 | Escribir a mano `__nv_atomic_load_n` y `__nv_atomic_fetch_add` | Basalt | clang no las tenía | Resuelto |
 | Usar el runtime compartido en vez del estático | Basalt | El estático no existe para macOS | Resuelto: su nombre lleva al compartido |
 | No poder hacer una librería propia con núcleos, ni compilar con `native` | llama.cpp | Nuestro `nvcc` no entendía dos cosas que CMake hace en un Mac | Resuelto (31-dic-2026) |
+| Nada que se pudiera hacer: no compilaba | Los que usan el `find_package(CUDA)` antiguo de CMake | Nuestro `nvcc` estaba suelto en `/usr/local/bin`, no quitaba las comillas de las opciones y no hacía la lista de archivos como el de NVIDIA | Resuelto (1-ene-2027) |
+| Volver a compilar todo cada vez, aunque hubiera ccache | llama.cpp y cualquiera con ccache | Nuestro `nvcc` no escribía en un archivo el texto que ccache le pide | Resuelto (1-ene-2027) |
 | Apagar Metal porque, con Metal y CUDA en el mismo programa, se cerraba al abrir | llama.cpp | El compilador de NVIDIA se caía con 20 de los núcleos que llama.cpp trae para Metal, tal como se los daba nuestro driver de Metal | Resuelto en el próximo paquete del driver: en la tarjeta, con los dos dentro, abre y va a 54,2 t/s (31-dic-2026) |
 | Dar la forma del grupo al lanzar, en vez de con `__cluster_dims__` | Basalt | clang no la lleva al código de tarjeta | **Pendiente** |
 | Las llamadas de CUDA 13 con su forma de CUDA 12 (`cudaMemcpyBatchAsync`, `cudaGraphAddNode`) | Basalt | El toolkit es el 12.9 | **Pendiente** |
@@ -423,7 +427,7 @@ Cada motor tiene un paquete para Mac Intel en su fork, *Release* `mac-intel-0.1`
 
 ## Quick start (English)
 
-**CUDA on an Intel Mac, where Linux has it.** On a Mac with an NVIDIA card and the xnu-nvg driver, the toolkit is at `/usr/local/cuda`, with `nvcc` and `nvidia-smi` in the PATH and every library in `/usr/local/lib`. Your project needs nothing but its own CUDA switch: no variables, no toolchain file, no launcher. The libraries are NVIDIA's own for Linux, unmodified (CUDA 12.9, driver 620.85.02); `nvcc` is clang 23 taking NVIDIA's options.
+**CUDA on an Intel Mac, where Linux has it.** On a Mac with an NVIDIA card and the xnu-nvg driver, the toolkit is at `/usr/local/cuda`, with `nvcc` and `nvidia-smi` in the PATH of every new Terminal window and every library in `/usr/local/lib`. Your project needs nothing but its own CUDA switch: no variables, no toolchain file, no launcher. The libraries are NVIDIA's own for Linux, unmodified (CUDA 12.9, driver 620.85.02); `nvcc` is clang 23 taking NVIDIA's options.
 
 ```sh
 cmake -B build -DGGML_CUDA=ON -DGGML_METAL=OFF && cmake --build build -j 8      # llama.cpp, for example: its unmodified source

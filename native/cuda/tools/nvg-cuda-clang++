@@ -63,6 +63,7 @@ srcs=(); objs=()          # the sources and the objects and libraries among the 
 plain=(); tail=           # where the C and C++ sources that are not CUDA are in out; and the -x none of a last one
 cuda=0; inputs=0          # CUDA is compiled; there is something to work on (without it, it is a question to clang)
 phase=link; make=         # link, object (-c) or text (-S, -E, -M...); and nvcc's ptx, cubin, fatbin and lib
+show=; side=0             # -E, -M or -MM; and whether clang was asked for one side of a CUDA file, the card's or the host's
 o=; odir=; sdk=; host_only=0; dry=0; quiet=0; dylib=0; named=0; cudart=1; have_path=0; have_list=0; have_nostdinc=0
 fast=0; clang_fast=0; ftz=; pdiv=; psqrt=; nofmad=0; own_fma=0; debug=0; stream=0; ptxas=()
 garch=; gcode=; archs=()  # -arch, -code, and what -gencode and --cuda-gpu-arch name
@@ -71,7 +72,26 @@ split() {   # a,b\,c is "a" "b,c", as in nvcc
   local IFS=${2:-,} j; set -f; list=(${1//\\,/$us}); set +f
   for ((j = 0; j < ${#list[@]}; j++)); do list[j]=${list[j]//$us/,}; done
 }
-words() { split "$1" $', \t\n'; }                                     # nvcc hands these to a shell: spaces part them too
+words() {   # what nvcc hands to other programs: ,"-fPIC",-g is -fPIC and -g. It parts it at the commas that are not between "",
+            # takes \x for x, and gives the rest to a shell, which parts it at the spaces and takes the quotes off
+  local c i q= t= w= some=
+  for ((i = 0; i < ${#1}; i++)); do
+    c=${1:i:1}
+    case $c in \\) i=$((i + 1)); c=${1:i:1} ;; \") [ -n "$q" ] && q= || q=1 ;; ,) [ -n "$q" ] || c=' ' ;; esac
+    t=$t$c
+  done
+  list=(); q=
+  for ((i = 0; i <= ${#t}; i++)); do
+    c=${t:i:1}
+    if [ -n "$q" ] && [ "$c" = "$q" ]; then q=
+    elif [ -z "$q" ] && { [ "$c" = '"' ] || [ "$c" = "'" ]; }; then q=$c; some=1
+    elif [ "$c" = \\ ] && [ "$q" != "'" ]; then
+      i=$((i + 1)); c=${t:i:1}; [ -z "$q" ] || [[ $c == [\"\\\$\`] ]] || c=\\$c; w=$w$c
+    elif [ -z "$q" ] && [[ $c == [[:space:]] || -z $c ]]; then [ -z "$w$some" ] || list+=("$w"); w=; some=
+    else w=$w$c; fi
+  done
+  [ -z "$q" ] || list+=("$w")   # a quote that is not closed: what there is
+}
 arch() {   # a device architecture as nvcc or clang names it
   local x=$1 y
   case $x in compute_[0-9]*|lto_[0-9]*) x=sm_${x#*_} ;; sm_[0-9]*|all|all-major|native) ;; *) return 0 ;; esac
@@ -165,15 +185,16 @@ while [ $i -lt ${#args[@]} ]; do
         *) out+=("$a") ;; esac ;;
     # the compiler that is not nvcc: here it is all clang
     Xcompiler|compiler-options) words "$v"; out+=("${list[@]}"); i=$((i + apart)) ;;
-    Xlinker|linker-options) out+=("-Wl,$v"); case $v in *install_name*) named=1 ;; esac; i=$((i + apart)) ;;
+    Xlinker|linker-options) words "$v"; x=; for f in "${list[@]}"; do x=$x,$f; done; out+=("-Wl$x")
+      case $v in *install_name*) named=1 ;; esac; i=$((i + apart)) ;;
     optf|options-file) i=$((i + apart)); split "$v"; more=()
       for f in "${list[@]}"; do while IFS= read -r x; do more+=("$x"); done < <(xargs printf '%s\n' < "$f"); done
       args=("${args[@]:0:i}" "${more[@]}" "${args[@]:i}"); again=0; first=$i ;;
     # nvcc's long names for what every compiler has, and values clang wants joined
     compile) phase=object; out+=(-c); again=0 ;;
-    preprocess) phase=text; out+=(-E) ;;
-    generate-dependencies) phase=text; out+=(-M) ;;
-    generate-nonsystem-dependencies) phase=text; out+=(-MM) ;;
+    preprocess) phase=text; show=-E; out+=(-E) ;;
+    generate-dependencies) phase=text; show=-M; out+=(-M) ;;
+    generate-nonsystem-dependencies) phase=text; show=-MM; out+=(-MM) ;;
     generate-dependencies-with-compile) out+=(-MD) ;;
     generate-nonsystem-dependencies-with-compile) out+=(-MMD) ;;
     dependency-output) out+=(-MF "$v"); i=$((i + apart)) ;;
@@ -207,10 +228,11 @@ while [ $i -lt ${#args[@]} ]; do
     output-file) o=$v; i=$((i + apart)); again=0 ;;
     o) if [ $apart = 1 ]; then o=$v; i=$((i + 1)); elif [ -n "$nvcc" ]; then o=$v; else o=${a#-o}; fi; again=0 ;;
     c) phase=object; out+=(-c); again=0 ;;
-    S|E|fsyntax-only|M|MM) phase=text; out+=("$a") ;;
+    E|M|MM) phase=text; show=$a; out+=("$a") ;;
+    S|fsyntax-only) phase=text; out+=("$a") ;;
     fdevice-syntax-only) phase=text; out+=(-fsyntax-only --cuda-device-only) ;;
-    cuda-device-only|offload-device-only) phase=text; out+=("$a") ;;
-    cuda-host-only|offload-host-only) host_only=1; out+=("$a") ;;
+    cuda-device-only|offload-device-only) phase=text; side=1; out+=("$a") ;;
+    cuda-host-only|offload-host-only) host_only=1; side=1; out+=("$a") ;;
     shared|dynamiclib) dylib=1; out+=("-$n") ;;
     r|host-relocatable-link) phase=relocatable; out+=(-r) ;;
     list-gpu-arch|arch-ls) for x in $NV_ARCHS; do echo "compute_$x"; done; exit 0 ;;
@@ -266,7 +288,8 @@ if [ "$make" = lib ] || { [ $phase = object ] && [ ${#srcs[@]} -gt 1 ] && { [ -n
   [ "$make" = lib ] || exit 0
   [ $dry = 1 ] || ar rcs "${o:-a.a}" "${made[@]}" "${objs[@]}"; exit $?
 fi
-if [ $phase = text ] && [ "$mixed$o" = 1 ]; then
+if [ $phase = text ] && { [ "$mixed$o" = 1 ] || { [ -n "$show" ] && [ ${#srcs[@]} -gt 1 ]; }; }; then
+  [ -z "$o" ] || die "-o names one file, and there are ${#srcs[@]} to read"
   for f in "${srcs[@]}"; do "$self" "${opts[@]}" "$f" || exit $?; done
   exit 0
 fi
@@ -413,6 +436,42 @@ if [ -n "$make" ]; then
     [ $dry = 1 ] || "$top/bin/fatbinary" -64 --create "$b" "${images[@]}" || exit $?
   done
   exit 0
+fi
+
+# --- the text of a CUDA file (-E) and the files it reads (-M, -MM). clang writes what each card and the host read one after
+# another, and refuses to write it to a file. nvcc writes one text, of the first architecture. The rest goes behind it, where
+# no compiler looks: a cache (ccache) keeps the object by this text, and finds in it the files it comes from
+if [ -n "$show" ] && [ $cuda$side$dry = 100 ]; then
+  opts=()
+  for ((i = 0; i < ${#out[@]}; i++)); do   # -MF is where the list goes, next to -M; next to -E it is clang's, for -MD
+    case $show${out[i]} in -M*-MF) i=$((i + 1)); o=${out[i]} ;; -M*-MF?*) o=${out[i]#-MF} ;; *) opts+=("${out[i]}") ;; esac
+  done
+  reads() {
+    "$clang" "${opts[@]}" "--cuda-gpu-arch=${device[0]}" --cuda-device-only || return
+    case "$show ${opts[*]} " in *" -dM "*) return ;; -E*) echo "#if 0   /* what the host and the other architectures read */" ;; esac
+    for x in "${device[@]:1}"; do "$clang" "${opts[@]}" "--cuda-gpu-arch=$x" --cuda-device-only || return; done
+    "$clang" "${opts[@]}" --cuda-host-only || return
+    [ "$show" != -E ] || echo "#endif"
+  }
+  # the files of all of them in nvcc's form, one in each line: CMake's find_package(CUDA) reads no other
+  list() {
+    awk 'function out(s,  p, n, i, r) { n = split(s, p, "\001"); r = p[1]; for (i = 2; i <= n; i++) r = r "\\ " p[i]; return r }
+      /\\$/ { l = l substr($0, 1, length($0) - 1) " "; next }
+      { l = l $0; gsub(/\\ /, "\001", l); at = index(l, ": ")
+        if (at) { if (to == "") to = substr(l, 1, at - 1)
+                  n = split(substr(l, at + 2), f, " "); for (i = 1; i <= n; i++) if (!(f[i] in has)) { has[f[i]] = 1; file[++m] = f[i] } }
+        else if (l != "" && !(l in has)) { has[l] = 1; rest = rest out(l) "\n" }   # -MP
+        l = "" }
+      END { printf "%s : %s", out(to), out(file[1]); for (i = 2; i <= m; i++) printf " \\\n    %s", out(file[i]); print "\n"; printf "%s", rest }'
+  }
+  if [ "$show" = -E ]; then
+    [ -n "$o" ] || { reads; exit $?; }
+    reads > "$o" || { x=$?; rm -f "$o"; exit $x; }
+  else
+    x=$(reads) || exit $?
+    if [ -n "$o" ]; then list <<< "$x" > "$o"; else list <<< "$x"; fi
+  fi
+  exit $?
 fi
 [ $cuda = 0 ] || for x in "${device[@]}"; do out+=("--cuda-gpu-arch=$x"); done
 if [ -z "$o" ] && [ -n "$odir" ] && [ $phase = object ]; then base "${srcs[0]}" .o; o=$b; fi

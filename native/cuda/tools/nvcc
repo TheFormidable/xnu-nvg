@@ -2,7 +2,7 @@
 # nvcc for this toolkit tree: what a build system or a makefile that only knows the name "nvcc" finds. NVIDIA ships no
 # nvcc for macOS; the CUDA compiler here is clang (-x cuda), run through bin/nvg-cuda-clang++, which takes nvcc's options
 # and answers nvcc --version and nvcc -v in the form build systems read. It may be reached through links
-# (/usr/local/bin/nvcc, /usr/local/cuda).
+# (/usr/local/cuda).
 self=$0
 while [ -L "$self" ]; do l=$(readlink "$self"); case $l in /*) self=$l ;; *) self=$(dirname "$self")/$l ;; esac; done
 NVG_CUDA_AS_NVCC=1 exec "$(dirname "$self")/nvg-cuda-clang++" "$@"
