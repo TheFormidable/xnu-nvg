@@ -114,9 +114,12 @@ std::vector<std::pair<std::string, std::string>> blocks(const std::string &sec) 
 std::string hex(uint64_t v, int w) { char b[32]; snprintf(b, sizeof b, "0x%0*llX", w, (unsigned long long)v); return b; }
 
 // dp_template.cta_reg_targets
-std::vector<unsigned> ctaRegTargets(unsigned threads) {
+// resident warps and CTAs per SM: 48 and 24 on Ada and Blackwell, 48 and 16 on Ampere (sm_86), 32 and 16 on Turing (CUDA
+// programming guide, compute capabilities); 64K registers on all
+std::vector<unsigned> ctaRegTargets(unsigned threads, const std::string &arch) {
+  const bool turing = arch.find("TURING") != std::string::npos, ampere = arch.find("AMPERE") != std::string::npos;
   unsigned warps = threads ? (threads + 31) / 32 : 1; if (!warps) warps = 1;
-  unsigned n = std::min(24u, 48 / warps);
+  unsigned n = std::max(1u, std::min(turing || ampere ? 16u : 24u, (turing ? 32 : 48) / warps));
   std::vector<unsigned> r;
   for (unsigned k = 1; k <= n; ++k) { unsigned part = (warps * k + 3) / 4; r.push_back(std::min(255u, (16384 / (32 * part)) / 8 * 8)); }
   return r;
@@ -208,7 +211,7 @@ std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
       else if (!strcmp(s, "cgopts") && (k == "numCtaRegTargets" || k == "ctaRegTargets") && model == 5) {
         size_t vs, ve, c; unsigned ls[3] = {1, 1, 1}; const char *names[3] = {"localSizeX", "localSizeY", "localSizeZ"};
         for (int i = 0; i < 3; ++i) { if (!fieldAt(y, names[i], vs, ve, c)) fail("stage", "no localSize"); ls[i] = (unsigned)std::stoul(y.substr(c + 1, ve - c - 1), nullptr, 0); }
-        std::vector<unsigned> regs = ctaRegTargets(ls[0] * ls[1] * ls[2]);
+        std::vector<unsigned> regs = ctaRegTargets(ls[0] * ls[1] * ls[2], o.arch);
         // one target (the most registers a thread of one CTA per SM may have): NVIDIA's compiler then has no occupancy
         // to gain by spilling registers to shared memory (NVuc section 0x3c, which no S3 export has shown)
         if (o.noSmemSpill) regs.resize(1);

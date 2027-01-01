@@ -40,7 +40,10 @@
  * uniform-register sampler (0x00037f69 0x200004ff 0x0c0032ff 0x000f6200 = TMML.LOD.DXY.NODEP RZ, R3, R0, UR4, 2D, 0x2):
  * the LOD query of 0x36a, class 0.
  * 2026-12-15 (K1 final4, S10 a_texatomic kernel): 0xf93, which nvdisasm 13.5.76 names SUATOM with a uniform-register
- * surface (0x02018f93 0x60ff0409 0x081f4000 = @!P0 SUATOM.D.2D.ADD.STRONG.SYS.IGN R1, [R2], R9, UR4): class 4 as 0x394. */
+ * surface (0x02018f93 0x60ff0409 0x081f4000 = @!P0 SUATOM.D.2D.ADD.STRONG.SYS.IGN R1, [R2], R9, UR4): class 4 as 0x394.
+ * 2027-01-01 (RTX 20 to 40): 115 NVuc NVIDIA's compiler made from our fixtures for each of Turing, Ampere and Ada, and a PTX
+ * kernel with every global, generic, surface and shared access (ptxas 13.5, sm_75 sm_86 sm_89), named by nvdisasm 13.5.37.
+ * No opcode means one class there and another on sm_120, so one table serves all; the rows marked sm_75 to sm_89 are new. */
 #ifndef NVG_S3_OPCLASS_H
 #define NVG_S3_OPCLASS_H
 #include <stdint.h>
@@ -121,6 +124,8 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x348, 0 },   /* WARPSYNC */
     { 0x355, 0 },   /* BMOV */
     { 0x356, 0 },   /* BMOV */
+    { 0x361, 0 },   /* TEX (sm_75 to sm_89) */
+    { 0x367, 0 },   /* TLD (sm_75 to sm_89) */
     { 0x36a, 0 },   /* TMML (texture LOD query: air.calculate_*_lod, CPU oracle 15-dic, nvdisasm 13.5) */
     { 0x370, 0 },   /* TXQ */
     { 0x381, 1 },   /* LDG */
@@ -128,12 +133,16 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x386, 2 },   /* STG */
     { 0x387, 0 },   /* STL */
     { 0x388, 0 },   /* STS */
+    { 0x38a, 5 },   /* ATOM (sm_75 to sm_89) */
+    { 0x38b, 5 },   /* ATOM (sm_75 to sm_89) */
+    { 0x38c, 0 },   /* ATOMS (sm_75 to sm_89) */
     { 0x38d, 0 },   /* ATOMS */
     { 0x394, 4 },   /* SUATOM (air2nvvm texture atomics, CPU oracle 15-dic: nvdisasm 13.5 SUATOM.D.2D.ADD) */
     { 0x396, 4 },   /* SUATOM.CAS */
     { 0x3a1, 0 },   /* MATCH */
     { 0x3a8, 2 },   /* ATOMG.E.ADD (interlock ticket, a_rog 15-dic) */
     { 0x3a9, 2 },   /* ATOMG.CAS */
+    { 0x3aa, 0 },   /* QSPC (sm_75 to sm_89) */
     { 0x3c4, 0 },   /* REDUX */
     { 0x3d0, 1 },   /* ray query, unnamed by nvdisasm 13.5 */
     { 0x3d1, 1 },   /* ray query, unnamed by nvdisasm 13.5 */
@@ -159,6 +168,8 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x547, 0 },   /* BRA */
     { 0x589, 0 },   /* SHFL */
     { 0x607, 0 },   /* SEL */
+    { 0x624, 0 },   /* IMAD (sm_75 to sm_89) */
+    { 0x627, 0 },   /* IMAD (sm_75 to sm_89) */
     { 0x7ac, 0 },   /* LDCU */
     { 0x802, 0 },   /* MOV */
     { 0x803, 0 },   /* P2R */
@@ -176,6 +187,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x811, 0 },   /* LEA */
     { 0x812, 0 },   /* LOP3 */
     { 0x816, 0 },   /* PRMT */
+    { 0x817, 0 },   /* IMNMX (sm_75 to sm_89) */
     { 0x819, 0 },   /* SHF */
     { 0x81a, 0 },   /* SGXT */
     { 0x81c, 0 },   /* PLOP3 */
@@ -244,6 +256,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x987, 0 },   /* STL */
     { 0x988, 0 },   /* STS */
     { 0x989, 0 },   /* SHFL */
+    { 0x98a, 5 },   /* ATOM (sm_75 to sm_89) */
     { 0x98c, 0 },   /* ATOMS */
     { 0x98e, 2 },   /* REDG */
     { 0x98f, 0 },   /* CCTL (CCTL.IVALL 0xff00798f 0x0 0x02000000 0x000fc000, nvdisasm 13: a system acquire fence, S6 rogbuf 2026-12-20) */
@@ -252,11 +265,24 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x99c, 4 },   /* SUST */
     { 0x9a6, 2 },   /* REDG */
     { 0x9a8, 2 },   /* ATOMG */
+    { 0x9ab, 0 },   /* ERRBAR (sm_75 to sm_89) */
     { 0x9ac, 0 },   /* LDCU */
     { 0x9c3, 0 },   /* S2UR */
     { 0x9d4, 1 },   /* ray query, unnamed by nvdisasm 13.5 */
+    { 0xa02, 0 },   /* MOV (sm_75 to sm_89) */
+    { 0xa07, 0 },   /* SEL (sm_75 to sm_89) */
+    { 0xa0c, 0 },   /* ISETP (sm_75 to sm_89) */
+    { 0xa10, 0 },   /* IADD3 (sm_75 to sm_89) */
+    { 0xa11, 0 },   /* LEA (sm_75 to sm_89) */
+    { 0xab9, 0 },   /* ULDC (sm_75 to sm_89) */
     { 0xb1d, 0 },   /* BAR */
+    { 0xb60, 0 },   /* TEX (sm_75 to sm_89) */
+    { 0xb63, 0 },   /* TLD4 (sm_75 to sm_89) */
+    { 0xb6f, 0 },   /* TXQ (sm_75 to sm_89) */
     { 0xb82, 0 },   /* LDC */
+    { 0xb99, 3 },   /* SULD (sm_75 to sm_89) */
+    { 0xb9b, 4 },   /* SUST (sm_75 to sm_89) */
+    { 0xb9d, 4 },   /* SUST (sm_75 to sm_89) */
     { 0xc02, 0 },   /* MOV */
     { 0xc07, 0 },   /* SEL */
     { 0xc08, 0 },   /* FSEL */

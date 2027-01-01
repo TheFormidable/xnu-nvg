@@ -270,6 +270,17 @@ int main(void) {
     CHECK(nvg_s3_nvuc_unknown_kind(uc, sizeof uc, &kk) && kk == 99);
     nvg_s3_nvuc_describe(uc, sizeof uc, what, sizeof what);
     CHECK(strstr(what, "99(16)") && strstr(what, "first unknown record 00000063"));
+    /* +0x12 is the card's generation (1 Turing, 2 Ampere, 5 Ada, 4 Blackwell): every one is a compute NVuc */
+    for (unsigned g = 1; g <= 5; g++) {
+        uc_with(uc, sizeof uc, a, 1); uc[0x12] = (uint8_t)g;
+        CHECK(nvg_s3_nvuc_stage(uc, sizeof uc) == NVG_S3_STAGE_COMPUTE);
+    }
+    /* sm_75 to sm_89 opcodes: a constant-bank IMAD touches no memory, a bindful surface store and a generic atomic do */
+    uc_with(uc, sizeof uc, (const uint32_t[]){ 0x624 }, 1);
+    CHECK(nvg_s3_nvuc_memory(uc, sizeof uc, &m) == NVG_S3_OK && !m.unknown_op && !m.global_load);
+    uc_with(uc, sizeof uc, (const uint32_t[]){ 0xb9d, 0x38a }, 2);
+    CHECK(nvg_s3_nvuc_memory(uc, sizeof uc, &m) == NVG_S3_OK && m.surface_store && m.generic && m.generic_store);
+    uc_with(uc, sizeof uc, a, 1); wr(uc + 0x20, 99);
     nvg_s3_nvuc_describe(uc, sizeof uc, what, 12);
     CHECK(strlen(what) < 12);
     printf("%s\n", fails ? "FAIL" : "PASS");

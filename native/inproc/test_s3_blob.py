@@ -79,7 +79,7 @@ def main():
         print('test_s3_blob: pb12 vertex/fragment, pb31 mesh/fragment, pb35 task and pb36 per-primitive mesh exports rebuilt (graphics state equal but hash and tail)')
     # an NVuc of an unknown stage or format, or with a section kind no export carried, is refused
     b = bytearray(open(uc, 'rb').read())
-    b[0x12] = 1
+    b[0x10] = 99   # no such stage (+0x12, the card's generation, is not checked: test_s3_state.c)
     open(f'{t}/f1.nvuc', 'wb').write(b)
     assert subprocess.run([tool, 'build', f'{t}/f1.nvuc', '64,1,1', f'{t}/x.bin'], stderr=subprocess.DEVNULL).returncode == 1
     b = bytearray(open(uc, 'rb').read())

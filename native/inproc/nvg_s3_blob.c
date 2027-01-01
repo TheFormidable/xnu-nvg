@@ -15,7 +15,9 @@ static void wr64(uint8_t *p, uint64_t v) { wr32(p, (uint32_t)v); wr32(p + 4, (ui
 #define UC_SECTIONS 0x20u
 #define UC_REC 0x20u
 #define UC_STAGE 0x10u     /* u16: NVG_S3_STAGE_* (pb12: 1 vertex, 2 fragment; pb2-pb8: 5 compute; pb31: 9 mesh) */
-#define UC_FORMAT 0x12u    /* u16: 4 in every NVuc seen, of any stage */
+/* +0x12 (u16) is the card's generation, not a format: NVIDIA's compiler (620.85.02, CPU harness) writes 1 for Turing, 2 for
+ * Ampere, 5 for Ada and 4 for Blackwell with the same sections and records. It is not checked: until 1-ene only 4 passed,
+ * so every pipeline of a Turing, Ampere or Ada card was refused. */
 
 /* section kinds the exports carried, per stage. Compute (pb2-pb8: pb.comp, inj.comp, air2nvvm's inj, s1-s4): 1, 3, 33,
  * 57, 69, and 24 with threadgroup memory (pb9 u3/u5/u2 ran with it). Vertex and fragment (pb12 g.vert/g.frag, rebuilt
@@ -29,6 +31,9 @@ static void wr64(uint8_t *p, uint64_t v) { wr32(p, (uint32_t)v); wr32(p + 4, (ui
  * the NVuc alone. */
 static int kind_known(uint32_t stage, uint32_t k) {
     if (k == 1 || k == 3 || k == 33 || k == 57 || k == 69) return 1;
+    /* 0x1204 (no data, aux 1: a call into libdevice's division): in the kernels below on an RTX 50, and in ordinary ones on
+     * an RTX 20 to 40, whose compiler calls where the RTX 50's inlines. Any stage may call; no driver export of a graphics one. */
+    if (k == 0x1204u) return 1;
     if (k == 21 && (stage == NVG_S3_STAGE_COMPUTE || stage == NVG_S3_STAGE_VERTEX || stage == NVG_S3_STAGE_FRAGMENT)) return 1;
     switch (stage) {
     /* 16 and 0x1210 in compute: by analogy with the fragment stage's jump table below, NOT measured on a driver export of
@@ -190,7 +195,7 @@ int nvg_s3_nvuc_memory(const uint8_t *uc, size_t len, struct nvg_s3_mem *m) {
             case 2: m->global_store = 1; if (op != 0x3a8u && op != 0x9a8u && op != 0x98eu) m->store_not_ticket = 1; break;   /* the ticket: ATOMG (CPU oracle), REDG.E.ADD 0x98e (the driver on the GPU: oracle ofsi) */
             case 3: m->surface_load = 1; break;
             case 4: m->surface_store = 1; break;
-            case 5: m->generic = 1; if (op == 0x385u || op == 0x985u) m->generic_store = 1; break;
+            case 5: m->generic = 1; if (op == 0x385u || op == 0x985u || op == 0x38au || op == 0x38bu || op == 0x98au) m->generic_store = 1; break;   /* ST, and ATOM */
             default: break;
             }
         }
@@ -273,7 +278,7 @@ void nvg_s3_nvuc_describe(const uint8_t *uc, size_t len, char *out, size_t n) {
 
 int nvg_s3_nvuc_stage(const uint8_t *uc, size_t len) {
     uint32_t n, total; uint64_t base;
-    if (uc_check(uc, len, &n, &total, &base) || rd16(uc + UC_FORMAT) != 4) return -1;
+    if (uc_check(uc, len, &n, &total, &base) ) return -1;
     uint32_t s = rd16(uc + UC_STAGE);
     return s == NVG_S3_STAGE_VERTEX || s == NVG_S3_STAGE_FRAGMENT || s == NVG_S3_STAGE_COMPUTE || s == NVG_S3_STAGE_MESH ||
            s == NVG_S3_STAGE_TASK || s == NVG_S3_STAGE_TESS_CONTROL || s == NVG_S3_STAGE_TESS_EVAL ? (int)s : -1;
