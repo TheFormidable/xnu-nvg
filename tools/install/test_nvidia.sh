@@ -23,7 +23,10 @@ left=$(grep -rlE '^(lib-one|lib-two|fw|twin)$' "$d" || true)
 tar -cf - -C "$T/run" . | zstd -q > "$T/payload.zst"
 { printf '#!/bin/sh\nskip=4\n# cabecera\n'; cat "$T/payload.zst"; } > "$T/fake.run"
 sed -i "s/^NV_SHA=.*/NV_SHA=$(sha256sum "$T/fake.run" | awk '{print $1}')/" "$d/NVIDIA.env"
-XNVG_CACHE=$T/cache bash "$X/tools/nvidia.sh" poner "$d" "$T/fake.run"
+# as on the Mac: the decompressor, the cache and the temp folder live under "Application Support", with a space
+S="$T/Application Support"; mkdir -p "$S/tools" "$S/tmp"; printf '#!/bin/sh\nexec zstd -dc\n' > "$S/tools/nvg_unzstd"; chmod +x "$S/tools/nvg_unzstd"
+export NVG_UNZSTD="$S/tools/nvg_unzstd" TMPDIR="$S/tmp"
+XNVG_CACHE="$S/cache" bash "$X/tools/nvidia.sh" poner "$d" "$T/fake.run"
 for f in "nvgmetal/NVGMetal.bundle/Contents/vendor-local/$V/libA.so.$V" "nvgmetal/NVGMetal.bundle/Contents/vendor-local/$V/libB.so.1"  \
          "firmware/$V/gsp_ga10x.bin"; do
   cmp "$d/$f" "$T/antes/$f" || { echo "FAIL $f"; exit 1; }

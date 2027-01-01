@@ -80,14 +80,13 @@ poner() {
   local skip; skip=$(head -n 40 "$run" | LC_ALL=C sed -n 's/^skip=\([0-9][0-9]*\)$/\1/p' | head -n 1)
   [ -n "$skip" ] && [ "$skip" -gt 1 ] && [ "$skip" -lt 100000 ] || die "cabecera del .run no reconocida"
   z=${NVG_UNZSTD:-$X/tools/nvg_unzstd}; [ -x "$z" ] || z=$(command -v zstd) || die "falta tools/nvg_unzstd"
-  case $z in */zstd) z="$z -dc";; esac
+  local dz=("$z"); case $z in */zstd) dz=("$z" -dc);; esac   # the path has a space: "Application Support"
   tmp=$(mktemp -d "${TMPDIR:-/tmp}/xnvg-nvidia.XXXXXX") || die tmp
   # shellcheck disable=SC2064
   trap "rm -rf '$tmp'" EXIT
   echo "Desempaquetando (1-2 min)..."
-  # shellcheck disable=SC2086
   # cat drains what tar leaves after the end of the archive: without it pipefail would see SIGPIPE
-  tail -n +"$skip" "$run" | $z | { tar -xf - -C "$tmp" && cat >/dev/null; } || die "no pude desempaquetar $run"
+  tail -n +"$skip" "$run" | "${dz[@]}" | { tar -xf - -C "$tmp" && cat >/dev/null; } || die "no pude desempaquetar $run"
   (cd "$tmp" && find . -type f -exec sh -c 'if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$@"; else sha256sum "$@"; fi' _ {} +) > "$tmp.idx"
   local n=0 src b fuera=""
   while read -r h f; do

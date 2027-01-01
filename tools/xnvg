@@ -331,10 +331,9 @@ cuda_hecha() { # no Command Line Tools: the libraries come compiled in the packa
     [ -n "${run:-}" ] || { echo "CUDA: falta NVIDIA-Linux-x86_64-$nv.run (déjalo en Descargas y: xnvg cuda)"; return 1; }
     skip=$(head -n 40 "$run" | LC_ALL=C sed -n 's/^skip=\([0-9][0-9]*\)$/\1/p' | head -n 1); [ -n "$skip" ] || return 1
     z=${NVG_UNZSTD:-$X/tools/nvg_unzstd}; [ -x "$z" ] || z=$(command -v zstd) || { echo "CUDA: falta tools/nvg_unzstd"; return 1; }
-    case $z in */zstd) z="$z -dc";; esac
+    local dz=("$z"); case $z in */zstd) dz=("$z" -dc);; esac
     tmp=$(mktemp -d "${TMPDIR:-/tmp}/xnvg-cuda.XXXXXX") || return 1
-    # shellcheck disable=SC2086
-    tail -n +"$skip" "$run" | $z | { tar -xf - -C "$tmp" && cat >/dev/null; } || { rm -rf "$tmp"; return 1; }
+    tail -n +"$skip" "$run" | "${dz[@]}" | { tar -xf - -C "$tmp" && cat >/dev/null; } || { rm -rf "$tmp"; return 1; }
     find "$tmp" -type f -exec shasum -a 256 {} + > "$tmp.idx"
     while read -r h f; do
       n=$(awk -v h="$h" '$1 == h { sub(/^[^ ]+ +/, ""); print; exit }' "$tmp.idx")

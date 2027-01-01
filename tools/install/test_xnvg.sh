@@ -79,6 +79,11 @@ out=$(FAKE_NOCLT=1 cu; cat "$C/log"); chk "cuda ya compilada: se pone sin compil
 if grep -qE "^git|xnvg-cuda" "$C/log"; then echo "FAIL cuda ya compilada: no usa git ni setup"; fail=1; else echo "PASS cuda ya compilada: no usa git ni setup"; fi
 printf '#!/bin/sh\necho otra > "$1/libx.so"\n' > "$C/pkg/tools/cuda-toolkit.sh"
 out=$(FAKE_NOCLT=1 cu; echo "rc=$?"); chk "cuda ya compilada: un archivo distinto no se pone" "falta NVIDIA-Linux"
+# the driver's own files come out of the .run; the decompressor's path has a space ("Application Support")
+Z="$C/Application Support"; mkdir -p "$Z" "$C/run" "$C/home/Downloads"; printf '#!/bin/sh\nexec cat\n' > "$Z/nvg_unzstd"; chmod +x "$Z/nvg_unzstd"
+echo drv > "$C/run/liby.so"; { printf '#!/bin/sh\nskip=3\n'; tar -cf - -C "$C/run" liby.so; } > "$C/home/Downloads/NVIDIA-Linux-x86_64-1.2.3.run"
+printf '%s  vendor-local/1.2.3/liby.so\n' "$(echo drv | shasum -a 256 | awk '{print $1}')" > "$C/pkg/cuda/NVIDIA.sha256"
+rm -rf "$C/home/Library"; out=$(NVG_UNZSTD="$Z/nvg_unzstd" FAKE_NOCLT=1 cu; cat "$C/log"); chk "cuda ya compilada: saca del .run con espacios en la ruta" "^cuda-sistema.sh poner-hecho $C/pkg/cuda "
 rm -rf "$C/pkg/cuda"
 out=$(FAKE_FREE=3 cu); chk "cuda: sin disco avisa" "hacen falta 20 GB"
 out=$(ACEPTO= cu </dev/null); chk "licencias: sin aceptar no se baja nada" "Faltan por aceptar"
