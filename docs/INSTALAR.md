@@ -20,7 +20,7 @@ Compílalo en cualquier Mac Intel (no hace falta la tarjeta; solo Xcode 26 o sus
 git clone --branch claude/nvga-24H241 https://github.com/TheFormidable/xnu-nvg.git && cd xnu-nvg && tools/compilar.sh
 ```
 
-Termina en `COMPILAR PASS build/paquete/xnu-nvg-<versión>.tar.gz`.
+Termina en `COMPILAR PASS build/paquete/xnu-nvg-<versión>-lite.tar.gz`.
 
 ## 3. Instalar
 

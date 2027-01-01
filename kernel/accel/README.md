@@ -31,10 +31,10 @@ Read on 1-ene-2027 with `tools/kdk_fetch.sh` from each release's Kernel Debug Ki
 | 13 Ventura | 22H722 | the same: classes, sizes, slots, pure-slot names, family fields | table |
 | 14 Sonoma | 23J643 | the same | table |
 | 15 Sequoia, 26 Tahoe | 24H241, 25G450 | the layer in use (`interop/`) | runs |
-| 27 | 26C91 | same classes, sizes and slots; the kit has no AMD or Intel drivers to name the pure slots from, and `iofam_fields_asm.py` does not find `IOAccelDisplayPipe`'s framebuffer field | table |
+| 27 | 26C60 (the xnu of 26C62, 27.3), 26C91 | the same classes, sizes, slots and family fields; the kit has no AMD or Intel drivers to name the pure slots from. 26C60: the 31 raw-offset witnesses are there too, and no public kernel symbol of 26.7.3 is gone (see [MACOS-27](../../docs/MACOS-27.md)) | table |
 | 12 Monterey | none | no kit on the mirror: not read | open |
 | 10.11 to 10.14 | 15G31 to 18G103 | another layout: all 24 classes differ in size or slots | out of plan |
 
-So one family layer serves 13 to 26, and no header per release is needed there. Outside the family (kernel KPI,
+So one family layer serves 13 to 27, and no header per release is needed there. Outside the family (kernel KPI,
 IOGraphicsFamily, WindowServer, Metal) nothing is claimed here. The 10.11 to 10.14 row compares class sizes and slot
 counts with the tables in `build/legacy/era-headers` of TheFormidable/nvidia-macos-driver (branch `fable`).

@@ -312,7 +312,7 @@ if toca vuelta; then
 fi
 if toca pkg; then
   paso "el .pkg"; v=$(campo version); pkg=${NVG_PKG:-}
-  [ -n "$pkg" ] || for f in "$HOME"/xnu-nvg-work/*/build/paquete/xnu-nvg-"${v:-?}".pkg; do [ -f "$f" ] && pkg=$f; done
+  [ -n "$pkg" ] || for f in "$HOME"/xnu-nvg-work/*/build/paquete/xnu-nvg-"${v:-?}"{,-full}.pkg "$HOME"/xnu-nvg-work/*/xnu-nvg-"${v:-?}"-full.pkg; do [ -f "$f" ] && pkg=$f; done
   V=${NVG_VERIFICAR:-$X/tools/verificar_paquete.sh}
   if [ -z "$pkg" ] || [ ! -f "$pkg" ] || [ ! -f "$V" ]; then chk SKIP pkg "no está el .pkg de ${v:-lo instalado} en este Mac"
   elif ronda 600 bash "$V" "$pkg" > "$O/pkg.txt" 2>&1; then chk PASS pkg "${pkg##*/}: firmas y contenido bien (sin instalar)"

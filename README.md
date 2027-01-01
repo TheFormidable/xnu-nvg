@@ -141,7 +141,7 @@ cd ~/xnu-nvg && H=<huella de la hoja> && K=~/xnu-nvg-signing/signing.keychain-db
 
 Requisitos: macOS 26.7.5 (25G450) o 15.8.x (24H, no verificado), una sola tarjeta NVIDIA que lleve el driver 620.85.02 (Turing o posterior; solo la RTX 5050 está verificada, las demás son «no verificadas» y fuera de la serie 50 hay que aceptarlo) y el USB de OpenCore conectado (`sudo tools/xnvg comprobar` lo verifica sin instalar; notas de la versión previa en [docs/NOTAS-v0.1.0.md](docs/NOTAS-v0.1.0.md)). Para el build objetivo, usa `NVIDIA-Linux-x86_64-620.85.02.run` (el extractor verifica su SHA-256 y obtiene el firmware sin ejecutar el instalador). El instalador se ha usado en el Mac de referencia (reinicio36 y 37), no en un equipo limpio.
 
-- **Con un paquete** (todavía no hay ninguno en GitHub Releases; se hace con `tools/compilar.sh`): doble clic en `xnu-nvg-<versión>.pkg`. No tiene Developer ID ni está notarizado por Apple, así que Gatekeeper lo bloquea: hay que permitirlo en Ajustes › Privacidad y seguridad › «Abrir igualmente». O bien
+- **Con un paquete** (todavía no hay ninguno en GitHub Releases; se hace con `tools/compilar.sh`): doble clic en `xnu-nvg-<versión>-lite.pkg` (descarga de NVIDIA lo que falta) o `-full.pkg` (lo lleva todo; no se publica). No tiene Developer ID ni está notarizado por Apple, así que Gatekeeper lo bloquea: hay que permitirlo en Ajustes › Privacidad y seguridad › «Abrir igualmente». O bien
   `tar -xzf xnu-nvg-*.tar.gz && cd xnu-nvg-*/ && sudo ./instalar.command`
 - **Desde el repositorio** (tras compilar, sección 3): `sudo tools/xnvg instalar`
 
@@ -167,7 +167,7 @@ No hace falta GPU, Homebrew, MacPorts ni ninguna máquina concreta, solo Xcode 2
 git clone --branch claude/nvga-24H241 https://github.com/TheFormidable/xnu-nvg.git && cd xnu-nvg && tools/compilar.sh
 ```
 
-Termina con `COMPILAR PASS build/paquete/xnu-nvg-<versión>.tar.gz`; el `.pkg` y las sumas quedan en la misma carpeta. Si en `~/xnu-nvg-signing` hay una cadena B2 (`tools/make_amfi_anchor.sh`), firma con ella y AMFI queda encendido. Si no, firma ad hoc y `xnvg instalar` pone AMFI apagado en boot-args. Sin Mac: en GitHub, Actions › «Compilar paquete» › Run workflow (runner Intel de GitHub). El runner solo comprueba que compila: no sube ni publica el paquete. El paquete no lleva bibliotecas ni firmware de NVIDIA.
+Termina con `COMPILAR PASS build/paquete/xnu-nvg-<versión>-lite.tar.gz`; el `.pkg` y las sumas quedan en la misma carpeta. Si en `~/xnu-nvg-signing` hay una cadena B2 (`tools/make_amfi_anchor.sh`), firma con ella y AMFI queda encendido. Si no, firma ad hoc y `xnvg instalar` pone AMFI apagado en boot-args. Sin Mac: en GitHub, Actions › «Compilar paquete» › Run workflow (runner Intel de GitHub). El runner solo comprueba que compila: no sube ni publica el paquete. El paquete no lleva bibliotecas ni firmware de NVIDIA.
 
 ### Instalación pieza a pieza (desarrollo)
 

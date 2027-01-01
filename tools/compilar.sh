@@ -94,7 +94,7 @@ step comprobar bash tools/check_paquete.sh "$T"   # símbolos de los kexts, +x, 
 # XNVG_SIN_PAQUETE=1: only the tanda (a reinicio built on the developer's Mac does not publish anything)
 if [ "${XNVG_SIN_PAQUETE:-0}" = 1 ]; then echo "COMPILAR PASS $T (sin paquete)"; exit 0; fi
 step paquete bash tools/paquete.sh "$T" "$VER"
-if [ "${XNVG_CON_NVIDIA:-0}" = 1 ]; then grep -h '^VERIFICAR' "$L/paquete.log"; echo "COMPILAR PASS $X/build/paquete/xnu-nvg-$VER.pkg (completo, con NVIDIA: solo para este Mac, no publicar)"; exit 0; fi
+if [ "${XNVG_CON_NVIDIA:-0}" = 1 ]; then grep -h '^VERIFICAR' "$L/paquete.log"; echo "COMPILAR PASS $X/build/paquete/xnu-nvg-$VER-full.pkg (completo, con NVIDIA: solo para este Mac, no publicar)"; exit 0; fi
 # the published package, completed on a copy from NVIDIA's real .run exactly as a user's Mac does it
 rm -rf "$X/build/prueba-instalar"; cp -Rp "$X/build/paquete/xnu-nvg-$VER" "$X/build/prueba-instalar"
 step poner-nvidia bash "$X/build/prueba-instalar/tools/nvidia.sh" poner "$X/build/prueba-instalar/payload"
@@ -106,8 +106,8 @@ fi
 step sin-nvidia env XNVG_SIN_NVIDIA=1 bash tools/check_paquete.sh "$X/build/paquete/xnu-nvg-$VER"
 if [ "${CI:-}" = true ]; then   # what the package holds, to audit it (GPL review): the .tar.gz and the .pkg payload
   echo "::group::contenido del paquete"
-  echo "== tar -tzf xnu-nvg-$VER.tar.gz"; tar -tzf "$X/build/paquete/xnu-nvg-$VER.tar.gz" | LC_ALL=C sort
-  [ ! -f "$X/build/paquete/xnu-nvg-$VER.pkg" ] || { echo "== pkgutil --payload-files xnu-nvg-$VER.pkg"; pkgutil --payload-files "$X/build/paquete/xnu-nvg-$VER.pkg" | LC_ALL=C sort; }
+  echo "== tar -tzf xnu-nvg-$VER-lite.tar.gz"; tar -tzf "$X/build/paquete/xnu-nvg-$VER-lite.tar.gz" | LC_ALL=C sort
+  [ ! -f "$X/build/paquete/xnu-nvg-$VER-lite.pkg" ] || { echo "== pkgutil --payload-files xnu-nvg-$VER-lite.pkg"; pkgutil --payload-files "$X/build/paquete/xnu-nvg-$VER-lite.pkg" | LC_ALL=C sort; }
   echo "::endgroup::"
 fi
-echo "COMPILAR PASS $X/build/paquete/xnu-nvg-$VER.tar.gz"
+echo "COMPILAR PASS $X/build/paquete/xnu-nvg-$VER-lite.tar.gz"

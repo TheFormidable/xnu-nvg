@@ -32,3 +32,26 @@ jobs:
           python3 -I kernel/accel/tools/iofam_contract.py $K/BootKernelExtensions.kc $K/SystemKernelExtensions.kc "$B" "$RUNNER_TEMP/iofam2-$B.json" >/dev/null || true
           python3 -I kernel/accel/tools/compare_tables.py kernel/accel/interop/iofam2-24H241.json "$RUNNER_TEMP/iofam2-$B.json" --strict --brief || echo "TABLA DISTINTA"
           python3 -I kernel/accel/tools/check_witness.py kernel/accel/kext/gen/witness_25G450.h || echo "TESTIGOS INCOMPLETOS"
+      - uses: actions/upload-artifact@v4
+        with: { name: nvga-undef, path: '${{ runner.temp }}/nvga/undefined.txt', retention-days: 7 }
+  # The Intel kernel of macOS 27.3 (Kernel Debug Kit 26C60, the xnu of 26C62) against the same layer: table, raw-offset
+  # witnesses and exports. Read only: it says the kext would link and its layout guard would accept, not that it runs.
+  macos27:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: nvga-undef, path: undef }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq p7zip-full cpio llvm binutils
+      - name: Núcleo de macOS 27.3
+        run: kernel/accel/tools/kdk_fetch.sh 26C60 "$RUNNER_TEMP/kdk" "$RUNNER_TEMP/out"
+      - name: Testigos, símbolos y tabla
+        run: |
+          K="$RUNNER_TEMP/kdk/KDK"
+          python3 -I kernel/accel/tools/check_witness.py kernel/accel/kext/gen/witness_25G450.h "$K"
+          python3 -I kernel/accel/tools/kdk_kpi.py "$K" undef/undefined.txt
+          # the kit has no AMD or Intel driver to name the pure slots from: only those names may differ
+          python3 -I kernel/accel/tools/compare_tables.py kernel/accel/interop/iofam2-24H241.json "$RUNNER_TEMP/out/iofam2-26C60.json" --strict > t.txt || true
+          ! grep -v '(info)\|impl_method\|impl_symbol\|^A = \|differences that reach' t.txt | grep .

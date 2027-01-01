@@ -1,0 +1,56 @@
+# macOS 27 con Anathema
+
+Estudio del 1-ene-2027. **Nada de esto se ha arrancado**: son comprobaciones sobre los archivos de Apple y lectura de código.
+
+[Anathema](https://github.com/summythq/anathema) (MIT, versión 0.1.5) arranca en un PC el núcleo Intel que Apple todavía incluye en macOS 27.3, con su propio cargador UEFI y sin OpenCore. Los programas que Apple solo publica para sus chips los traduce al instalar; las bibliotecas del sistema, Metal incluida, son las x86_64 de Apple. Por eso nuestro driver puede seguir siendo x86_64 nativo. Es una beta, con la seguridad de macOS relajada.
+
+## Lo que ya encaja
+
+Comparado el núcleo de 27.3 (KDK 26C60, el mismo xnu que 26C62) con el de 26.7.3 (KDK 25G342) y con nuestra capa:
+
+| Qué | Resultado |
+|---|---|
+| Símbolos públicos del núcleo (BSD, IOKit, Libkern, Mach, Unsupported) | no falta ninguno |
+| IOAcceleratorFamily2: clases, tamaños, ranuras y campos | iguales |
+| Testigos de desplazamientos que exige la guardia de NVGA | 31 de 31 |
+| Vtables de IOFramebuffer, IOService, IOUserClient, AGDC y IOAudio | iguales |
+| IOPCIDevice, IOPCIBridge | mismas ranuras; en 27 `getWorkLoop` tiene versión propia |
+| Símbolos que desaparecen en las familias | 9, internos de IOPCIFamily e IOSurface; los kexts de `cand15.2` no usan ninguno |
+| Frameworks privados enlazados | ninguno. NVGMetal hereda de `MTLIOAccelDevice` (clase privada de Metal) y conoce las rutas de `GPUCompiler` y `AppleMetalOpenGLRenderer`: por ver en 27 |
+
+El hardware también: Anathema tiene pruebas en un Ryzen 5 5500 con 12 hilos (con otra placa y una GTX 1650), y allí un driver NVIDIA de terceros mostró el escritorio, solo pantalla, en un arranque.
+
+Se repite solo: `kernel/accel/tools/kdk_fetch.sh 26C60 DIR`, `check_witness.py`, `kdk_kpi.py`, y el trabajo `macos27` de `nvga-kext.yml`.
+
+## Lo que cambia
+
+| Hoy (OpenCore) | Con Anathema | Trabajo |
+|---|---|---|
+| OpenCore inyecta unos kexts y la colección auxiliar lleva el resto | no carga kexts del disco: todo va enlazado en un solo `xkc.bin` | enlazar los nuestros ahí |
+| Sin tope práctico de tamaño | la colección se carga en 0x2000000 y el cargador guarda su registro en 0x6000000: 64 MiB para todo | los nuestros ocupan 21,2 MB (XnuNvgRM 18,5) y 21,9 con VoodooHDA; una colección suya con NVClean acababa en 0x44ee040, así que quedarían unos 27 MiB: cabe, por confirmar al enlazar |
+| `boot-args` en `config.plist` | `xargs.txt` en la partición EFI | otro escritor en el instalador |
+| Vuelta atrás con la USB | `xkc-try.bin` y `xargs-try.txt` valen para un solo arranque; el siguiente vuelve solo | usarlo siempre para probar |
+| AMFI real con AMFIAnchor | AMFI sustituido por el suyo, sin Lilu | AMFIAnchor y AnchorInjector fuera (piden Lilu); ver cómo trata los gemelos firmados |
+| WindowServer usa nuestra tubería de pantalla | la imagen normal apaga IOPresentment (`fix39`, `fix40`) y dibuja por procesador | imagen sin esos dos parches (su opción `--gpu`) |
+| Su controlador NVIDIA no existe | NVClean pide la misma tarjeta con más prioridad (61000 frente a 3000) | dejarlo fuera de la colección |
+| Resizable BAR | su cargador reduce BAR1 a 256 MiB | comprobar BAR1 con nuestro RM |
+| VoodooHDA | su AnathemaHDA cubre la placa, no HDMI | que no compitan |
+| `xnvg` instala en 15 y 26 | rechaza 27 | modo Anathema |
+
+## Lo que no se sabe todavía
+
+- **Metal de 27**: qué métodos nuevos pide a un driver. Hace falta la caché x86_64 de 27.3, que se baja de Apple.
+- Shaders del sistema de 27: cobertura de AIR→NVVM sin medir.
+- CUDA, Vulkan y OpenGL: su cargador depende de cómo trate AMFI el código mapeado.
+- WindowServer, traducido, con nuestro bundle de Metal.
+
+## Orden
+
+1. Sin arrancar: enlazar nuestros kexts con el núcleo de 27.3 y medir la colección; comparar Metal de 26 y 27; compilar los shaders del sistema de 27.
+2. Instalar Anathema en un disco aparte y comprobar que llega al escritorio sin nuestro driver.
+3. Solo pantalla: XnuNvgRM, NVGDisplay y NVGFramebuffer, con `xkc-try.bin`.
+4. NVGAccelerator y NVGMetal: escritorio acelerado.
+5. Vulkan, OpenGL, vídeo, CUDA y audio HDMI.
+6. Instalador para 27, sin quitar nada a Tahoe ni a Sequoia.
+
+Anathema es una dependencia externa: se usa tal cual o se le proponen cambios; su código no se copia aquí.
