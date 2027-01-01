@@ -24,3 +24,11 @@ jobs:
       - name: Registro
         if: always()
         run: cat "$RUNNER_TEMP/nvga/nvga-a3m-build.txt"; grep -B2 -A6 "error:\|^FAIL" "$RUNNER_TEMP/nvga/build.log" | head -80 || true
+      # The Sequoia kernel of this runner against the layer NVGA is built from (24H241): table and witnesses, read only.
+      - name: Disposición de la Sequoia de esta máquina
+        if: always()
+        run: |
+          K=/System/Library/KernelCollections; B=$(sw_vers -buildVersion); echo "macOS $(sw_vers -productVersion) $B"
+          python3 -I kernel/accel/tools/iofam_contract.py $K/BootKernelExtensions.kc $K/SystemKernelExtensions.kc "$B" "$RUNNER_TEMP/iofam2-$B.json" >/dev/null || true
+          python3 -I kernel/accel/tools/compare_tables.py kernel/accel/interop/iofam2-24H241.json "$RUNNER_TEMP/iofam2-$B.json" --strict --brief || echo "TABLA DISTINTA"
+          python3 -I kernel/accel/tools/check_witness.py kernel/accel/kext/gen/witness_25G450.h || echo "TESTIGOS INCOMPLETOS"
