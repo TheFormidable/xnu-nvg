@@ -2,6 +2,7 @@
 # native/cuda/build_cuda_dylib.sh [OUT]: libcuda.dylib (the CUDA driver API for native programs) and its host test.
 # On macOS it builds the Mach-O library; on Linux the same sources as an ELF library, only to run the test.
 set -euo pipefail
+[ "$(uname -s)" != Darwin ] || export MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET:-15.0}   # macOS 15 and 26, whatever Mac builds it
 cd "$(dirname "$0")"; R=$(cd ../.. && pwd); O=${1:-$R/build}; mkdir -p "$O"
 DRIVER_VERSION=${NVG_DRIVER_VERSION:-620.85.02}
 case "$DRIVER_VERSION" in 620.70.06|620.85.02) ;; *) echo "CUDA_DYLIB unsupported NVIDIA version: $DRIVER_VERSION" >&2; exit 2;; esac

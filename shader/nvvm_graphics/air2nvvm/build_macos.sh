@@ -14,6 +14,7 @@
 # is pb38's tk-0.glvc, the one that drew on the RTX 5050. The cloud linked the same LLVM libraries statically (Linux,
 # LLVM 20.1: no libLLVM at run time) and got the same bytes.
 set -euo pipefail
+[ "$(uname -s)" != Darwin ] || export MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET:-15.0}   # macOS 15 and 26, whatever Mac builds it
 cd "$(dirname "$0")"
 X=$(cd ../../.. && pwd); R=$X/shader/nvvm_graphics
 [[ $(uname -s) == Darwin ]] || { echo "macOS only (Linux: build.sh)" >&2; exit 2; }

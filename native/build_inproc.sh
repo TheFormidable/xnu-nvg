@@ -1,6 +1,7 @@
 #!/bin/bash
 # Stage 145: build libnvg_vulkan.dylib (in-process ICD facade) next to the bridge runtimes.
 set -euo pipefail
+[ "$(uname -s)" != Darwin ] || export MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET:-15.0}   # macOS 15 and 26, whatever Mac builds it
 cd "$(dirname "$0")"
 [[ $(uname -s) == Darwin && $(uname -m) == x86_64 ]] || { echo "Intel macOS required" >&2; exit 2; }
 DRIVER_VERSION=${NVG_DRIVER_VERSION:-620.85.02}

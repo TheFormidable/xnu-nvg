@@ -22,8 +22,8 @@ done
 [ -f "$X/build/libnvg_vulkan.dylib" ] || echo "note: build/libnvg_vulkan.dylib is missing; the bundle's link will dangle until it is built"
 o=$(mktemp -d); trap 'rm -rf "$o"' EXIT
 arch=$(uname -m)
-# the macOS this bundle runs on (25G342 = macOS 26): the SDK libraries and the LLVM are built for it
-minos=26.0
+# the oldest macOS this bundle runs on: what only macOS 26 has is then a weak reference, and it still loads on 15
+minos=15.0; export MACOSX_DEPLOYMENT_TARGET=$minos
 inc="-I$X/metal/frontal -I$VK -I$X/include -I$X/metal/core -I$X/metal/shader -I$X/native/inproc -I$R/air2nvvm"
 cc="xcrun --sdk macosx clang -arch $arch -mmacosx-version-min=$minos -O2 -g -Wall -Wextra -Werror -Wno-missing-field-initializers"
 rm -f "$OUT/objc-warnings.txt"
