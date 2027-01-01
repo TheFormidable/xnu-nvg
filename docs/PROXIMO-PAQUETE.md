@@ -2,6 +2,10 @@
 
 Base instalada: `cand14` (`1146d540`, macOS 26.7.5), arrancado sano el 31-dic a las 17:12. Lo abierto está en [PENDIENTES.md](PENDIENTES.md). Para el siguiente entra lo posterior a `1146d540` (CUDA donde la busca cualquier programa de Mac, vsync de OpenGL).
 
+## Para el siguiente, sin validar en la tarjeta
+
+- **NVGRM ya no pide páginas de 2 MiB de memoria del sistema** (`139a4caf`): macOS las busca por toda la RAM y nunca las da, y cada programa que abre CUDA espera por eso 0,74 s. Comprobar que arranca sano, 0 Xid, la tanda de CUDA, que `cuInit` baja de 0,8 s a menos de 0,1, y las copias entre el procesador y la tarjeta frente a `cand14`. Si no arranca: la vuelta a `cand14` de siempre. Para quitar solo esto: `git revert 139a4caf` y recompilar; no depende de él nada más.
+
 ## cand14: instalado con el `.pkg` (31-dic)
 
 Sobre `cand13`: lectura de texturas de profundidad en macOS 26, Frame Generation de MetalFX encendido (con la interfaz compuesta), BAR1 con Resizable BAR y mejoras de NVGMetal y NVGGL. Vuelta a `cand13`, desde el disco con la USB puesta:
