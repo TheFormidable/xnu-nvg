@@ -2,6 +2,8 @@
 # Host test of tools/nvidia.sh: a fake tanda loses NVIDIA's files (quitar) and gets them back from a fake .run (poner).
 set -eu
 X=$(cd "$(dirname "$0")/../.." && pwd); T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+# the fake bundle has no Mach-O: on a Mac the real codesign refuses it (signing is tested by the package's rehearsal)
+mkdir -p "$T/bin"; printf '#!/bin/sh\nexit 0\n' > "$T/bin/codesign"; chmod +x "$T/bin/codesign"; PATH=$T/bin:$PATH
 V=$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import driver_versions as d; print(d.DEFAULT_VERSION)' "$X")
 d=$T/tanda; L=$d/nvgmetal/NVGMetal.bundle/Contents/vendor-local/$V
 mkdir -p "$L/firmware" "$d/firmware/$V" "$T/run/sub/firmware"
