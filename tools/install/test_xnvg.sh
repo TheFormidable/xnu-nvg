@@ -30,6 +30,8 @@ comp() { PATH=$F:/usr/bin:/bin X=$X XNVG_PLISTBUDDY=$F/PlistBuddy bash -c 'die()
 out=$(comp); chk "compatible: RTX 5050" "^SI$"
 out=$(FAKE_BUILD=25A1 comp); chk "rechaza otro macOS" "vale 26.7.5 (25G450)"
 out=$(FAKE_BUILD=25G450 comp); chk "compatible: macOS 26.7.5" "^SI$"
+out=$(FAKE_BUILD=24H350 comp); chk "15.8.5: se admite como no verificado" "(24H350): no verificado"
+out=$(FAKE_BUILD=24H350 comp); chk "15.8.5: y sigue" "^SI$"
 out=$(FAKE_ARCH=arm64 comp); chk "rechaza arm64" "no es x86_64"
 out=$(FAKE_GPUS=82280000 comp); chk "RTX 4060: se admite como no verificada" "RTX 4060 (0x2882): no verificada"
 out=$(FAKE_GPUS=82280000 comp); chk "RTX 4060: y sigue" "^SI$"

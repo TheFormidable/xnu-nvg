@@ -216,7 +216,9 @@ compatible() { # [usb]: every reason why this Mac is not supported, one line eac
   local bad=0 g n b PB=${XNVG_PLISTBUDDY:-/usr/libexec/PlistBuddy}
   no() { echo "${R}NO COMPATIBLE${N} $*"; bad=1; }
   [ "$(uname -m)" = x86_64 ] || no "este Mac no es x86_64"
-  b=$(sw_vers -buildVersion); case "$b" in 24H241|25G450) ;; *) no "macOS $(sw_vers -productVersion) ($b): vale 26.7.5 (25G450); 15.8.3 (24H241) se admite como no verificado";; esac
+  b=$(sw_vers -buildVersion); # any Sequoia 15.8.x (24H*) may be tried: at boot the driver compares the system's real class layout and stays out if it differs
+  case "$b" in 25G450) ;; 24H*) echo "${A}AVISO${N} macOS $(sw_vers -productVersion) ($b): no verificado; si la disposición del sistema no cuadra, el acelerador no se adjunta";;
+    *) no "macOS $(sw_vers -productVersion) ($b): vale 26.7.5 (25G450); 15.8.x (24H) se admite como no verificado";; esac
   g=$(nvidia_gpus); n=$(printf '%s' "$g" | grep -c .)
   if [ "$n" = 0 ]; then no "no hay ninguna tarjeta NVIDIA"
   elif [ "$n" != 1 ]; then no "hay $n tarjetas NVIDIA: solo está probado con una"
@@ -286,8 +288,15 @@ cuda() {   # the CUDA libraries and compiler, in the same folder the engine pack
   echo "CUDA listo: cualquier programa la encuentra, y un proyecto con CUDA se compila como en Linux (cmake -B build)"
 }
 cuda_fuera() { "$X/tools/cuda-sistema.sh" "$1"; }   # volver|quitar: what it put in the system
+donde_y_sip() { # where OpenCore is (compatible usb found it) and how protected this boot is
+  local c=$V_EFI/EFI/OC/config.plist s
+  s=$(diskutil info "$V_EFI" 2>/dev/null | sed -n 's/^ *Protocol: *//p')
+  ok "OpenCore en $V_EFI ($([ "$s" = USB ] && echo "USB" || echo "disco de arranque"))"
+  ok "SIP ahora: $(csrutil status 2>/dev/null | sed 's/^System Integrity Protection status: *//'); csr-active-config en OpenCore: $("${XNVG_PLISTBUDDY:-/usr/libexec/PlistBuddy}" -c 'Print :NVRAM:Add:7C436110-AB2A-4BBB-A880-FE41995C9F82:csr-active-config' "$c" 2>/dev/null | xxd -p 2>/dev/null || echo "sin definir")"
+}
 comprobar() {
   root comprobar; compatible usb || die "este equipo no es compatible; no se ha cambiado nada"
+  donde_y_sip
   local t=$X/tools/prueba/corta.sh
   if ! loaded com.theformidable.xnu-nvg.NVGAccelerator; then ok "equipo compatible. Para instalar: sudo \"$0\" instalar"
   elif [ ! -f "$t" ]; then ok "equipo compatible y driver cargado (este paquete no trae la prueba corta: xnvg estado)"
