@@ -195,7 +195,7 @@ sobrantes() { # what older installs left behind and neither the installed versio
   [ -f "$ST" ] || return 0
   local d bk ref p ultimo
   d=$(sed -n 's/^dir=//p' "$ST"); bk=$(sed -n 's/^usbbak=//p' "$ST"); [ -d "$d" ] || return 0
-  ref=$(printf '%s\n%s\n%s\n' "$d" "$bk" "$X"; cat "$d/vuelta-atras.txt" 2>/dev/null)
+  ref=$(printf '%s\n%s\n%s\n' "$d" "$bk" "$X"; cat "$d/vuelta-atras.txt" "$ST.previo" 2>/dev/null)
   ultimo=$(cat "$S/nvgmetal-backups/LAST" 2>/dev/null)
   for p in "$S"/tandas/* "$S"/paquete/* "$S"/nvgmetal-backups/20*Z* "$S"/nvggl-previo-* "$S"/vtplugin-20* "$S"/usb-previo-*; do
     [ -d "$p" ] && [ ! -L "$p" ] || continue
@@ -235,7 +235,7 @@ efi_revisar() { # CONFIG: boot-args and OpenCore settings that keep the driver f
   v=$("$PB" -c 'Print :Misc:Security:SecureBootModel' "$c" 2>/dev/null)
   [ "$v" = Disabled ] || echo "${A}AVISO${N} SecureBootModel ${v:-sin definir}: probado con Disabled"
   v=$("$PB" -c 'Print :Booter:Quirks:ResizeAppleGpuBars' "$c" 2>/dev/null)
-  [ "${v:--1}" = -1 ] || echo "${A}AVISO${N} ResizeAppleGpuBars $v: probado con -1"
+  [ "${v:--1}" = -1 ] || echo "${A}AVISO${N} ResizeAppleGpuBars está en $v y debe ser -1: cámbialo en config.plist (Booter > Quirks) antes de instalar"
   return 0
 }
 compatible() { # [usb]: every reason why this Mac is not supported, one line each; "usb" also checks the OpenCore stick
@@ -446,6 +446,7 @@ instalar() {
   if [ -f "$ST" ] && [ "$(sed -n 's/^dir=//p' "$ST")" = "$d" ]; then au=$(sed -n 's/^audio=//p' "$ST"); fi
   local cu=nuevo; case "$(readlink /usr/local/cuda || readlink /usr/local/cuda/bin)" in */cuda-sdk|*/cuda-sdk/bin) cu=;; esac
   if [ -f "$ST" ] && [ "$(sed -n 's/^dir=//p' "$ST")" = "$d" ]; then cu=$(sed -n 's/^cuda=//p' "$ST"); fi
+  guardar_previo "$d"
   { echo "audio=$au"; echo "cuda=$cu"; echo "dir=$d"; echo "fecha=$(date '+%F %R')"; echo "version=$(cat "$d/VERSION" 2>/dev/null || git -C "$X" rev-parse --short HEAD 2>/dev/null || echo ?)"
     echo "usb=$V_EFI"; echo "log=$log"; echo "usbbak=$bk"; echo "vkapps=$vk"; echo "estado=incompleta"; } > "$ST"
   crear_apps || aviso "no pude crear las apps de $APPS"   # before anything changes, so that a failed install can be undone by click
@@ -506,6 +507,19 @@ instalar() {
   echo "Volver atrás o desinstalar: apps en $APPS"
 }
 
+guardar_previo() { # DIR: over another installed version, its record is kept so "volver" goes back to it
+  [ -f "$ST" ] || { rm -f "$ST.previo"; return 0; }
+  [ "$(sed -n 's/^dir=//p' "$ST")" != "$1" ] || return 0   # a retry of the same one keeps what it had
+  { grep -v '^enlace=' "$ST"; echo "enlace=$(readlink /usr/local/bin/xnvg)"; } > "$ST.previo"
+}
+reponer_previo() { # STICK: the version that was there before is the installed one again
+  [ -f "$ST.previo" ] || return 0
+  local l; l=$(sed -n 's/^enlace=//p' "$ST.previo")
+  grep -v '^enlace=' "$ST.previo" > "$ST"; rm -f "$ST.previo"
+  [ -z "$l" ] || [ ! -x "$l" ] || ln -sf "$l" /usr/local/bin/xnvg
+  if grep -qs 'nvgfbhdr=1' "$1/EFI/OC/config.plist"; then bash "$X/tools/install/nvg-hdr-override.sh" install >/dev/null || aviso "no pude reponer el ajuste HDR del monitor"; fi
+  echo "Vuelve la versión que había: $(sed -n 's/^version=//p' "$ST")"
+}
 volver() {
   root volver; [ -f "$ST" ] || die "no hay instalación registrada"
   local d bk u; d=$(sed -n 's/^dir=//p' "$ST"); bk=$(sed -n 's/^usbbak=//p' "$ST")
@@ -523,7 +537,7 @@ volver() {
   [ "$(sed -n 's/^cuda=//p' "$ST")" != nuevo ] || cuda_fuera volver || aviso "los enlaces de CUDA en /usr/local siguen"
   CU=${SUDO_USER:-$(id -un)}; [ "$CU" = root ] || webkit_reponer
   grep -qs 'xnvgguard=1' "${u:-}/EFI/OC/config.plist" || guardia_quitar   # what is restored may still need it
-  mv "$ST" "$ST.anterior"; echo "${G}XNVG VUELTA ATRÁS HECHA.${N} Reinicia."
+  mv "$ST" "$ST.anterior"; reponer_previo "${u:-}"; echo "${G}XNVG VUELTA ATRÁS HECHA.${N} Reinicia."
 }
 
 quitar() {
@@ -557,7 +571,7 @@ quitar() {
     pkgutil --forget org.theformidable.xnu-nvg >/dev/null 2>&1 || true
     grep -qs 'xnvgguard=1' "${u:-}/EFI/OC/config.plist" || guardia_quitar
     rm -rf "$APPS" "$S/programa"
-    rm -f /usr/local/bin/xnvg; [ ! -f "$ST" ] || mv "$ST" "$ST.quitado"
+    rm -f /usr/local/bin/xnvg; rm -f "$ST.previo"; [ ! -f "$ST" ] || mv "$ST" "$ST.quitado"
     echo "${G}XNVG QUITADO.${N} Reinicia. (Copias de seguridad en $S.)"
   else echo "${A}XNVG quitado a medias:${N} mira los AVISO de arriba."; return 1; fi
 }

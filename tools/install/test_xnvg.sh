@@ -89,4 +89,9 @@ chk "limpieza: solo lo que sobra" "^tandas/vieja paquete/cand13 nvgmetal-backups
 L=$(mktemp -d); mkdir -p "$L/bin"; ln -s "$(cd "$(dirname "$0")/.." && pwd)/xnvg" "$L/bin/xnvg"
 if bash -x "$L/bin/xnvg" ayuda 2>&1 | grep -q "^+* *X=$(cd "$(dirname "$0")/../.." && pwd)$"; then echo "PASS el enlace /usr/local/bin/xnvg halla su paquete"; else echo "TEST_XNVG FAIL enlace"; exit 1; fi
 rm -rf "$L"
+# an update over an installed version: "volver" leaves that version's record as the installed one
+V=$T/vp; mkdir -p "$V/old/tools"; : > "$V/old/tools/xnvg"; chmod +x "$V/old/tools/xnvg"
+prev() { ST=$V/instalado X=$X L=$V/old/tools/xnvg bash -c 'f=$(sed -n "/^guardar_previo() {/,/^}/p;/^reponer_previo() {/,/^}/p" "$0"); eval "$f"; readlink() { echo "$L"; }; ln() { echo "ln $*"; }; aviso() { :; }; guardar_previo "$1"; printf "dir=/nueva\nversion=c15\n" > "$ST"; rm "$ST"; reponer_previo /nada; cat "$ST"' "$X/tools/xnvg" "$1" 2>&1; }
+printf 'dir=/vieja\nversion=c14\n' > "$V/instalado"; out=$(prev /nueva)
+chk "actualizar y volver: vuelve el registro de la anterior" "^version=c14$"; chk "actualizar y volver: y su comando" "ln -sf $V/old/tools/xnvg"
 [ $fail = 0 ] && echo "TEST_XNVG PASS" || { echo "TEST_XNVG FAIL"; exit 1; }
