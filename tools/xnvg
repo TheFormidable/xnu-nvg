@@ -235,7 +235,7 @@ efi_revisar() { # CONFIG: boot-args and OpenCore settings that keep the driver f
   v=$("$PB" -c 'Print :Misc:Security:SecureBootModel' "$c" 2>/dev/null)
   [ "$v" = Disabled ] || echo "${A}AVISO${N} SecureBootModel ${v:-sin definir}: probado con Disabled"
   v=$("$PB" -c 'Print :Booter:Quirks:ResizeAppleGpuBars' "$c" 2>/dev/null)
-  [ "${v:--1}" = -1 ] || echo "${A}AVISO${N} ResizeAppleGpuBars está en $v y debe ser -1: cámbialo en config.plist (Booter > Quirks) antes de instalar"
+  [ "${v:--1}" = -1 ] || echo "${A}AVISO${N} ResizeAppleGpuBars está en $v: el instalador lo pone en -1 (el valor probado) y «volver» lo repone"
   return 0
 }
 compatible() { # [usb]: every reason why this Mac is not supported, one line each; "usb" also checks the OpenCore stick
@@ -484,6 +484,9 @@ instalar() {
     local sinhdr=; [ -n "$con_hdr" ] || sinhdr=1
     # ipc_control_port_options=0: with SIP lowered (our precondition) Electron apps crash without it (macOS 12.3+)
     local ipc=1; ! grep -Eqs 'ipc_control_port_options=[1-9]' "$V_EFI/EFI/OC/config.plist" || ipc=   # the user's own value wins
+    # ResizeAppleGpuBars: -1 is the tested value; k1_usb remembers the old one and "volver"/"quitar" put it back
+    unset NVG_K1_APPLEBARS; local ab; ab=$("${XNVG_PLISTBUDDY:-/usr/libexec/PlistBuddy}" -c 'Print :Booter:Quirks:ResizeAppleGpuBars' "$V_EFI/EFI/OC/config.plist" 2>/dev/null)
+    if [ -d "$d/nvgrm" ] && [ -n "$ab" ] && [ "$ab" != -1 ]; then export NVG_K1_APPLEBARS=-1; echo "ResizeAppleGpuBars: $ab -> -1 (se repone al volver o quitar)"; fi
     echo "revcpu=0${ipc:+ ipc_control_port_options=0}${con_hidpi:+ nvgfbhidpi=1}${sinhdr:+ nvgfbhdr=0}${interno:+ xnvgguard=1}" > "$d/BOOT-WITH"
     if [ -n "$interno" ]; then guardia_poner || { echo "no pude instalar la guardia de arranque"; exit 1; }; fi
     "$X/tools/tanda_final.sh" instalar "$d" || exit 1

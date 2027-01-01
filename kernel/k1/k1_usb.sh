@@ -53,6 +53,7 @@ cmd=${1:?status, k1 or uvm}; shift
 [ "$cmd" != f1 ] || die "the F1 bridge profile was removed; use independent NVGDisplay + NVGFramebuffer in K1"
 KD=""; case "$cmd" in k1) KD=${1:?KEXT_DIR}; shift;; esac
 DISPLAY_DIR=""; NVGFB_DIR=""; NVGA_DIR=""; NMHDA_DIR=""; HDA_DIR=""; APPLEBARS=""; AMFIOFF=0; K1MODE=run; WITHOUT=""; WITH=""
+[ "$cmd" != k1 ] || APPLEBARS=${NVG_K1_APPLEBARS:-}   # xnvg: as --applebars, through tanda_final.sh
 while [ $# -gt 0 ]; do
   case "$1" in
     --amfioff) AMFIOFF=1; shift;;          # Isaac 2026-12-04: amfi_get_out_of_my_way=1 amfi=0x80, this boot only

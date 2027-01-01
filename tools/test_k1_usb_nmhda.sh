@@ -55,6 +55,10 @@ ok "diagnostics by default, no -nvkmsnosmooth" '[ $r = 0 ] && case " $(bargs) " 
 fresh; rm -f "$T/v/EFI/OC/xnvg-profile.txt"; $PB -c "Set :NVRAM:Add:7C436110-AB2A-4BBB-A880-FE41995C9F82:boot-args -nvkmsnosmooth mio=1" "$C"
 NVG_K1_DIAG=0 k1 k1 $K; r=$?
 ok "NVG_K1_DIAG=0: only xnvg=1 added, the user's own kept" '[ $r = 0 ] && [ "$(bargs)" = "mio=1 xnvg=1" ]'
+ab() { $PB -c 'Print :Booter:Quirks:ResizeAppleGpuBars' "$C"; }
+fresh; $PB -c 'Set :Booter:Quirks:ResizeAppleGpuBars 0' "$C"; NVG_K1_APPLEBARS=-1 k1 k1 $K; r=$?
+ok "NVG_K1_APPLEBARS=-1: set" '[ $r = 0 ] && [ "$(ab)" = -1 ]'
+k1 uvm; r=$?; ok "uvm: the old ResizeAppleGpuBars back" '[ $r = 0 ] && [ "$(ab)" = 0 ]'
 if [ -d "$P/hda" ]; then   # VoodooHDA instead of NMHDA
   fresh; sh=$(idx SimpleHDA.kext); $PB -c "Set :Kernel:Add:$sh:MinKernel 25.0.0" "$C"; k1 k1 $K --hda "$P/hda"; r=$?
   ok "--hda: VoodooHDA on, NMHDA not on, SimpleHDA kept" '[ $r = 0 ] && [ "$(en VoodooHDA.kext)" = true ] && [ "$(en NMHDA.kext)" != true ] && [ "$(en SimpleHDA.kext)" = true ]'
