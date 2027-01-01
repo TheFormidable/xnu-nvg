@@ -306,7 +306,7 @@ rm -f "$T/bin/ar"
 # with it: clang's CUDA headers are in front of the C++ library's
 of() { grep -F -- " $1 " "$T/runs" 2>/dev/null; }     # of FILE: the run of clang it was in
 NV -O2 -DM=1 a.cpp k.cu lib/b.c z.o -lm -L/l -o prog
-t "a .cpp next to a .cu is compiled by itself, with the options of the command and nothing of CUDA's" eval '[ "$(grep -c . "$T/runs")" = 3 ] && of a.cpp | grep -q -- "-O2 -DM=1 " && of a.cpp | grep -q -- " -c .*a.cpp" && no eval "of a.cpp | grep -q \"cuda_wrappers\|clang_fix\|cuda-gpu-arch\|k.cu\|z.o\""'
+t "a .cpp next to a .cu is compiled by itself, with the options of the command and nothing of CUDA's" eval '[ "$(grep -c . "$T/runs")" = 3 ] && of a.cpp | grep -q -- "-O2 -DM=1 " && of a.cpp | grep -q -- " -c .*a.cpp" && no eval "of a.cpp | grep -q \"cuda_wrappers\|clang_fix\|cuda-gpu-arch\| k\.cu \| z\.o \""'
 t "a .c the same way, and as C" eval 'of lib/b.c | grep -q -- "-x c lib/b.c " && no eval "of lib/b.c | grep -q cuda-gpu-arch"'
 t "with the list of architectures, which nvcc tells them too" eval 'of a.cpp | grep -q -- "-D__CUDA_ARCH_LIST__=750 " && of lib/b.c | grep -q -- "-D__CUDA_ARCH_LIST__=750 "'
 t "and without a word about the libraries, which are for the link" eval 'of a.cpp | grep -q -- "-Wno-unused-command-line-argument"'
