@@ -71,7 +71,7 @@ done
 bash "$X/tools/install/test_xnvg.sh" > "$O/test-xnvg-$VER.log" 2>&1 || { grep FAIL "$O/test-xnvg-$VER.log" >&2; echo "PAQUETE FAIL el instalador no pasa tools/install/test_xnvg.sh" >&2; rm -rf "$P"; exit 1; }
 if [ "$(uname -s)" = Darwin ]; then   # one package for macOS 15 and 26: nothing in it may be built for a newer one only (*.nvgx: read, never loaded)
   nuevo=$(find "$P" -type f ! -name '*.nvgx' | while IFS= read -r f; do
-    case "$(head -c4 "$f" | od -An -tx1 | tr -d ' \n')" in (cffaedfe|cafebabe) ;; (*) continue;; esac   # (pattern: bash 3.2 inside $( )
+    case "$(head -c4 "$f" | od -An -tx1 | tr -d ' \n')" in (cffaedfe|cafebabe) ;; (*) continue;; esac
     m=$(otool -arch x86_64 -l "$f" 2>/dev/null | awk '/LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX/ { v = 1 } v && ($1 == "minos" || $1 == "version") { print $2; exit }')
     [ -z "$m" ] || [ "${m%%.*}" -le 15 ] || echo "  ${f#"$P"/} ($m)"; done)
   [ -z "$nuevo" ] || { printf 'PAQUETE FAIL compilado para un macOS más nuevo que 15:\n%s\n' "$nuevo" >&2; rm -rf "$P"; exit 1; }
