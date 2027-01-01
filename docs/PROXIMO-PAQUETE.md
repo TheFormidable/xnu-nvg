@@ -45,7 +45,7 @@ Vuelta a `cand11`: `cd ~/xnu-nvg-work/integra-28 && tools/reinicio.sh instalar c
 - Seguridad: lo que se lee de carpetas compartidas y lo que root ejecuta solo, endurecido; `env.txt` del escritorio se cambia solo con `sudo` (`88e8ea59`).
 - NVGMetal: los pipelines asíncronos se compilan en paralelo (`8da6026f`).
 - Estadísticas de cuadros más baratas, mismo resultado (`499b9e88`).
-- Fuera NMHDA: el audio HDMI/DP es VoodooHDA (`313009f6`).
+- El audio HDMI/DP es VoodooHDA (`313009f6`). `tools/reinicio.sh` ya no acepta paquetes anteriores a él, tampoco como vuelta: para volver a uno, usar los guiones de ese mismo paquete.
 - Reescrito lo que venía copiado (30-dic): curvas de RT, escala de pantalla, cerrojo y disposición del kext del acelerador, imageblocks, carriles SIMD, vibrancia, rotación, temporización, guardia de arranque, etapa tile e interpolador. Compila en CI; sin probar en la tarjeta.
 
 ## Ya entraron en `cand11`, desde `df2e75b2`
