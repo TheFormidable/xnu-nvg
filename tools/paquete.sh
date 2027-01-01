@@ -153,5 +153,5 @@ fi
 if [ "${XNVG_CON_NVIDIA:-0}" = 1 ] && [ -f "$N.pkg" ]; then
   bash "$X/tools/verificar_paquete.sh" "$N.pkg" "$D" || { mv "$N.pkg" "$N.pkg.NO-INSTALAR"; echo "PAQUETE FAIL el .pkg no pasa tools/verificar_paquete.sh" >&2; exit 1; }
 fi
-(cd "$O" && shasum -a 256 xnu-nvg-"$VER".* > "xnu-nvg-$VER.sha256")
+(cd "$O" && n=$(basename "$N") && rm -f "$n.sha256" && s=$(shasum -a 256 "$n".*) && printf '%s\n' "$s" > "$n.sha256")
 echo "PAQUETE PASS $VER"

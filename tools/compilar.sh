@@ -14,7 +14,7 @@
 #     4. signature: with the B2 chain if this Mac has one (XNVG_FIRMA, default ~/xnu-nvg-signing, made by
 #        tools/make_amfi_anchor.sh); otherwise ad hoc, and the package is marked AMFI-OFF so xnvg instalar writes
 #        the AMFI boot-args the driver then needs
-#     5. tools/paquete.sh: build/paquete/xnu-nvg-VERSIÓN.{tar.gz,pkg,sha256}
+#     5. tools/paquete.sh: build/paquete/xnu-nvg-VERSIÓN-{lite,full}.{tar.gz,pkg,sha256}
 #   Ends with "COMPILAR PASS <paquete>" or the step that failed and its log (build/compilar-logs/).
 #   The same script runs in GitHub Actions (.github/workflows/compilar.yml) on GitHub's Intel macOS runner.
 set -euo pipefail
