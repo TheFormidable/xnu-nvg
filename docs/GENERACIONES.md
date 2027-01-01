@@ -1,0 +1,33 @@
+# Generaciones de NVIDIA: qué supone una RTX 50 y qué se comprueba sin tarjeta (1-ene-2027)
+
+El driver 620.85.02 admite de Turing (GTX 16, RTX 20) a Blackwell (RTX 50). Esta es la revisión completa de lo que
+nuestro código daba por hecho de la RTX 5050, la única probada, y cómo queda cada punto.
+
+## Lo que se elige por generación y de dónde sale
+
+| Punto | Antes | Ahora | Comprobado |
+|---|---|---|---|
+| Generación para el compilador de shaders | lista de números PCI por generación | la que da el driver: compute capability de `VK_NV_cuda_kernel_launch` (`nvg_shader_set_arch`); sin ella, el número PCI | sin tarjeta |
+| Funciones que el compilador de NVIDIA no admite antes de la RTX 50 (`fptoui.sat`, `exp2`, `rint`, `round`, `i128` en `mad_sat`) | se le pasaban: sin NVuc (`nvg_s3_compile 4`) o el compilador se cerraba | escritas con otras operaciones (`X.preBlackwell`, air2nvvm) | 888 operaciones en cc 7.5, 8.6, 8.9 y 12.0 |
+| Sección vacía del NVuc (0x3e) | rechazada | aceptada: un registro vacío no dice nada | shaders del sistema |
+| Byte de generación del NVuc (+0x12) | se exigía el de la RTX 50 | cualquiera | 27e19ec |
+| Instrucciones de sm_75 a sm_89 fuera de la tabla de memoria | tomadas como acceso a memoria | PLOP3, I2I, F2IP y UIMAD.WIDE: sin memoria (nvdisasm) | censo de 888 operaciones |
+| Clases del RM (canal, copia, 3D, cómputo, vídeo, doorbell) | ya por familia (`NVG_CLASS_IS`) | igual | todas las de TU10x a GB20x en `g_gpu_class_list.c` de NVIDIA 620.85.02 |
+| Motor de copia y canal del kernel | el RM elige de su lista | igual (Turing incluido) | ab5799f, 1ddeab0 |
+| BAR1 y primer encendido | medido en la 5050 | por serie (ab5799f) | la 4060 movió su BAR1 igual |
+| Rayos en GTX 16 (sin núcleos RT) | el dispositivo se crea sin ellos salvo que se pidan, y solo si el driver da aceleración y ray query | igual | lectura de código |
+| CUDA | cubins de prueba sm_120 solo en sondas | el toolkit compila para la tarjeta presente | 1ddeab0 |
+
+## Prueba automática
+
+`metal/shader/test_generaciones.sh <ws_pipelines> <libs de NVIDIA> <dirs de metallib>...` compila para cc 7.5, 8.6 y
+8.9 todo lo que la RTX 50 compila: las 888 operaciones de `ws_ops.py` y cada función de cada metallib. Sale con 0 y
+«GENERACIONES PASS» si ninguna generación rechaza nada que la RTX 50 acepte. paquete.sh la pasa antes de empaquetar.
+
+## Lo que solo se sabe con la tarjeta
+
+- Que se dibuje bien: los parámetros del dispositivo de las plantillas GLVC (`dp-templates`: formato de la cabecera de
+  texturas, desplazamientos, warps por SM) y el bloque de estado de 748 bytes vienen de la 5050.
+- La tabla de formatos (`nvg_format_table.h`) se midió en la 5050 con el mismo driver.
+- Firmware GSP de Turing (`gsp_tu10x`), modos de pantalla de cada monitor, Xid, vídeo y rendimiento.
+- ViewportToNDC, VTMTSComputeFunction y los metallib de 15.8.5 que rechazó la 4060 con cand15.3.

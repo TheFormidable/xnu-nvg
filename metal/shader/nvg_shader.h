@@ -46,6 +46,9 @@ struct nvg_shader *nvg_shader_create(struct nvg_s3_compiler *cc, const char *tem
 void nvg_shader_destroy(struct nvg_shader *s);
 /* The card the driver opened (VkPhysicalDeviceProperties.deviceID): what air2nvvm compiles for. */
 void nvg_shader_set_card(struct nvg_shader *s, uint32_t device_id);
+/* The card's compute capability as the driver gives it: the compiler's NVVM_ARCH_<family>_<major>_<minor>. Returns 0
+ * (nothing set) for 0.0 or a major NVIDIA's compiler of 620.85.02 has no family for. */
+int nvg_shader_set_arch(struct nvg_shader *s, uint32_t major, uint32_t minor);
 
 enum { NVG_SHADER_OK = 0, NVG_SHADER_REFUSED = 1 /* air2nvvm refused the function: error says why */,
        NVG_SHADER_WRONG_STAGE = 2, NVG_SHADER_STATE = 3, NVG_SHADER_COMPILE = 4, NVG_SHADER_NO_MEMORY = 5,

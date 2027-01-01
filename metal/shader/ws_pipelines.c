@@ -18,6 +18,7 @@
  *       one / one minus source alpha, add, as CoreAnimation composites); every attachment writes all channels.
  *         S <id> <air> <entry> <fc> <vertex|fragment>   one stage alone, to its NVuc (no pair to make a pipeline with)
  *       one result per job on stdout: "<id>\tOK\t<detail>" or "<id>\tFAIL\t<stage>\t<reason>"
+ *   WSP_CC=<major>.<minor> (the compute capability NVGMetal reads from the driver) or WSP_CARD=<PCI id>: that generation
  *   ws_pipelines run ... <dump dir> < jobs
  *       the same, and for each job that fails after its stages compiled (S3 state or blob), each stage's NVuc and GLVC
  *       written as <dump dir>/<id>.<stage>.{nvuc,glvc} (id with every character but [A-Za-z0-9._-] as '_'), compiled
@@ -26,6 +27,7 @@
 #define _GNU_SOURCE
 #endif
 #include <dlfcn.h>
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -128,6 +130,17 @@ static int render_state(const char *spec, struct nvg_render_state *rs)
     return rs->color_count ? 0 : -1;
 }
 
+/* WSP_NVUC_DIR=<dir>: every stage that compiled, as <dir>/<id>.<stage>.nvuc (the census of the opcodes a generation emits) */
+static void keep_nvuc(const char *id, const char *stage, const uint8_t *uc, size_t n) {
+    const char *d = getenv("WSP_NVUC_DIR");
+    if (!d || !uc || !n) return;
+    char p[1400], safe[600]; size_t k = 0;
+    for (; id[k] && k + 1 < sizeof safe; k++) safe[k] = (isalnum((unsigned char)id[k]) || strchr("._-", id[k])) ? id[k] : '_';
+    safe[k] = 0;
+    snprintf(p, sizeof p, "%s/%s.%s.nvuc", d, safe, stage);
+    FILE *f = fopen(p, "wb"); if (f) { fwrite(uc, 1, n, f); fclose(f); }
+}
+
 static int fc_args(char *fc, const char **argv)
 {
     if (!strcmp(fc, "-")) return 0;
@@ -167,6 +180,9 @@ static int run(int argc, char **argv)
     if (!s) { fprintf(stderr, "compiler refused\n"); return 2; }
     /* WSP_CARD=<PCI device id>: compile for that card's generation (0x2882: RTX 4060); none: the RTX 50 */
     if (getenv("WSP_CARD")) nvg_shader_set_card(s, (uint32_t)strtoul(getenv("WSP_CARD"), NULL, 0));
+    /* WSP_CC=<major>.<minor>: the compute capability the driver reports (VK_NV_cuda_kernel_launch), as NVGMetal takes it */
+    if (getenv("WSP_CC")) { char *e; unsigned ma = (unsigned)strtoul(getenv("WSP_CC"), &e, 10); unsigned mi = *e == '.' ? (unsigned)strtoul(e + 1, NULL, 10) : 0;
+        if (!nvg_shader_set_arch(s, ma, mi)) { fprintf(stderr, "ws_pipelines: no NVVM family for compute capability %u.%u\n", ma, mi); return 2; } }
     /* the bundle's layouts, as nvg_frontal_open sets them (Resources/compute-layout, Resources/graphics-layout) */
     char r1[1024], r2[1024], r3[1024];
     snprintf(r1, sizeof r1, "%s/rules.txt", argv[5]); snprintf(r2, sizeof r2, "%s/layout.txt", argv[5]);
@@ -204,6 +220,7 @@ static int run(int argc, char **argv)
                 else if (br) printf("%s\tFAIL\tblob\tnvg_s3_blob_build %d%s\n", f[1], br, has ? "" : " (no measured state)");
                 else printf("%s\tOK\tnvuc %zu blob %zu local %u,%u,%u tg %u use 0x%x\n", f[1], k.nvuc_len, bn, k.info.local[0],
                             k.info.local[1], k.info.local[2], k.info.shared_bytes, k.use);
+                keep_nvuc(f[1], "kernel", k.nvuc, k.nvuc_len);
                 if (br && dump) put_stage(dump, f[1], "kernel", &k);
                 nvg_shader_stage_free(&k);
             }
@@ -235,6 +252,7 @@ static int run(int argc, char **argv)
                 else if (br) printf("%s\tFAIL\tblob\t%s nvg_s3_blob_build_graphics_state %d%s\n", f[1], which, br, has ? "" : " (no measured state)");
                 else printf("%s\tOK\tvertex nvuc %zu blob %zu fragment nvuc %zu blob %zu links %s\n", f[1], vs.nvuc_len, b1, fs.nvuc_len, bn,
                             fs.links && *fs.links ? fs.links : "-");
+                keep_nvuc(f[1], "vertex", vs.nvuc, vs.nvuc_len); keep_nvuc(f[1], "fragment", fs.nvuc, fs.nvuc_len);
                 if (br && dump) { put_stage(dump, f[1], "vertex", &vs); put_stage(dump, f[1], "fragment", &fs); }
                 nvg_shader_stage_free(&vs); nvg_shader_stage_free(&fs);
             }
@@ -252,6 +270,7 @@ static int run(int argc, char **argv)
             int r = nvg_shader_stage_nvuc(s, &fn, frag ? AIR2NVVM_FRAGMENT : AIR2NVVM_VERTEX, &rs, NULL, NULL, &st);
             if (r) { char *e = st.error ? strdup(st.error) : NULL; if (e) one_line(e); printf("%s\tFAIL\tstage\t%s\n", f[1], e ? e : "?"); free(e); }
             else {
+                keep_nvuc(f[1], f[5], st.nvuc, st.nvuc_len);
                 struct nvg_s3_mem m; int mr = nvg_s3_nvuc_memory(st.nvuc, st.nvuc_len, &m);
                 printf("%s\tOK\t%s alone: nvuc %zu memory %d%s\n", f[1], f[5], st.nvuc_len, mr, mr == 0 && m.unknown_op ? " (an unknown opcode, taken as touching memory)" : "");
             }

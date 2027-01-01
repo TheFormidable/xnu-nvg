@@ -21,6 +21,7 @@ struct nvg_shader {
     struct nvg_s3_compiler *cc;
     char *templates, *dp_templates;
     const char *arch;   /* NULL: the templates' own (RTX 50) */
+    char arch_buf[40];
     char opt[12];
     /* nvg_shader_set_compute_layout: the resolved record words of kernels (CONTRACT §11e) */
     struct lr_rules rules; struct lr_layout layout; uint32_t *layout_mem[32]; int has_layout;
@@ -212,6 +213,16 @@ void nvg_shader_set_card(struct nvg_shader *s, uint32_t device_id) {
     case 0x26: case 0x27: case 0x28: s->arch = "NVVM_ARCH_ADA_8_9"; break;
     default: s->arch = NULL; break;
     }
+}
+
+int nvg_shader_set_arch(struct nvg_shader *s, uint32_t major, uint32_t minor) {
+    /* the families of libnvidia-gpucomp 620.85.02's NVVM_ARCH_* names, by compute capability major (8.9 is Ada) */
+    const char *fam = major == 7 ? "TURING" : major == 8 ? (minor == 9 ? "ADA" : "AMPERE") : major == 9 ? "HOPPER"
+                    : major >= 10 && major <= 12 ? "BLACKWELL" : NULL;
+    if (!s || !fam) return 0;
+    snprintf(s->arch_buf, sizeof s->arch_buf, "NVVM_ARCH_%s_%u_%u", fam, major, minor);
+    s->arch = major == 12 && minor == 0 ? NULL : s->arch_buf;   /* 12.0: the templates' own card, the RTX 50 */
+    return 1;
 }
 
 void nvg_shader_destroy(struct nvg_shader *s) {

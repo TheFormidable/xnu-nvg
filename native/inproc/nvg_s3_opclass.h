@@ -43,7 +43,10 @@
  * surface (0x02018f93 0x60ff0409 0x081f4000 = @!P0 SUATOM.D.2D.ADD.STRONG.SYS.IGN R1, [R2], R9, UR4): class 4 as 0x394.
  * 2027-01-01 (RTX 20 to 40): 115 NVuc NVIDIA's compiler made from our fixtures for each of Turing, Ampere and Ada, and a PTX
  * kernel with every global, generic, surface and shared access (ptxas 13.5, sm_75 sm_86 sm_89), named by nvdisasm 13.5.37.
- * No opcode means one class there and another on sm_120, so one table serves all; the rows marked sm_75 to sm_89 are new. */
+ * No opcode means one class there and another on sm_120, so one table serves all; the rows marked sm_75 to sm_89 are new.
+ * 2027-01-01 (test_generaciones.sh: ws_ops.py's 888 modules for cc 7.5, 8.6 and 8.9): four ALU opcodes only those
+ * generations' compilers emit, named by nvdisasm 13.5.37 (-b SM75/SM86/SM89): 0x21f PLOP3.LUT, 0x238 I2I.S16.S32.SAT,
+ * 0x243 F2IP.U8.F32.TRUNC.NTZ, 0x2a5 UIMAD.WIDE.U32; none touches memory. */
 #ifndef NVG_S3_OPCLASS_H
 #define NVG_S3_OPCLASS_H
 #include <stdint.h>
@@ -62,6 +65,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x216, 0 },   /* PRMT */
     { 0x217, 0 },   /* IMNMX */
     { 0x219, 0 },   /* SHF */
+    { 0x21f, 0 },   /* PLOP3 (sm_75 to sm_89) */
     { 0x220, 0 },   /* FMUL */
     { 0x221, 0 },   /* FADD */
     { 0x223, 0 },   /* FFMA */
@@ -78,8 +82,10 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x234, 0 },   /* HSETP2 */
     { 0x235, 0 },   /* IADD */
     { 0x236, 0 },   /* VIADD */
+    { 0x238, 0 },   /* I2I (sm_75 to sm_89) */
     { 0x23e, 0 },   /* F2FP */
     { 0x240, 0 },   /* HMNMX2 */
+    { 0x243, 0 },   /* F2IP (sm_86, sm_89) */
     { 0x245, 0 },   /* I2FP */
     { 0x248, 0 },   /* VIMNMX */
     { 0x24a, 0 },   /* UVIMNMX */
@@ -100,6 +106,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x292, 0 },   /* ULOP3 */
     { 0x299, 0 },   /* USHF */
     { 0x2a4, 0 },   /* UIMAD */
+    { 0x2a5, 0 },   /* UIMAD.WIDE (sm_75 to sm_89) */
     { 0x2ba, 0 },   /* UF2FP */
     { 0x2bd, 0 },   /* UFLO */
     { 0x2be, 0 },   /* UBREV */
