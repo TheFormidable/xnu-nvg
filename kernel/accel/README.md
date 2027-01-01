@@ -20,3 +20,21 @@ documents of early December (A0 to A8) are archived in 2508c38b:docs/historico/d
 | `rm/` | A3: `nvga_rm.c` (the nvga core's backend on NVGRM's RM ops), `nvg_rm_ptrs.h` (NVGRM's table), `host/` (cloud test) |
 | `control/` | A3a: NVGAControl.kext (Boot KC, injected from the K1 stick), `nvga_ctl`, `build_kext.sh` (Mac) |
 | `kext/` | NVGAccelerator.kext A2: classes, probe gates, Info.plist, `build_kext.sh` (Mac), `host_check.sh` (CI) |
+
+## Family layout per macOS release
+
+Read on 1-ene-2027 with `tools/kdk_fetch.sh` from each release's Kernel Debug Kit and compared with the 24H241 layer
+(`tools/compare_tables.py --strict`). Tables only: NVGA has not been loaded on any release marked "table".
+
+| macOS | build | IOAcceleratorFamily2 layout against 24H241 | state |
+|---|---|---|---|
+| 13 Ventura | 22H722 | the same: classes, sizes, slots, pure-slot names, family fields | table |
+| 14 Sonoma | 23J643 | the same | table |
+| 15 Sequoia, 26 Tahoe | 24H241, 25G450 | the layer in use (`interop/`) | runs |
+| 27 | 26C91 | same classes, sizes and slots; the kit has no AMD or Intel drivers to name the pure slots from, and `iofam_fields_asm.py` does not find `IOAccelDisplayPipe`'s framebuffer field | table |
+| 12 Monterey | none | no kit on the mirror: not read | open |
+| 10.11 to 10.14 | 15G31 to 18G103 | another layout: all 24 classes differ in size or slots | out of plan |
+
+So one family layer serves 13 to 26, and no header per release is needed there. Outside the family (kernel KPI,
+IOGraphicsFamily, WindowServer, Metal) nothing is claimed here. The 10.11 to 10.14 row compares class sizes and slot
+counts with the tables in `build/legacy/era-headers` of TheFormidable/nvidia-macos-driver (branch `fable`).

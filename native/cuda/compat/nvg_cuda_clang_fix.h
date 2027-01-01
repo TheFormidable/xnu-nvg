@@ -121,6 +121,7 @@ template <class T> NVG_AT_ bool __nv_atomic_compare_exchange(T *p, T *e, T *d, b
 /* What nvcc gives a kernel and clang does not. tools/test_device_api.py tries every function the toolkit declares. */
 #if defined(__clang__) && defined(__CUDA__) && defined(__CUDA_RUNTIME_H__)
 #include <new>   /* new and delete: nvcc needs no header for them */
+#include <time.h>   /* nor for the clock_t of clock() */
 #define NVG_D_ static __attribute__((device)) inline __attribute__((always_inline))
 #define NVG_C_ extern "C" __attribute__((device)) inline __attribute__((always_inline))
 NVG_D_ double nan(const char *) { return __builtin_nan(""); }   /* clang declares these two and never writes them */
