@@ -36,6 +36,10 @@ out=$(FAKE_BUILD=24H350 comp); chk "15.8.5: y sigue" "^SI$"
 out=$(FAKE_ARCH=arm64 comp); chk "rechaza arm64" "no es x86_64"
 out=$(FAKE_GPUS=82280000 comp); chk "RTX 4060: se admite como no verificada" "RTX 4060 (0x2882): no verificada"
 out=$(FAKE_GPUS=82280000 comp); chk "RTX 4060: y sigue" "^SI$"
+# every series the driver takes, on both systems (Isaac 1-ene: every candidate): GTX 16, RTX 20, 30, 40 and 50
+for g in 1f82 1f08 2503 2882 2d83 2b85; do for b in 24H350 25G450; do
+  out=$(FAKE_BUILD=$b FAKE_GPUS=${g#??}${g%??}0000 comp); chk "serie: 0x$g en $b" "^SI$"
+done; done
 out=$(FAKE_GPUS=84130000 comp); chk "rechaza lo que 620.85.02 no lleva" "0x1384: el driver de NVIDIA 620.85.02 no la admite"
 gpu() { X=$X G=$1 bash -c 'f=$(sed -n "/^gpu_nombre() /p;/^gpu_serie50() /p;/^gpu_arquitectura() /p;/^VOLVER_NEGRO=/p;/^acepta_gpu() {/,/^}/p" "$0"); eval "$f"; nvidia_gpus() { echo "$G"; }; persona() { echo root; }; aviso() { echo "$*"; }; acepta_gpu && echo SIGUE' "$X/tools/xnvg" </dev/null 2>&1; }
 out=$(gpu 2d83); chk "aceptar: la 5050 no pregunta" "^SIGUE$"

@@ -110,6 +110,7 @@ Regla de Isaac (22-dic): lo que no se pueda probar en su equipo (Ryzen 5 5500, R
 | CUDA compartiendo una cola de Vulkan (*CUDA in Graphics*, `VK_NV_external_compute_queue`): **no disponible**; el driver de Vulkan 620.85.02 de NVIDIA no ofrece la extensión y CUDA dice que no lo admite (25-dic, reinicio32). La prueba lo usa sola si un driver la trae; [CUDA-UVM.md](CUDA-UVM.md#la-tanda-de-cuda) | un driver de NVIDIA que ofrezca esa extensión |
 | Más de 100 Hz: DSC y latch del flip (F4, F5) | monitor de más de 100 Hz |
 | VRR | monitor con VRR |
+| Audio HDMI en Sequoia con VoodooHDA: **no verificado**. La validación en Sequoia (25-dic) fue con el audio anterior | arrancar Sequoia con el paquete actual |
 | Audio por DisplayPort | un monitor por DisplayPort |
 
 ## En pausa o descartado
