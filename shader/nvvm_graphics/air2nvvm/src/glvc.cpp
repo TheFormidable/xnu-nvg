@@ -188,6 +188,9 @@ std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
     // (rondas 55-56, otasksh/2/3: 64 B with a 20 or 116-byte payload and 12 B, all 0x80)
     shared = (shared + 127) / 128 * 128;
   }
+  // the RT cores' generation of the card: Turing 1, Ampere 2, Ada 3, Blackwell (the templates') 4
+  const char *ttu = o.arch.find("TURING") != std::string::npos ? "1" : o.arch.find("AMPERE") != std::string::npos ? "2"
+                  : o.arch.find("ADA") != std::string::npos ? "3" : "4";
   for (const char *s : {"dp", "cgopts"}) {
     size_t ta, tz, oa, oz;
     if (!section(dt, s, ta, tz)) fail("stage", std::string("device template has no ") + s);
@@ -199,7 +202,7 @@ std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
       if ((k == "glvSOLIDVersion" || k == "canReplaceConstantDepth") && ob.count(k)) v = ob[k];
       // ray query: the RT cores' generation of sm_120 (4, as the driver's compile on the GPU; the compute template was
       // derived without a GPU and says 0, which compiles a traversal that hits nothing)
-      else if (!strcmp(s, "dp") && k == "ttuGeneration" && bc.find("nv_rq_trace") != std::string::npos) v = "  ttuGeneration:   4";
+      else if (!strcmp(s, "dp") && k == "ttuGeneration" && bc.find("nv_rq_trace") != std::string::npos) v = std::string("  ttuGeneration:   ") + ttu;
       else if (!strcmp(s, "dp") && (k == "shaderModuleHash" || k == "appHash")) v = "  " + k + ": " + hex(k == "shaderModuleHash" ? h0 : h1, 16);
       else if (!strcmp(s, "cgopts") && k == "totalSharedMemory") v = "  totalSharedMemory: " + hex(shared, 8);
       else if (!strcmp(s, "cgopts") && (k == "numCtaRegTargets" || k == "ctaRegTargets") && model == 5) {
@@ -217,6 +220,11 @@ std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
     text += "\n";
     size_t a, z;
     if (section(y, s, a, z)) y.replace(a, z - a, text); else y += text;
+  }
+  if (!o.arch.empty()) {   // the templates name the card they were taken on
+    size_t vs, ve, c;
+    if (!fieldAt(y, "archVariant", vs, ve, c)) fail("stage", "GLVC template has no archVariant");
+    y.replace(c + 1, ve - c - 1, " " + o.arch);
   }
   // level 2 is the driver's; --opt overrides it (nvg_shader.c's retry without optimization depends on that)
   const std::string level = "NVVM_OPT_LEVEL_" + (o.opt.empty() ? std::string("2") : o.opt);

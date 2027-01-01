@@ -105,7 +105,7 @@ std::vector<std::pair<std::string, std::string>> blocks(const std::string &sec);
 std::string hex(uint64_t v, int w);
 std::vector<unsigned> ctaRegTargets(unsigned threads);
 
-struct Opts { std::string templates, dpTemplates, opt, tess; bool noSmemSpill = false; };
+struct Opts { std::string templates, dpTemplates, opt, tess, arch; bool noSmemSpill = false; };
 std::string build(const Ctx &X, const std::string &bc, const Opts &o);
 
 }  // namespace a2n::glvcw

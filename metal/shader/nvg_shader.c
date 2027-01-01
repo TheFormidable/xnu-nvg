@@ -20,6 +20,7 @@
 struct nvg_shader {
     struct nvg_s3_compiler *cc;
     char *templates, *dp_templates;
+    const char *arch;   /* NULL: the templates' own (RTX 50) */
     char opt[12];
     /* nvg_shader_set_compute_layout: the resolved record words of kernels (CONTRACT §11e) */
     struct lr_rules rules; struct lr_layout layout; uint32_t *layout_mem[32]; int has_layout;
@@ -202,6 +203,15 @@ struct nvg_shader *nvg_shader_create(struct nvg_s3_compiler *cc, const char *tem
     snprintf(s->opt, sizeof s->opt, "%d", opt);
     if (!s->templates || !s->dp_templates) { nvg_shader_destroy(s); return NULL; }
     return s;
+}
+
+void nvg_shader_set_card(struct nvg_shader *s, uint32_t device_id) {
+    switch (device_id >> 8) {   /* PCI device ids by generation (NVIDIA's supported-gpus.json); only the RTX 5050 is verified */
+    case 0x1e: case 0x1f: case 0x21: s->arch = "NVVM_ARCH_TURING_7_5"; break;
+    case 0x22: case 0x24: case 0x25: s->arch = "NVVM_ARCH_AMPERE_8_6"; break;
+    case 0x26: case 0x27: case 0x28: s->arch = "NVVM_ARCH_ADA_8_9"; break;
+    default: s->arch = NULL; break;
+    }
 }
 
 void nvg_shader_destroy(struct nvg_shader *s) {
@@ -433,6 +443,7 @@ static int stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, int 
     }
     a[n++] = "--templates"; a[n++] = s->templates; a[n++] = "--dp-templates"; a[n++] = s->dp_templates;
     a[n++] = "--opt"; a[n++] = s->opt;
+    if (s->arch) { a[n++] = "--arch"; a[n++] = s->arch; }
     a[n++] = "--heap-index"; a[n++] = "raw";   /* NVGMetal's heap: index 0 is "no resource" (Binding ABI v2) */
     /* the object layout's own set (nvg_device_object_layout, M11), with the address table in memory behind push words 10-11
      * (nvg_render.h NVG_OBJECT_PUSH_TABLE: the driver hands the task stage a wrong set 3 table) */

@@ -23,6 +23,7 @@ void parseOptions(int argc, const char *const *argv, Io *io, Options &o) {
     else if (a == "--templates") glvcOpts.templates = next();
     else if (a == "--dp-templates") glvcOpts.dpTemplates = next();
     else if (a == "--opt") glvcOpts.opt = next();
+    else if (a == "--arch") glvcOpts.arch = next();   // the card's NVVM_ARCH_*; none: the templates' (RTX 50)
     else if (a == "--tess") glvcOpts.tess = next();
     else if (a == "--no-smem-spill") glvcOpts.noSmemSpill = true;
     else if (a == "--set") setOverride = std::stoi(next());
