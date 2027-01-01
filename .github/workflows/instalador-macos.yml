@@ -1,0 +1,39 @@
+name: Instalador en macOS
+# the installer's own scripts on a real macOS: bash 3.2, and a .pkg whose script leaves work to launchd
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/nvga-24H241]
+    paths: [.github/workflows/instalador-macos.yml, tools/xnvg, tools/nvidia.sh, tools/install/segundo_plano.sh, tools/install/test_segundo_plano.sh]
+permissions: {contents: read}
+jobs:
+  instalador:
+    runs-on: ${{ matrix.os }}
+    strategy: {fail-fast: false, matrix: {os: [macos-15-intel, macos-26]}}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: /bin/bash tools/install/test_segundo_plano.sh
+      - name: un .pkg deja CUDA a launchd y termina; launchd la pone y no se repite
+        run: |
+          set -eux
+          R="$RUNNER_TEMP/raiz"; mkdir -p "$R/tools/install" "$RUNNER_TEMP/scripts"
+          cp tools/install/segundo_plano.sh "$R/tools/install/"; cp tools/nvidia.sh "$R/tools/"
+          D="/Library/Application Support/xnu-nvg/paquete/prueba"; L=com.theformidable.xnu-nvg.segundo-plano
+          printf '#!/bin/bash\nsleep 5; echo "$* $(id -u) $(pwd) $(stat -f %%Su /dev/console)" > /tmp/xnvg-hecho\n' > "$R/tools/xnvg"; chmod +x "$R/tools/xnvg"
+          printf '#!/bin/bash\n"%s/tools/install/segundo_plano.sh" poner cuda\n' "$D" > "$RUNNER_TEMP/scripts/postinstall"; chmod +x "$RUNNER_TEMP/scripts/postinstall"
+          cd "$RUNNER_TEMP"; mkdir -p res; echo licencia > res/licencias.txt; echo final > res/final.txt
+          pkgbuild --root "$R" --install-location "$D" --scripts scripts --identifier t.xnvg --version 1 c.pkg
+          cat > d.xml <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <installer-gui-script minSpecVersion="1"><title>t</title><license file="licencias.txt"/><conclusion file="final.txt"/>
+          <options customize="never" require-scripts="false"/><choices-outline><line choice="c"/></choices-outline>
+          <choice id="c"><pkg-ref id="t.xnvg"/></choice><pkg-ref id="t.xnvg">c.pkg</pkg-ref></installer-gui-script>
+          XML
+          productbuild --distribution d.xml --resources res --package-path . t.pkg
+          sudo installer -pkg t.pkg -target /
+          plutil -lint "/Library/LaunchDaemons/$L.plist"; [ ! -e /tmp/xnvg-hecho ]
+          for i in $(seq 30); do [ -e "/Library/LaunchDaemons/$L.plist" ] || break; sleep 2; done
+          cat /tmp/xnvg-hecho /var/log/xnu-nvg-segundo-plano.log
+          [ "$(cut -d' ' -f1-3 /tmp/xnvg-hecho)" = "cuda 0 /" ]; [ ! -e "/Library/LaunchDaemons/$L.plist" ]
+          sudo "$D/tools/install/segundo_plano.sh" quitar; ! sudo launchctl print "system/$L" >/dev/null 2>&1
