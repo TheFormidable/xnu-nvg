@@ -29,11 +29,14 @@ print(f"NV_VER={sys.argv[2]}\nNV_RUN={i['runfile']}\nNV_URL={i['url']}\nNV_SHA={
 PY
   # CUDA toolkit libraries (tools/cuda-toolkit.sh, only on a builder who ran it) are not in the driver's .run: they and
   # their optional manifests stay out of the package; CUDA's cuBLAS/cuDNN are added later with that same script
-  local t m
-  for t in "$d/$B"/Contents/vendor-local/*/lib{cublas,cudart,cudnn,cufft,curand,cusolver,cusparse,npp,nvblas,nvfatbin,nvJitLink,nvjpeg,nvrtc}*; do
+  # (the names come from that script too, so that a library it adds later does not end up in the list of the .run)
+  local t m v extra=()
+  while IFS= read -r t; do for v in "$d/$B"/Contents/vendor-local/*/; do extra+=("$v$t"); done
+  done < <(LC_ALL=C grep -oE 'lib/lib[A-Za-z0-9_+-]+\.so[.0-9]*' "$X/tools/cuda-toolkit.sh" | sed 's#.*/##' | grep -vE '^lib(stdc\+\+|gcc_s)\.' | sort -u)
+  for t in "${extra[@]}" "$d/$B"/Contents/vendor-local/*/lib{cublas,cudart,cudnn,cufft,curand,cusolver,cusparse,npp,nvblas,nvfatbin,nvJitLink,nvjpeg,nvrtc}*; do
     [ -f "$t" ] || continue
     for m in "$d/$B"/Contents/MacOS/nvg-optional-*.manifest; do
-      [ -f "$m" ] && awk -v n="$(basename "$t")" '$1 == "M" && $3 == n { f = 1 } END { exit !f }' "$m" && rm -f "$m"
+      [ -f "$m" ] && awk -v n="$(basename "$t")" '$1 == "M" && $3 == n { f = 1 } END { exit !f }' "$m" && rm -f "$m" "$m.json"
     done
     rm -f "$t"; echo "fuera del paquete (toolkit de CUDA, no viene en el .run): $(basename "$t")"
   done

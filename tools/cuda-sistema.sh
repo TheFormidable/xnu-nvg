@@ -107,6 +107,13 @@ empaquetar)   # ÁRBOL DEST: lo compilado, sin nada de NVIDIA, para poner CUDA e
   L=$3; I=${NVG_CUDA_ID_PREFIX:-/usr/local}
   copiar "$A" || exit 1
   rm -f "$L/runtime/libnvg_ngx_probe.so" "$L/runtime"/nvg-optional-ngxprobe.manifest*   # statically links NVIDIA's DLSS SDK: never distributed
+  # what neither NVIDIA's .run nor tools/cuda-toolkit.sh gives back: DLSS (NVGMetal's, not CUDA's), our own files and signed twins
+  for f in "$L"/vendor-local/*/libnvidia-ngx-dlss* "$L"/vendor-local/*/libnvg_* "$L"/vendor-local/*/*.nvgx "$L"/vendor-local/*/*.json; do
+    { [ -e "$f" ] || [ -L "$f" ]; } || continue
+    for m in "$L"/runtime/nvg-optional-*.manifest; do
+      [ -f "$m" ] && awk -v n="${f##*/}" '$1 == "M" && $3 == n { f = 1 } END { exit !f }' "$m" && rm -f "$m" "$m.json"
+    done; rm -f "$f"
+  done
   (cd "$L" && find vendor-local -type f -exec shasum -a 256 {} + > NVIDIA.sha256 && find vendor-local -type l | while IFS= read -r f; do echo "$f $(readlink "$f")"; done > NVIDIA.links) || exit 1
   mkdir -p "$L/cuda-sdk/bin" && cp "$A/bin/nvidia-smi" "$L/cuda-sdk/bin/" && rm -rf "$L/vendor-local" "$L/sello" || exit 1
   echo "CUDA compilada en $L ($(du -sh "$L" | cut -f1))" ;;

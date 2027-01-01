@@ -11,15 +11,18 @@ cp "$T/run/sub/firmware/gsp_ga10x.bin" "$L/firmware/"; cp "$T/run/sub/firmware/g
 echo '{}' > "$d/firmware/$V/manifest.json"; echo twin > "$L/libA.so.$V.nvgx"; echo "$V" > "$d/DRIVER"; echo ours > "$d/nuestro"
 (cd "$d" && find . -type f | sed 's#^\./##' | xargs sha256sum > SHA256SUMS)
 mkdir -p "$d/nvgmetal/NVGMetal.bundle/Contents/MacOS"
-echo ours-probe > "$L/libnvg_ngx_probe.so"; echo toolkit > "$L/libcublas.so.12"
+echo ours-probe > "$L/libnvg_ngx_probe.so"; echo toolkit > "$L/libcublas.so.12"; echo toolkit > "$L/libcupti.so.13"; echo toolkit > "$L/libz.so.1"; echo gnu > "$L/libstdc++.so.6"
 printf 'M x libcublas.so.12 1 aa\n' > "$d/nvgmetal/NVGMetal.bundle/Contents/MacOS/nvg-optional-cublas.manifest"
 (cd "$d" && find . -type f ! -name SHA256SUMS | sed 's#^\./##' | xargs sha256sum > SHA256SUMS)
 cp -R "$d" "$T/antes"
 bash "$X/tools/nvidia.sh" quitar "$d"
+if grep -qE 'libcupti|libz\.so|libcublas' "$d/NVIDIA.sha256" || [ -e "$L/libcupti.so.13" ] || [ -e "$L/libz.so.1" ]; then echo "FAIL el toolkit de CUDA quedó en la lista del .run"; exit 1; fi
+grep -q 'libstdc++.so.6' "$d/NVIDIA.sha256" || { echo "FAIL libstdc++ fuera de la lista"; exit 1; }   # fetched apart (gccrt)
 left=$(grep -rlE '^(lib-one|lib-two|fw|twin)$' "$d" || true)
 [ -z "$left" ] || { echo "FAIL queda NVIDIA: $left"; exit 1; }
 [ ! -e "$L/libcublas.so.12" ] && [ ! -e "$d/nvgmetal/NVGMetal.bundle/Contents/MacOS/nvg-optional-cublas.manifest" ] && [ ! -e "$L/libnvg_ngx_probe.so" ] || { echo "FAIL toolkit"; exit 1; }
 [ "$(cat "$d/FIRMA")" = local ] && [ -f "$d/nuestro" ] && (cd "$d" && sha256sum -c --quiet SHA256SUMS) || { echo "FAIL paquete"; exit 1; }
+sed -i '/libstdc++/d' "$d/NVIDIA.sha256"
 tar -cf - -C "$T/run" . | zstd -q > "$T/payload.zst"
 { printf '#!/bin/sh\nskip=4\n# cabecera\n'; cat "$T/payload.zst"; } > "$T/fake.run"
 sed -i "s/^NV_SHA=.*/NV_SHA=$(sha256sum "$T/fake.run" | awk '{print $1}')/" "$d/NVIDIA.env"
