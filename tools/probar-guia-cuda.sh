@@ -114,7 +114,7 @@ motor() {   # motor NOMBRE: su código, la orden de su documentación y lo que s
   [ -e "$b" ] || fin 1 "$1 compiló sin su parte de CUDA"
   otool -L "$b" | grep -q "$P/cuda/lib/libcudart\.12\.dylib" || { otool -L "$b"; fin 1 "$1 no busca CUDA donde está instalada"; }
   ! otool -l "$b" | grep -A2 LC_RPATH | grep -q "$(dirname "$H")/" || fin 1 "$1 lleva dentro la carpeta de este repositorio"
-  t=$(strings -a "$b" | sed -n 's/^\.target \(sm_[0-9a-f]*\).*/\1/p' | sort -u | tr '\n' ' '); t=${t% }
+  t=$(strings -a "$b" | LC_ALL=C sed -n 's/^\.target \(sm_[0-9a-f]*\).*/\1/p' | sort -u | tr '\n' ' '); t=${t% }
   [ -n "$t" ] || fin 1 "$1 no lleva código de tarjeta"
   if [ -n "$toca" ]; then toca="con el cambio de ${toca##*/}"; else toca="sin tocar"; fi
   di "$1: compilado para $t; su código, $toca"
