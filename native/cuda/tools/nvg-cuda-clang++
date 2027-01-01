@@ -58,8 +58,9 @@ EOF
 
 # --- the command line
 out=()                    # what clang will be given
-opts=()                   # the options as they came, for the steps that run this again for one file
+opts=(); hopts=()         # the options as they came, for the steps that run this again for one file; and without -x
 srcs=(); objs=()          # the sources and the objects and libraries among the inputs
+plain=(); tail=           # where the C and C++ sources that are not CUDA are in out; and the -x none of a last one
 cuda=0; inputs=0          # CUDA is compiled; there is something to work on (without it, it is a question to clang)
 phase=link; make=         # link, object (-c) or text (-S, -E, -M...); and nvcc's ptx, cubin, fatbin and lib
 o=; odir=; sdk=; host_only=0; dry=0; quiet=0; dylib=0; named=0; cudart=1; have_path=0; have_list=0; have_nostdinc=0
@@ -90,10 +91,15 @@ gencode() {   # arch=compute_80,code=[sm_80,compute_80]: the images are for what
 nvlink() { die "nvcc's $1 has no equivalent here: it needs nvlink, which NVIDIA does not ship for macOS"; }
 nothing() { die "nvcc's $1 has no equivalent here${2:+: $2}"; }
 input() {
+  tail=
   case $1 in
     *.cu) cuda=1; srcs+=("$1") ;;
-    *.c) srcs+=("$1"); if [ -n "$nvcc" ] && [ -z "$lang" ]; then out+=(-x c "$1" -x none); inputs=1; return; fi ;;   # as nvcc: C, not C++
-    *.cpp|*.cc|*.cxx|*.c++|*.C|*.ptx) srcs+=("$1") ;;
+    *.c|*.cpp|*.cc|*.cxx|*.c++|*.C) srcs+=("$1")
+      if [ -z "$lang" ]; then
+        case $nvcc:$1 in ?*:*.c) out+=(-x c "$1" -x none); tail=$((${#out[@]} - 2)); plain+=($((tail - 1))); inputs=1; return ;; esac   # as nvcc: C, not C++
+        plain+=(${#out[@]})
+      fi ;;
+    *.ptx) srcs+=("$1") ;;
     *.o|*.obj|*.a|*.dylib|*.so|*.tbd) objs+=("$1") ;;
     @*) ;;
     *) if [ -z "$lang" ]; then out+=("$1"); return; fi; srcs+=("$1") ;;   # a name that says nothing, after -x: a source
@@ -133,7 +139,10 @@ while [ $i -lt ${#args[@]} ]; do
     arch|gpu-architecture) case $v in sm_*|compute_*|native|all|all-major) garch="$garch $v"; i=$((i + apart)) ;; *) out+=("$a") ;; esac ;;
     code|gpu-code) gcode="$gcode ${v//,/ }"; i=$((i + apart)) ;;
     gencode|generate-code) gencode "$v"; i=$((i + apart)) ;;
-    cuda-gpu-arch|offload-arch) for x in ${v//,/ }; do arch "$x"; done; i=$((i + apart)) ;;
+    cuda-gpu-arch|offload-arch)
+      # CMake asks the card for its "native" with a program, and takes that one's "No CUDA devices found." for the answer
+      [ "$v" != sm_No ] || die "CMake's native asks the card for its architecture, and no card answers here: name it, -DCMAKE_CUDA_ARCHITECTURES=120 for the RTX 50"
+      for x in ${v//,/ }; do arch "$x"; done; i=$((i + apart)) ;;
     # floating point: said below, once it is known that this compiles CUDA. Of each the last one counts. clang's own
     # ways of joining a multiply and an add stay the program's choice
     use_fast_math) fast=1 ;;
@@ -189,7 +198,7 @@ while [ $i -lt ${#args[@]} ]; do
     dryrun|'###') dry=1; out+=(-'###') ;;
     keep|save-temps) out+=("-save-temps${a#"${a%%=*}"}") ;;
     x|xcu|xcuda) if [ "$n" = x ]; then i=$((i + apart)); else v=cuda; fi
-      [ "$v" != cu ] || v=cuda; lang=$v; [ "$v" != cuda ] || cuda=1; out+=(-x "$v") ;;
+      [ "$v" != cu ] || v=cuda; lang=${v#none}; [ "$v" != cuda ] || cuda=1; out+=(-x "$v") ;;
     cudart) [ "$v" != none ] || cudart=0; i=$((i + apart)) ;;
     # what is made, and where
     ptx|cubin|fatbin) make=$n; again=0 ;;
@@ -232,7 +241,12 @@ while [ $i -lt ${#args[@]} ]; do
        case $a in -install_name) out+=("$v"); i=$((i + 1)) ;; esac ;;
   esac
   [ $again = 0 ] || opts+=("${args[@]:first:i - first}")
+  [ $again = 0 ] || case $n in x|xcu|xcuda) ;; *) hopts+=("${args[@]:first:i - first}") ;; esac
 done
+# A plain C or C++ file next to CUDA's: nvcc gives it to the host compiler by itself. clang would compile it with what CUDA
+# needs, and on macOS that does not compile: clang's CUDA headers are in front of the C++ library's
+[ -z "$tail" ] || { unset "out[tail]" "out[tail + 1]"; out=("${out[@]}"); }   # clang says so when nothing follows a -x
+mixed=0; [ $cuda = 0 ] || [ ${#plain[@]} = 0 ] || [ -n "$make" ] || mixed=1
 if [ -n "$nvcc" ] && [ $inputs = 0 ]; then   # nvcc -v, with nothing to compile: where the toolkit is
   for x in "${out[@]}"; do [ "$x" != -v ] && [ "$x" != -'###' ] || { where; about; exit 0; }; done
 fi
@@ -241,23 +255,28 @@ fi
 base() { b=${1##*/}; b=${odir:+$odir/}${b%.*}$2; }                   # dir/k.cu and .o: k.o, here or in -odir
 
 # --- what is made in several steps: each file by itself
-if [ "$make" = lib ] || { [ -n "$odir" ] && [ $phase = object ] && [ ${#srcs[@]} -gt 1 ]; }; then
+if [ "$make" = lib ] || { [ $phase = object ] && [ ${#srcs[@]} -gt 1 ] && { [ -n "$odir" ] || [ "$mixed$o" = 1 ]; }; }; then
   tmp=$odir; if [ "$make" = lib ]; then tmp=$(mktemp -d) || exit 2; trap 'rm -rf "$tmp"' EXIT; fi
   made=(); k=0
   for f in "${srcs[@]}"; do
     d=$tmp; if [ "$make" = lib ]; then k=$((k + 1)); d=$tmp/$k; mkdir "$d"; fi
-    b=${f##*/}; b=$d/${b%.*}.o; made+=("$b")
+    b=${f##*/}; b=${d:+$d/}${b%.*}.o; made+=("$b")
     "$self" "${opts[@]}" -c "$f" -o "$b" || exit $?
   done
   [ "$make" = lib ] || exit 0
   [ $dry = 1 ] || ar rcs "${o:-a.a}" "${made[@]}" "${objs[@]}"; exit $?
 fi
+if [ $phase = text ] && [ "$mixed$o" = 1 ]; then
+  for f in "${srcs[@]}"; do "$self" "${opts[@]}" "$f" || exit $?; done
+  exit 0
+fi
 
 # --- compiling
 mac=0; [ "$(uname -s)" != Darwin ] || mac=1
 if [ $mac = 1 ] && [ -z "$sdk" ]; then sdk=${SDKROOT:-$(xcrun --sdk macosx --show-sdk-path)}; out+=(-isysroot "$sdk"); fi
-device=()   # the architectures, as clang is told
-if [ ${#srcs[@]} != 0 ] && [ $cuda = 1 ] || [ -n "$make" ]; then
+codes=; device=()   # the architectures, as clang is told. nvcc names them to its host compiler too, for a plain C or C++ file
+if [ -n "$make" ] || { [ ${#srcs[@]} != 0 ] && { [ $cuda = 1 ] || { [ -n "$nvcc" ] && [ $have_list = 0 ]; }; }; }; then
+  [ $cuda = 1 ] || [ -n "$make" ] || say() { :; }
   # what the clang that runs is and what it writes. One question answers both
   v=0; cpus=" "
   while IFS= read -r x; do case $x in *"clang version "*) v=${x#*clang version }; v=${v%%.*} ;; *sm_[0-9]*) cpus="$cpus${x//[!a-z0-9_]/} " ;; esac
@@ -278,7 +297,7 @@ if [ ${#srcs[@]} != 0 ] && [ $cuda = 1 ] || [ -n "$make" ]; then
       *) want+=("$x") ;;
     esac
   done
-  codes=; old=
+  old=
   for x in "${want[@]}"; do
     n=${x#sm_}; n=${n%%[!0-9]*}
     if [ "$n" -lt "${NV_ARCHS%% *}" ]; then old="$old $x"; n=${NV_ARCHS%% *}; x=sm_$n; fi
@@ -295,10 +314,20 @@ if [ ${#srcs[@]} != 0 ] && [ $cuda = 1 ] || [ -n "$make" ]; then
     codes=${codes:+$codes,}${n}0; device+=("$x")
     # one that CUDA 12.9 does not have: clang wants a newer toolkit for it, and PTX 9.0, the first that names it. The
     # headers and libdevice are the same for every card, and the driver's compiler takes that PTX
+    [ $cuda = 1 ] || [ -n "$make" ] || continue
     case $n in 88|110) out+=(--no-cuda-version-check --cuda-feature=+ptx90) ;; esac
   done
   [ -z "$old" ] || [ $quiet = 1 ] || say "no card this driver works with needs$old: compiling for sm_${NV_ARCHS%% *} (-Wno-deprecated-gpu-targets: do not say so)"
   case $codes in *,*) codes=$(printf '%s\n' ${codes//,/ } | sort -n | tr '\n' ,); codes=${codes%,} ;; esac   # in order, as nvcc
+fi
+if [ $mixed = 1 ] && [ $phase != object ] && [ $phase != text ]; then   # the plain files first: an object takes the place of each
+  tmp=$(mktemp -d) || exit 2; trap 'rm -rf "$tmp"' EXIT
+  [ $have_list = 1 ] || hopts+=("-D__CUDA_ARCH_LIST__=$codes")
+  for p in "${plain[@]}"; do
+    f=${out[p]}; b=${f##*/}; b=$tmp/$p-${b%.*}.o
+    "$self" "${hopts[@]}" -Wno-unused-command-line-argument -c "$f" -o "$b" || exit $?
+    out[p]=$b; if [ $p -ge 2 ] && [ "${out[p-2]}:${out[p-1]}" = -x:c ]; then out[p-1]=none; fi
+  done
 fi
 if [ ${#srcs[@]} != 0 ] && [ $cuda = 1 ]; then
   [ $have_path = 1 ] || out+=("--cuda-path=$top")
@@ -356,6 +385,7 @@ if [ ${#srcs[@]} != 0 ] && [ $cuda = 1 ]; then
 elif [ ${#srcs[@]} != 0 ]; then
   [ $mac = 0 ] || [ $have_nostdinc = 1 ] || out+=(-nostdinc++ -isystem "$sdk/usr/include/c++/v1")   # the libc++ the program will run with, not LLVM's own
   [ -z "$nvcc" ] || out+=(-isystem "$top/include")   # nvcc's host compiler finds the toolkit's headers too
+  [ -z "$codes" ] || out+=("-D__CUDA_ARCH_LIST__=$codes")
 fi
 
 # --- what nvcc makes of the device code alone
@@ -412,4 +442,5 @@ elif [ $phase = object ] && [ $mac = 1 ] && [ $cuda = 1 ] && [ $dry = 0 ] && [ $
   for f in "${srcs[@]}"; do base "$f" .o; "$top/bin/nvg-fatbin-segment" "$b" || exit $?; done
   exit 0
 fi
+[ $mixed = 0 ] || { "$clang" "${out[@]}"; exit $?; }   # the objects of the plain files are deleted at the end
 exec "$clang" "${out[@]}"

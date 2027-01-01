@@ -178,7 +178,8 @@ test)
   # 2. como un Makefile que llama a nvcc
   so=so; nombre=; [ "$(uname -s)" != Darwin ] || { so=dylib; nombre="-Xlinker -install_name,@rpath/libkernels.dylib"; }
   ( cd "$B/nvcc" && "$S/bin/nvcc" -O2 -std=c++17 -use_fast_math --extended-lambda -Xcompiler -fPIC -shared $nombre "$E/kernels.cu" -o libkernels.$so \
-      && "$S/bin/nvcc" -O2 -std=c++17 "$E/main.cpp" -L. -lkernels -Xlinker -rpath,"$B/nvcc" -o example ) > "$B/nvcc.log" 2>&1 || { tail -30 "$B/nvcc.log"; die "el ejemplo no compiló con nvcc ($B/nvcc.log)"; }
+      && "$S/bin/nvcc" -O2 -std=c++17 "$E/main.cpp" -L. -lkernels -Xlinker -rpath,"$B/nvcc" -o example \
+      && "$S/bin/nvcc" -O2 -std=c++17 --extended-lambda "$E/main.cpp" "$E/kernels.cu" -o una-orden ) > "$B/nvcc.log" 2>&1 || { tail -30 "$B/nvcc.log"; die "el ejemplo no compiló con nvcc ($B/nvcc.log)"; }
   [ -x "$B/cmake/example" ] && [ -x "$B/nvcc/example" ] || die "no están los programas del ejemplo en $B"
   if [ $so = dylib ]; then   # lo que un programa necesita para encontrar sus librerías al arrancar
     otool -D "$B/cmake/libkernels.dylib" | grep -q '^@rpath/libkernels.dylib$' || die "libkernels.dylib (cmake) no tiene nombre de instalación @rpath"

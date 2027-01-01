@@ -15,13 +15,12 @@ set(CUDAToolkit_ROOT "${_nvg_tree}" CACHE PATH "The xnu-nvg CUDA toolkit tree")
 # Its PTX runs on a card of that capability or a newer one (the RTX 50 series): the driver compiles it when it loads.
 # -DCMAKE_CUDA_ARCHITECTURES=120 packs code for the RTX 50 series itself.
 set(CMAKE_CUDA_ARCHITECTURES 90 CACHE STRING "CUDA device architectures")
-# "native" is what CMake finds in the card by running a program while it configures. On a machine with no card that
-# would be an error: there it is the default above.
-set(CMAKE_CUDA_ARCHITECTURES_NATIVE 90)
+# "native" is what CMake finds in the card by running a program while it configures. With no card, CMake takes what that
+# program complains of for the architecture ("No CUDA devices found."): there it is the default above.
 if(CMAKE_CUDA_ARCHITECTURES STREQUAL "native")
   execute_process(COMMAND "${_nvg_tree}/bin/__nvcc_device_query" RESULT_VARIABLE _nvg_no_card OUTPUT_QUIET ERROR_QUIET)
-  if(_nvg_no_card EQUAL 0)
-    unset(CMAKE_CUDA_ARCHITECTURES_NATIVE)
+  if(NOT _nvg_no_card EQUAL 0)
+    set(CMAKE_CUDA_ARCHITECTURES 90)
   endif()
 endif()
 # CMake picks the static runtime for clang. Here its name leads to the shared one (the tree's lib/): this says it plainly.

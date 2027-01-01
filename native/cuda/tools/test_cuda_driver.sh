@@ -301,6 +301,37 @@ FAKE_FAIL=1 NV -lib k.cu -o libk.a
 t "and not when a file does not compile" eval '[ "$rc" != 0 ] && no grep -qs "^ar" "$T/tools"'
 rm -f "$T/bin/ar"
 
+# plain C and C++ in the command of a .cu, a whole program in one line: nvcc gives each of them to the host compiler by
+# itself. What clang is told to compile CUDA goes for every file of its command, and on macOS a plain .cpp does not compile
+# with it: clang's CUDA headers are in front of the C++ library's
+of() { grep -F -- " $1 " "$T/runs" 2>/dev/null; }     # of FILE: the run of clang it was in
+NV -O2 -DM=1 a.cpp k.cu lib/b.c z.o -lm -L/l -o prog
+t "a .cpp next to a .cu is compiled by itself, with the options of the command and nothing of CUDA's" eval '[ "$(grep -c . "$T/runs")" = 3 ] && of a.cpp | grep -q -- "-O2 -DM=1 " && of a.cpp | grep -q -- " -c .*a.cpp" && no eval "of a.cpp | grep -q \"cuda_wrappers\|clang_fix\|cuda-gpu-arch\|k.cu\|z.o\""'
+t "a .c the same way, and as C" eval 'of lib/b.c | grep -q -- "-x c lib/b.c " && no eval "of lib/b.c | grep -q cuda-gpu-arch"'
+t "with the list of architectures, which nvcc tells them too" eval 'of a.cpp | grep -q -- "-D__CUDA_ARCH_LIST__=750 " && of lib/b.c | grep -q -- "-D__CUDA_ARCH_LIST__=750 "'
+t "and without a word about the libraries, which are for the link" eval 'of a.cpp | grep -q -- "-Wno-unused-command-line-argument"'
+A=$(grep "a\.o$" "$T/argv"); B=$(grep "b\.o$" "$T/argv")
+t "then the .cu is compiled and all is linked, with each object in its file's place" eval '[ -n "$A" ] && [ -n "$B" ] && seq_ "$A" k.cu -x none "$B" -x none z.o -lm && seq_ -o prog && has --cuda-gpu-arch=sm_75 && no has a.cpp && no has lib/b.c'
+t "and those objects are not left behind" eval '[ -n "$A" ] && [ ! -e "$A" ] && [ ! -e "${A%/*}" ]'
+NV k.cu -x cu a.cpp -o prog
+t "a .cpp that is said to be CUDA goes with the .cu" eval '[ "$(grep -c . "$T/runs")" = 1 ] && has a.cpp'
+NV a.cpp b.cpp k.o -o prog
+t "and with no CUDA to compile, one command does all" eval '[ "$(grep -c . "$T/runs")" = 1 ] && seq_ a.cpp b.cpp k.o'
+NV -c a.cpp k.cu lib/b.c
+t "-c of all of them leaves the object of each one here" eval '[ "$(grep -c . "$T/runs")" = 3 ] && of a.cpp | grep -q -- "-o a.o " && of k.cu | grep -q -- "-o k.o " && of lib/b.c | grep -q -- "-o b.o " && no eval "of a.cpp | grep -q cuda-gpu-arch"'
+NV --cuda-gpu-arch=sm_No CUDA devices found. -c k.cu -o k.o
+t "what CMake makes of native with no card is said for what it is" eval '[ "$rc" = 2 ] && grep -q "native.*no card.*CMAKE_CUDA_ARCHITECTURES=120" "$T/err" && [ ! -s "$T/runs" ]'
+NV -arch sm_90 -c a.cpp
+t "a plain file alone knows the architectures too, as nvcc's" eval 'has -D__CUDA_ARCH_LIST__=900 && no has --cuda-gpu-arch=sm_90'
+NV -arch sm_35 -c a.cpp
+t "and not a word is said about them: no device code is made" eval '[ "$rc" = 0 ] && [ ! -s "$T/err" ] && has -D__CUDA_ARCH_LIST__=750'
+FAKE_CLANG=23 NV -arch sm_110 -c a.cpp
+t "nor is anything of the device's compiler asked for" eval 'has -D__CUDA_ARCH_LIST__=1100 && no has --no-cuda-version-check'
+NV -M a.cpp k.cu
+t "-M (and -E) of all of them reads each one its way" eval '[ "$(grep -c . "$T/runs")" = 2 ] && of k.cu | grep -q -- "cuda-gpu-arch" && no eval "of a.cpp | grep -q \"cuda-gpu-arch\|clang_fix\""'
+FAKE_FAIL=1 NV a.cpp k.cu -o prog2
+t "one that does not compile stops it there, with the compiler's code" eval '[ "$rc" = 7 ] && [ "$(grep -c . "$T/runs")" = 1 ] && [ ! -e "$T/work/prog2" ]'
+
 run "$D" -x cuda -c k.cu -o k.o -Werror all-warnings
 t "nvcc's -Werror names a kind of warning, clang's does not" eval 'has -Werror && no has all-warnings'
 run "$D" -x cuda -c k.cu -o k.o -Werror -O2
@@ -455,7 +486,7 @@ t "nvcc's own environment: options before and after the ones given" eval 'has -O
 run "$N" -c h.cpp -o h.o
 t "nvcc's host compiler finds the toolkit's headers in a C++ file" seq_ -isystem "$S/include"
 run "$N" -c h.c -o h.o
-t "and takes a C file for C" seq_ -x c h.c -x none
+t "and takes a C file for C" eval 'seq_ -x c h.c && no seq_ h.c -x none'   # clang says that nothing follows it
 run "$N" -I=/a -L=/b -l=c -DX=f\\,g -c k.cu -o=k.o
 t "nvcc's = after a letter, and its way of writing a comma" eval 'has -I/a && has -L/b && has -lc && has -DX=f,g && seq_ -o k.o'
 run "$N" -v -c k.cu -o k.o
