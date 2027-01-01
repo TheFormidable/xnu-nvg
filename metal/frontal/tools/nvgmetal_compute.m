@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* nvgmetal_compute BUNDLE METALLIB [SERVICE]: NVGMetal's F1 probe on the GPU, as a Metal application sees the device.
  * Loads NVGMetal.bundle by path (nothing installed, no MetalPluginName needed), makes NVGMTLDevice on the accelerator
- * service SERVICE (default NVGAccelerator; the normal boot's is NVAccel), and runs the kernels of
+ * service SERVICE (default NVGAccelerator), and runs the kernels of
  * nvgmetal_compute.metal through public Metal calls only, checking every element on the CPU:
  *   fill    4096 threads, groups of 64 (one region)        and 1000 threads, groups of 64 (an edge region)
  *   copy    65536 threads through two buffers

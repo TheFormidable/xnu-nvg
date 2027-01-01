@@ -1,5 +1,5 @@
 /* nvg_texture_reciclado.inc: trozo de nvg_texture.c, que lo incluye; no se compila solo. */
-/* ---- the recycle cache (reuse-own/nvmtl_texrc.h) ------------------------------------------------------------------
+/* ---- the recycle cache (nvg_texrc.h) ------------------------------------------------------------------
  * Apple's OpenGL renderer makes and drops a texture for every glBlitFramebuffer: four kernel round trips each (memory,
  * the image's virtual range, both frees). A dead image of its own dedicated VRAM, colour, optimal, one sample, nothing
  * chained to its create info, is parked once the deferred release says the GPU is done with it, and the next texture
@@ -11,7 +11,7 @@ static uint64_t rc_now(void)
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
 }
-static void rc_free(struct nvg_device *d, struct tdev *td, nvmtl_texrc_entry *e, uint32_t k)
+static void rc_free(struct nvg_device *d, struct tdev *td, nvg_texrc_entry *e, uint32_t k)
 {
     for (uint32_t i = 0; i < k; i++) {
         td->vk.DestroyImage(d->dev, (VkImage)(uintptr_t)e[i].img, NULL);
@@ -27,17 +27,17 @@ static int rc_enabled(struct tdev *td)
 #else
         const char *me = NULL;
 #endif
-        td->rc_on = nvmtl_texrc_enabled(getenv("NVG_TEX_RECYCLE"), me) ? 1 : -1;
+        td->rc_on = nvg_texrc_enabled(getenv("NVG_TEX_RECYCLE"), me) ? 1 : -1;
     }
     return td->rc_on > 0;
 }
 /* everything parked goes back (VRAM is short); returns the bytes given */
 static uint64_t rc_give_back(struct nvg_device *d, struct tdev *td)
 {
-    nvmtl_texrc_entry out[NVMTL_TEXRC_N];
+    nvg_texrc_entry out[NVG_TEXRC_N];
     pthread_mutex_lock(&td->mu);
     const uint64_t bytes = td->rc.bytes;
-    uint32_t k = nvmtl_texrc_give_back(&td->rc, out);
+    uint32_t k = nvg_texrc_give_back(&td->rc, out);
     pthread_mutex_unlock(&td->mu);
     rc_free(d, td, out, k);
     return k ? bytes : 0;
@@ -50,23 +50,23 @@ static int tex_bind(void *x, VkDeviceMemory m, uint64_t off)
     return c->td->vk.BindImageMemory(c->d->dev, c->image, m, off);
 }
 static void tex_give_back(struct nvg_device *d, void *x) { rc_give_back(d, ((struct tex_bind *)x)->td); }
-/* the device's idle thread, about once a second: what was parked more than NVMTL_TEXRC_AGE_NS ago goes back. Before
- * this, aging ran only at a submit or a park, so an app that stopped kept up to NVMTL_TEXRC_BYTES parked. */
+/* the device's idle thread, about once a second: what was parked more than NVG_TEXRC_AGE_NS ago goes back. Before
+ * this, aging ran only at a submit or a park, so an app that stopped kept up to NVG_TEXRC_BYTES parked. */
 static void tex_idle(struct nvg_device *d, void *p)
 {
     struct tdev *td = p;
-    nvmtl_texrc_entry out[NVMTL_TEXRC_N];
+    nvg_texrc_entry out[NVG_TEXRC_N];
     pthread_mutex_lock(&td->mu);
-    const uint32_t k = td->rc.n ? nvmtl_texrc_age(&td->rc, rc_now(), out) : 0;
+    const uint32_t k = td->rc.n ? nvg_texrc_age(&td->rc, rc_now(), out) : 0;
     pthread_mutex_unlock(&td->mu);
     rc_free(d, td, out, k);
 }
-static int rc_take(struct nvg_device *d, struct tdev *td, const nvmtl_texrc_key *key, VkImage *img, struct nvg_allocation *al)
+static int rc_take(struct nvg_device *d, struct tdev *td, const nvg_texrc_key *key, VkImage *img, struct nvg_allocation *al)
 {
-    nvmtl_texrc_entry e, out[NVMTL_TEXRC_N];
+    nvg_texrc_entry e, out[NVG_TEXRC_N];
     pthread_mutex_lock(&td->mu);
-    uint32_t k = nvmtl_texrc_age(&td->rc, rc_now(), out);
-    int got = nvmtl_texrc_take(&td->rc, key, &e);
+    uint32_t k = nvg_texrc_age(&td->rc, rc_now(), out);
+    int got = nvg_texrc_take(&td->rc, key, &e);
     pthread_mutex_unlock(&td->mu);
     rc_free(d, td, out, k);
     if (!got) return 0;
@@ -80,15 +80,15 @@ static int rc_park(struct nvg_device *d, struct tdev *td, struct nvg_texture *t)
 {
     struct tpkg *p = tpkg(t);
     if (!p->rc_ok || td->rc_on <= 0 || !t->owns_memory || !atomic_load(&p->vram) ||
-        !nvmtl_texrc_eligible(1, 1, (void *)(uintptr_t)t->image, (void *)(uintptr_t)t->al.memory, (void *)(uintptr_t)p->rc_img,
+        !nvg_texrc_eligible(1, 1, (void *)(uintptr_t)t->image, (void *)(uintptr_t)t->al.memory, (void *)(uintptr_t)p->rc_img,
                               (void *)(uintptr_t)p->rc_mem, 0, !t->al.dedicated, 0, 0, p->bytes))
         return 0;
     struct nvg_allocation *al = malloc(sizeof *al);
     if (!al) return 0;
     *al = t->al;
-    nvmtl_texrc_entry e = { p->rc_key, (void *)(uintptr_t)t->image, al, p->bytes, 0 }, out[NVMTL_TEXRC_N];
+    nvg_texrc_entry e = { p->rc_key, (void *)(uintptr_t)t->image, al, p->bytes, 0 }, out[NVG_TEXRC_N];
     pthread_mutex_lock(&td->mu);
-    uint32_t k = nvmtl_texrc_put(&td->rc, &e, rc_now(), out);
+    uint32_t k = nvg_texrc_put(&td->rc, &e, rc_now(), out);
     pthread_mutex_unlock(&td->mu);
     rc_free(d, td, out, k);
     return 1;
@@ -173,7 +173,7 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
                ic.ci.tiling == VK_IMAGE_TILING_OPTIMAL && ic.ci.sharingMode == VK_SHARING_MODE_EXCLUSIVE &&
                !(ic.fmt.flags & (NVG_TEXFMT_DEPTH | NVG_TEXFMT_STENCIL)) && rc_enabled(td);
     if (p->rc_ok)
-        p->rc_key = nvmtl_texrc_key_of(ic.ci.flags, (uint32_t)ic.ci.imageType | (ic.ci.pNext ? (uint32_t)ic.formats[1] << 8 : 0), ic.ci.format, ic.ci.extent.width, ic.ci.extent.height,
+        p->rc_key = nvg_texrc_key_of(ic.ci.flags, (uint32_t)ic.ci.imageType | (ic.ci.pNext ? (uint32_t)ic.formats[1] << 8 : 0), ic.ci.format, ic.ci.extent.width, ic.ci.extent.height,
                                        ic.ci.extent.depth, ic.ci.mipLevels, ic.ci.arrayLayers, ic.ci.usage);
     VkResult r;
     if (p->rc_ok && rc_take(d, td, &p->rc_key, &t->image, &t->al)) {

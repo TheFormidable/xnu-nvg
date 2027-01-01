@@ -62,7 +62,7 @@ colecciones() {   # the collections the install would build, test only (root: km
   sudo kernel/nvgfb/mac/aux_nvgfb.sh check "$1/nvgfb/NVGFramebuffer.kext" || die "$1: la colección con NVGFramebuffer no enlaza; no se instaló nada"
 }
 probar() {
-  local n d v   # check_paquete resolves NMHDA's Lilu against the OpenCore of the stick
+  local n d v   # check_paquete resolves outside dependencies against the OpenCore of the stick
   d=$(diskutil list external physical | awk '/EFI|NO NAME/{print $NF; exit}'); [ -n "$d" ] || die "no veo la USB"
   diskutil mount "$d" >/dev/null || die "no monta la USB"
   v=$(diskutil info "$d" | sed -n 's/^ *Mount Point: *//p'); export NVG_EXTRA_KEXTS="$v/EFI/OC/Kexts"
@@ -91,11 +91,11 @@ instalar() {
   BPC=; [ -z "${VIEJO:-}" ] || BPC="nvgfbbpc=10 "
   [ "$N" = "$NUEVO" ] || { SAF=; REC=; }
   B=build/$N-usb; FB=/Library/Extensions/NVGFramebuffer.kext
-[ -d $B/nvga ] && [ -d $B/nvgrm ] && [ -d $B/nvgfb/NVGFramebuffer.kext ] && [ -d $B/hda/VoodooHDA.kext -o -d $B/nmhda/NMHDA.kext ] || die "falta $X/$B o está incompleto"
+[ -d $B/nvga ] && [ -d $B/nvgrm ] && [ -d $B/nvgfb/NVGFramebuffer.kext ] && [ -d $B/hda/VoodooHDA.kext ] || die "falta $X/$B o está incompleto"
 for n in "$VUELTA" "$NUEVO"; do   # the package and the one "vuelta" needs
   [ $n = $N ] || [ $N = "$NUEVO" ] || continue
   P=build/$n-usb
-  [ -d $P/nvgrm ] && [ -d $P/nvga ] && [ -d $P/nvgfb/NVGFramebuffer.kext ] && [ -d $P/hda/VoodooHDA.kext -o -d $P/nmhda/NMHDA.kext ] || die "falta $X/$P o está incompleto"
+  [ -d $P/nvgrm ] && [ -d $P/nvga ] && [ -d $P/nvgfb/NVGFramebuffer.kext ] && [ -d $P/hda/VoodooHDA.kext ] || die "falta $X/$P o está incompleto"
 done
 (cd $B && shasum -a 256 -c SHA256SUMS >/dev/null) || die "$B no coincide con su SHA256SUMS"
 L=$HOME/xnu-nvg-work/.gpu-lock
@@ -135,7 +135,7 @@ MISMO=; u=$(dwarfdump --uuid $B/nvga/NVGAccelerator.kext/Contents/MacOS/NVGAccel
 [ -n "$u" ] && kextstat -l -b com.theformidable.xnu-nvg.NVGAccelerator 2>/dev/null | grep -q "$u" && MISMO=1
 echo "Instalando $N. No lo cortes."
 sudo tools/tanda_final.sh instalar $B || die "tanda_final"
-AU=(); [ -d $B/nmhda ] && AU=(--nmhda "$B/nmhda"); [ -d $B/hda ] && AU=(--hda "$B/hda")
+AU=(); [ -d $B/hda ] && AU=(--hda "$B/hda")
 # revcpu=0 (Isaac 24-dic): RestrictEvents' CPU name patch changes a loaded page of the dyld cache and apps die later
 sudo kernel/k1/k1_usb.sh k1 $B/nvgrm --display $B/nvgdisplay "${AU[@]+"${AU[@]}"}" --with "${BPC}revcpu=0${PAN:+ $PAN}" "$V" || die "USB (k1_usb)"
 sudo tools/install/b2_usb.sh "$V" || die "USB (b2_usb)"
@@ -143,9 +143,8 @@ if [ $N != $NUEVO ] && [ -s "$SH_B" ]; then
   kext_on "$C" SimpleHDA.kext "$(cat "$SH_B")" && rm -f "$SH_B" || die "USB (SimpleHDA como antes)"
 fi
 sudo tools/vulkan-apps.sh --install || die "vulkan-apps"
-# NMHDA packages only: audio on by itself once the desktop is up (it stays inert at boot). VoodooHDA needs nothing
-if [ -d $B/nmhda ]; then sudo bash tools/install/nvg-audio.sh install || die "audio HDMI automático"
-else sudo bash tools/install/nvg-audio.sh remove || die "quitar audio HDMI automático"; fi
+# the audio job of packages before VoodooHDA
+sudo rm -rf "/Library/LaunchDaemons/com.theformidable.xnu-nvg.audio.plist" "/Library/Application Support/xnu-nvg/audio"
 # HDR is on unless nvgfbhdr=0: keep macOS from adding its own HDR10 mode (Settings > Displays); off, take that setting away
 case "$PAN " in *nvgfbhdr=0*) sudo bash tools/install/nvg-hdr-override.sh remove >/dev/null;;
   *) sudo bash tools/install/nvg-hdr-override.sh install || die "ajuste HDR del monitor";; esac
@@ -185,7 +184,7 @@ sums > "$R/escrito.sha256"
 remount
 sums > "$R/releido.sha256"
 diff "$R/escrito.sha256" "$R/releido.sha256" || die "la USB NO guardó lo escrito (copia buena en $R/EFI)"
-KX="nvgrm:XnuNvgRM nvgdisplay:NVGDisplay"; [ -d $B/nmhda ] && KX="$KX nmhda:NMHDA"; [ -d $B/hda ] && KX="$KX hda:VoodooHDA"
+KX="nvgrm:XnuNvgRM nvgdisplay:NVGDisplay"; [ -d $B/hda ] && KX="$KX hda:VoodooHDA"
 for k in $KX; do
   e=${k#*:}; [ $e != VoodooHDA ] || e=VoodooHDA_BL
   cmp -s "$B/${k%:*}/${k#*:}.kext/Contents/MacOS/$e" "$V/EFI/OC/Kexts/${k#*:}.kext/Contents/MacOS/$e" || die "${k#*:} de la USB no es el de $N"

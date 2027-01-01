@@ -11,7 +11,7 @@
 #                                        symbols (tools/check_kext_undef.sh; reinicio15: NVGDisplay without
 #                                        nvkms_*_pm_from_kapi was dropped by OpenCore, no picture). 5 needs nm, kmutil
 #                                        and PlistBuddy (Command Line Tools): without them it is SKIP, not FAIL.
-#                                        A dependency that is neither Apple's nor in DIR (NMHDA -> as.vit9696.Lilu) is
+#                                        A dependency that is neither Apple's nor in DIR (a Lilu plugin -> as.vit9696.Lilu) is
 #                                        taken from NVG_EXTRA_KEXTS (folders, ':'; default the stick's EFI/OC/Kexts,
 #                                        then ~/xnu-nvg-work/lilu-sdk/efi): not found, older than the kext asks, or off
 #                                        in that OpenCore's Kernel > Add is FAIL, not SKIP.

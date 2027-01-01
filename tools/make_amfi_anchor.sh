@@ -1,5 +1,5 @@
 #!/bin/bash
-# make_amfi_anchor.sh (xnu-nvg B2, from the fork's tool of the same name): create, on this machine only, a private code-signing chain and the matching codeless AMFIAnchor
+# make_amfi_anchor.sh (xnu-nvg B2): create, on this machine only, a private code-signing chain and the matching codeless AMFIAnchor
 # provider kext, so that graphics payloads signed with this chain can load into Apple platform processes (WindowServer)
 # with AMFI enabled, instead of needing amfi_get_out_of_my_way=0x1 amfi=0x80 in boot-args.
 #

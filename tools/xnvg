@@ -188,6 +188,9 @@ guardia_poner() { # BACKUP: internal OpenCore has no other disk to fall back on:
 PL
   chmod 644 "$jp"; rm -f "$st/restored"; nvram -d xnvg-starts 2>/dev/null; nvram -d xnvg-ws-loop 2>/dev/null; true
 }
+audio_viejo_fuera() {   # the job that turned HDMI audio on in packages before VoodooHDA
+  rm -rf "/Library/LaunchDaemons/com.theformidable.xnu-nvg.audio.plist" "/Library/Application Support/xnu-nvg/audio"
+}
 guardia_quitar() {
   rm -f /Library/LaunchDaemons/org.theformidable.xnu-nvg.bootguard.plist "$S/bootguard/restore.sh"
   nvram -d xnvg-starts 2>/dev/null; nvram -d xnvg-ws-loop 2>/dev/null; true
@@ -425,7 +428,6 @@ informe() { # one file for a bug report, without serial numbers, user name, mach
     sec ajustes; cat "$ENVF"
     sec instalado; cat "$ST"
     local f; f=$(ls -t "$S"/instalar-*.log 2>/dev/null | head -1); [ -z "$f" ] || { sec "ultima instalacion"; tail -n 80 "$f"; }
-    sec "audio HDMI"; tail -n 20 /Library/Logs/xnvg-audio.log
     local p='eventMessage CONTAINS "NVRM" OR eventMessage CONTAINS "xnvg" OR eventMessage CONTAINS "NVGMetal" OR eventMessage CONTAINS "NVGA"'
     sec "disposicion de la familia (NVGA)"; ioreg -rw0 -d 1 -c IOPCIDevice | grep nvga-layout
     sec "registro del driver desde el arranque"; log show --last boot --style compact --predicate "$p" | awk 'NR <= 300 { print; next } { t[NR % 400] = $0 } END { s = NR - 399; if (s < 301) s = 301; for (i = s; i <= NR; i++) print t[i % 400] }'
@@ -503,12 +505,10 @@ instalar() {
   fi
   [ -z "$bk" ] || [ ! -d "$bk/Kexts" ] || antes_en_usb "$bk"
   # what this install turns on that was not there, so that "volver" takes exactly that back
-  local au=; [ -f /Library/LaunchDaemons/com.theformidable.xnu-nvg.audio.plist ] || au=nuevo
-  if [ -f "$ST" ] && [ "$(sed -n 's/^dir=//p' "$ST")" = "$d" ]; then au=$(sed -n 's/^audio=//p' "$ST"); fi
   local cu=nuevo; case "$(readlink /usr/local/cuda || readlink /usr/local/cuda/bin)" in */cuda-sdk|*/cuda-sdk/bin) cu=;; esac
   if [ -f "$ST" ] && [ "$(sed -n 's/^dir=//p' "$ST")" = "$d" ]; then cu=$(sed -n 's/^cuda=//p' "$ST"); fi
   guardar_previo "$d"
-  { echo "audio=$au"; echo "cuda=$cu"; echo "dir=$d"; echo "fecha=$(date '+%F %R')"; echo "version=$(cat "$d/VERSION" 2>/dev/null || git -C "$X" rev-parse --short HEAD 2>/dev/null || echo ?)"
+  { echo "cuda=$cu"; echo "dir=$d"; echo "fecha=$(date '+%F %R')"; echo "version=$(cat "$d/VERSION" 2>/dev/null || git -C "$X" rev-parse --short HEAD 2>/dev/null || echo ?)"
     echo "usb=$V_EFI"; echo "log=$log"; echo "usbbak=$bk"; echo "vkapps=$vk"; echo "estado=incompleta"; } > "$ST"
   crear_apps || aviso "no pude crear las apps de $APPS"   # before anything changes, so that a failed install can be undone by click
   {
@@ -558,7 +558,7 @@ instalar() {
   mkdir -p /usr/local/bin && ln -sf "$X/tools/xnvg" /usr/local/bin/xnvg
   limpiar   # only now that the install went through
   # on by default, validated by hand (from the next login). The recovery after a GPU fault is NVGMetal's own default
-  if [ -d "$d/nmhda" ]; then bash "$X/tools/install/nvg-audio.sh" install || aviso "audio HDMI: no quedó (lo demás sí)"; else bash "$X/tools/install/nvg-audio.sh" remove >/dev/null 2>&1 || true; fi
+  audio_viejo_fuera
   CU=$(persona); [ "$CU" = root ] || webkit_apagar
   # a failure from here on leaves the driver installed
   if [ -n "$con_cuda" ]; then cuda || aviso "INSTALACIÓN INCOMPLETA: CUDA no quedó (el driver sí). Termínala con: xnvg cuda"; fi
@@ -594,7 +594,7 @@ volver() {
   fi
   [ "$(sed -n 's/^vkapps=//p' "$ST")" != nuevo ] || [ ! -f /Library/GPUBundles/libnvg_vkapps.dylib ] || "$X/tools/vulkan-apps.sh" --remove
   bash "$X/tools/install/nvg-hdr-override.sh" remove >/dev/null
-  [ "$(sed -n 's/^audio=//p' "$ST")" != nuevo ] || bash "$X/tools/install/nvg-audio.sh" remove >/dev/null
+  audio_viejo_fuera
   [ "$(sed -n 's/^cuda=//p' "$ST")" != nuevo ] || cuda_fuera volver || aviso "los enlaces de CUDA en /usr/local siguen"
   CU=${SUDO_USER:-$(id -un)}; [ "$CU" = root ] || webkit_reponer
   grep -qs 'xnvgguard=1' "${u:-}/EFI/OC/config.plist" || guardia_quitar   # what is restored may still need it
@@ -625,7 +625,7 @@ quitar() {
     if quiere "${XNVG_BORRAR_CUDA:-}" "¿Borrar también CUDA ($UH/xnu-nvg-motores/xnu-nvg, ~13 GB)?"; then rm -rf "$UH/xnu-nvg-motores/xnu-nvg"
     else echo "CUDA sigue en $UH/xnu-nvg-motores."; fi
   fi
-  [ ! -f "$X/tools/install/nvg-audio.sh" ] || bash "$X/tools/install/nvg-audio.sh" remove >/dev/null || queda "el encendido del audio HDMI sigue"
+  audio_viejo_fuera || queda "el encendido del audio HDMI sigue"
   [ ! -f "$X/tools/install/nvg-hdr-override.sh" ] || bash "$X/tools/install/nvg-hdr-override.sh" remove >/dev/null || queda "el ajuste HDR del monitor sigue"
   if [ $mal = 0 ]; then   # only then: after a partial removal the command, the firmware and the state stay, to retry
     rm -rf "$S/firmware" "$S/tandas"   # NVIDIA's files and the prepared copies: the installer gets them again

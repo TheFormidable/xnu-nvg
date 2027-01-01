@@ -31,7 +31,7 @@
 /* Idle release. What the pool keeps is for the next allocation of a process that is working; a process that stopped
  * (an app left open in the background) would otherwise hold it until it works again, because the pool only follows
  * the card at collection time. So a timer lets it go: the empty blocks and the kept dedicated memory once nothing was
- * allocated for NVG_MM_IDLE_POOL_MS; parked images age out on their own clock (NVMTL_TEXRC_AGE_NS, 1 s), now looked at
+ * allocated for NVG_MM_IDLE_POOL_MS; parked images age out on their own clock (NVG_TEXRC_AGE_NS, 1 s), now looked at
  * by the same timer. A game reuses within a frame, so it never reaches either. NVG_IDLE_RELEASE=0 turns it off. */
 #define NVG_MM_IDLE_TICK_MS 1000u
 #define NVG_MM_IDLE_POOL_MS 5000u

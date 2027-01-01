@@ -46,7 +46,7 @@ nvga_ret_t NVGAccelerator::createUserGPUTask()   // slot 307
 }
 
 // The family's IOAccelConfig (0x70 bytes; the family pre-fills it and reads it back for the device's limits and caps).
-// The values are those the reference driver's NVAccel measured and ships for NVIDIA GPUs on this family (nvrm-accel.cpp,
+// The values are those the reference driver's accelerator kext measured and ships for NVIDIA GPUs on this family (nvrm-accel.cpp,
 // populateAccelConfig): name, flags 0x30844300, caps 15, 16384x16384 textures. Field meanings beyond that are the
 // reference driver's findings; NVGA writes the same bytes and nothing else, and refuses a buffer that would cross its page.
 nvga_ret_t NVGAccelerator::populateAccelConfig(IOAccelConfig *c)   // slot 310

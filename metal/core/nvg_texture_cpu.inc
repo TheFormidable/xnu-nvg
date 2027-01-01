@@ -157,7 +157,7 @@ static int cpu_access_f(struct nvg_device *d, struct nvg_texture *t, const struc
         }
         return 0;
     }
-    /* M28 (AUDITORIA-REFERENCIA; the reference's nvmtl_tex_upload.h): a replaceRegion outside WindowServer does not wait
+    /* M28 (AUDITORIA-REFERENCIA; as the reference): a replaceRegion outside WindowServer does not wait
      * for its copy. The app's bytes go to one of four staging slots (each one buffer, one resource id, reused: the queue's
      * hazards order its copies) and the copy is committed on the texture queue before returning, so every command buffer
      * committed after it, and every later getBytes (same queue), runs behind it. A slot is written again only after the

@@ -148,7 +148,7 @@ def host():
     if x['os']=='Darwin':
         for key,cmd in [('nvrm',['/usr/sbin/ioreg','-r','-c','NVRM','-d','1']),('kexts',['/usr/bin/kmutil','showloaded'])]:
             try:
-                x[key]='\n'.join(l for l in run(cmd).splitlines() if re.search(r'NVRM|NVAccel|NVIDIA',l,re.I))[:16000]
+                x[key]='\n'.join(l for l in run(cmd).splitlines() if re.search(r'NVRM|XnuNvg|NVGA|NVIDIA',l,re.I))[:16000]
             except (OSError,RuntimeError,subprocess.TimeoutExpired) as e: x[key+'_error']=str(e)
     return x
 def main():

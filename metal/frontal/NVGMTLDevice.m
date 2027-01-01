@@ -292,7 +292,7 @@ static void nvg_dnrs(id self, SEL _cmd, SEL missing)
     NVGMTLLog("-[%s %s]: not implemented by NVGMetal (unrecognized selector)", object_getClassName(self), sel_getName(missing));
     ((void (*)(id, SEL, SEL))nvg_dnrs_super)(self, _cmd, missing);
 }
-/* the reference driver's forwarding net (plugin/NVMTLForward.m): a selector no NVGMetal class implements is not fatal. Its signature
+/* the reference driver's forwarding net: a selector no NVGMetal class implements is not fatal. Its signature
  * comes from Apple's own declaration of the same selector (any MTL* protocol or the system's _MTL/MTLIOAccel classes),
  * else it is synthesised from the colons; the call returns zero and is named in the log as "SPI-STUB ... NOT
  * IMPLEMENTED" (with a warning when the return is a pointer), so the list of missing selectors is closed from the

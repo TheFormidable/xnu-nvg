@@ -16,7 +16,7 @@ Después de pulsar Enter:
 Enter para empezar, Ctrl-C para salir.
 TXT
 read -r _ || exit 1
-log stream --style compact --predicate 'process == "kernel" AND (eventMessage CONTAINS "NVG" OR eventMessage CONTAINS "NVRM" OR eventMessage CONTAINS "NMHDA" OR eventMessage CONTAINS "panic")' > "$D/kernel.log" 2>&1 &
+log stream --style compact --predicate 'process == "kernel" AND (eventMessage CONTAINS "NVG" OR eventMessage CONTAINS "NVRM" OR eventMessage CONTAINS "panic")' > "$D/kernel.log" 2>&1 &
 L=$!
 caffeinate -dis -t "$S" &
 C=$!

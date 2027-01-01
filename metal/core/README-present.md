@@ -16,7 +16,7 @@ NVGAccelerator. Diseño: `2508c38b:docs/historico/diseno/05-iosurface-presentaci
 
 ### Ruta de la VRAM
 
-`newTextureWithDescriptor:iosurface:plane:` → `nvg_present_check` (reglas de la referencia, `nvmtl_plane_alias.h`) →
+`newTextureWithDescriptor:iosurface:plane:` → `nvg_present_check` (reglas de la referencia) →
 `nvg_present_import_shape` (requisitos de la imagen LINEAR con memoria externa OPAQUE_FD; el driver dice si se puede
 importar) → `nvg_surface_vram_fd_v1(surface, plane, bytes)` del facade → `vkAllocateMemory` con
 `VkImportMemoryFdInfoKHR` (dentro, vfd hace `SURF_GRANT` de NVGA y el DUP RM) → `nvg_texture_create_on_memory_ex`
@@ -63,7 +63,7 @@ CANCEL vale como «escritura terminada» para NVGA (A5): el plano queda listo y 
 v1 añade al frame la latencia del hilo de compleción. v2 armará el hold (`NVGA_HOLD_ARM_FD` con el timeline) para que la
 pantalla espere al semáforo en hardware, sin CPU en el camino; con un único hold armado NVGA hace el flip enseguida.
 
-Duplicados y planos por superficie: `nvmtl_fence_hold` de la referencia (16 superficies por registro; la 17.ª abre otro).
+Duplicados y planos por superficie: como la referencia (16 superficies por registro; la 17.ª abre otro).
 
 ## D1: WindowServer de punta a punta (05-dic)
 

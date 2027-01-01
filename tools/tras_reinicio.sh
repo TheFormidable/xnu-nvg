@@ -4,7 +4,7 @@
 # what the layout guard decided, Metal, audio and the errors seen on macOS 26.7.5, then plays one system sound.
 L=$(mktemp); trap 'rm -f "$L"' EXIT
 echo "== macOS $(sw_vers -productVersion) ($(sw_vers -buildVersion)), arranque $(date -r "$(sysctl -n kern.boottime | sed 's/^{ sec = \([0-9]*\).*/\1/')" '+%H:%M')"
-echo "== kexts"; kmutil showloaded 2>/dev/null | grep -iE 'nvg|voodoo|nmhda|simplehda' | awk '{print "  " $6, $7}'
+echo "== kexts"; kmutil showloaded 2>/dev/null | grep -iE 'nvg|voodoo|simplehda' | awk '{print "  " $6, $7}'
 /usr/bin/log show --last boot --style compact --info --predicate 'eventMessage CONTAINS "NVGA" OR eventMessage CONTAINS "NVGMetal" OR eventMessage CONTAINS "air2nvvm"' 2>/dev/null > "$L"
 echo "== puerta"; grep -oE 'NVGA: (layout de la familia|desplazamientos|ranuras de la familia|no se adjunta|macOS ).*' "$L" | sort -u | cut -c1-200 | sed 's/^/  /'
 echo "== pantalla"; system_profiler SPDisplaysDataType 2>/dev/null | grep -E 'Chipset|Metal|Resolution|UI Looks' | sed 's/^ */  /'

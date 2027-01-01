@@ -111,5 +111,5 @@ read-write tier 1, not all of it.
 
 ## Later
 
-- Reuse the reference driver's own `nvmtl_texrc.h` (texture recycling) once allocation shows up in profiles.
+- Texture recycling: `nvg_texrc.h`.
 - Texture atomics, texture buffers on a GPU (host test only), sparse textures (nvg_sparse.c has the binds).

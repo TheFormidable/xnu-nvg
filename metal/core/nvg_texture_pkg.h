@@ -4,7 +4,7 @@
  * "texturas". */
 #ifndef NVG_TEXTURE_PKG_H
 #define NVG_TEXTURE_PKG_H
-#include "../reuse-own/nvmtl_texrc.h"
+#include "nvg_texrc.h"
 #include "nvg_device_internal.h"
 #include "nvg_texture_ext.h"
 #include "nvg_texture_fmt.h"
@@ -70,9 +70,9 @@ struct tdev {
     struct nvg_cq *cq;
     struct nvg_buffer *stage;         /* their staging buffer (Shared), grown by powers of two */
     atomic_int hooked;                /* the argument hook is registered */
-    /* the recycle cache (reuse-own/nvmtl_texrc.h): dead images of a recurring shape keep their own memory, td->mu */
+    /* the recycle cache (nvg_texrc.h): dead images of a recurring shape keep their own memory, td->mu */
     int rc_on;
-    nvmtl_texrc_state rc;
+    nvg_texrc_state rc;
     struct nvg_texture *all;          /* td->mu: every texture (B5) */
 };
 extern const struct nvg_args_hook nvg_tex_args_hook;
@@ -102,7 +102,7 @@ struct tpkg {
     void (*on_release)(struct nvg_device *, void *);   /* a heap's range, given back once the GPU is done */
     void *on_release_arg;
     int rc_ok;                        /* made recyclable: rc_key, and the image and memory it was made with */
-    nvmtl_texrc_key rc_key;
+    nvg_texrc_key rc_key;
     VkImage rc_img;
     uint64_t rc_mem;
     _Atomic int vram;                         /* its memory is device-local */

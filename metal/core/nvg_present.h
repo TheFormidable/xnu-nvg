@@ -30,7 +30,7 @@
  *
  * Independent bookkeeping lives in nvg_present_records.h (surfaces used by one command buffer) and
  * nvg_surface_rules.h (plane geometry and safe texture extents). The production path includes neither the comparison
- * headers under metal/reuse-own nor its presentation queue.
+ * headers nor its presentation queue.
  *
  * Thread safety: any thread; the per-device state has its own lock, taken after d->mu never (it is a leaf). */
 #ifndef NVG_PRESENT_H
@@ -188,13 +188,13 @@ int nvg_present_texture_create(struct nvg_device *d, const struct nvg_texture_de
                                struct nvg_surface_texture **out, char *why, size_t why_len);
 /* The texture goes now; its memory when the GPU is done with everything submitted so far. */
 void nvg_present_texture_destroy(struct nvg_device *d, struct nvg_surface_texture *st);
-/* the reference driver's import cache (nvmtl_import_cache.h): an image nobody holds is kept 2 s, at most 128 of them and 64 MiB of them
+/* the reference driver's import cache: an image nobody holds is kept 2 s, at most 128 of them and 64 MiB of them
  * (the oldest go first; an image larger than that is not kept). The IOSurface is retained while its image lives, so its id
  * cannot be recycled under the cache: the reference driver's cookie has nothing to detect here. */
 #define NVG_PRESENT_P3_KEEP_NS  2000000000ull
 #define NVG_PRESENT_P3_KEEP_MAX 128u
 /* P1: an import whose last texture went is kept, with its IOSurface retained, for the next texture of the same plane
- * (the reference driver's nvmtl_import_cache.h: CoreAnimation wraps the same few surfaces in a new texture every frame) */
+ * (as the reference driver: CoreAnimation wraps the same few surfaces in a new texture every frame) */
 #define NVG_PRESENT_P1_KEEP_NS  2000000000ull
 #define NVG_PRESENT_P1_KEEP_MAX 32u
 /* Work to do once the copy-outs of cmd's command buffer are done (route P3 writes the plane's pages after the GPU):

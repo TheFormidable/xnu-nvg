@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* nvgmetal_textures BUNDLE METALLIB [SERVICE] [--only SECTION,...]: the GPU probe of NVGMetal's package "texturas", as a Metal application
  * sees the device. Loads NVGMetal.bundle by path (nothing installed), makes NVGMTLDevice on the accelerator service
- * SERVICE (default NVGAccelerator; the normal boot's is NVAccel) and checks, through public Metal calls only, every
+ * SERVICE (default NVGAccelerator) and checks, through public Metal calls only, every
  * texel on the CPU:
  *   cpu       replaceRegion / getBytes of 1D, 1D array, 2D (with mips), 2D array, cube, 3D; Shared and Managed
  *   refuse    ASTC, getBytes of a Private texture (nil or a logged refusal, never data); a Memoryless render target is made (M15)

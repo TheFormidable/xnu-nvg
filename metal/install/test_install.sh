@@ -135,7 +135,7 @@ bad link 'ln -s /tmp "$X/Contents/Resources/outside"' "symbolic links"
 bad dep 'printf "DEP /opt/local/lib/libzstd.1.dylib\n" >> "$X/Contents/MacOS/NVGMetal"' "loads /opt/local/lib/libzstd.1.dylib"
 bad sibling 'rm "$X/Contents/MacOS/libnvg_tls.dylib"' "no Contents/MacOS/libnvg_tls.dylib"
 bad digest 'sed -i "s/^ICD 1 0 0/ICD 1 0 1/" "$X/Contents/MacOS/nvg-closure-$D.manifest"' "digest (END line)"
-bad plist 'sed -i "s/NVGMTLDevice/NVMTLDevice/" "$X/Contents/Info.plist"' "NSPrincipalClass"
+bad plist 'sed -i "s/NVGMTLDevice/OtherDevice/" "$X/Contents/Info.plist"' "NSPrincipalClass"
 bad private 'chmod 700 "$X/Contents/vendor-local/$D"' "not readable by every process"
 bad writable 'chmod o+w "$X/Contents/Resources/templates/t.glvc"' "writable by others"
 bad seal 'printf x >> "$X/Contents/Resources/templates/t.glvc"' "codesign --verify --strict fails"
@@ -148,7 +148,7 @@ export NVGMETAL_INSTALL_TEST_ROOT=$T/root NVGMETAL_BACKUPS_KEEP=99   # pruning h
 I=$here/nvgmetal_install.sh
 TG=$T/root/Library/GPUBundles/NVGMetal.bundle
 BKD="$T/root/Library/Application Support/xnu-nvg/nvgmetal-backups"
-mkdir -p "$T/root/Library/GPUBundles/NVMTLDriver.bundle"; echo reference > "$T/root/Library/GPUBundles/NVMTLDriver.bundle/x"
+mkdir -p "$T/root/Library/GPUBundles/OtherDriver.bundle"; echo other > "$T/root/Library/GPUBundles/OtherDriver.bundle/x"
 v() { grep -ao 'MACHO NVGMetal v[0-9]' "$TG/Contents/MacOS/NVGMetal" 2>/dev/null | awk '{print $3}'; }
 out=$("$I" check "$B1"); ok "check" '[[ $out == *"NVGMETAL_CHECK PASS"* && $out == *"would create"* ]]'
 out=$("$I" install "$B1"); ok "install over nothing" '[[ $out == *"NVGMETAL_INSTALL PASS"*"before: absent"* ]] && [ "$(v)" = v1 ]'
@@ -171,7 +171,7 @@ out=$("$I" restore "$third"); ok "restore v2" '[ "$(v)" = v2 ] && nvgb_verify "$
 rm -rf "$T/broken"; cp -R "$B1" "$T/broken"; printf x >> "$T/broken/Contents/vendor-local/$D/libnvidia-vulkan.so.$D"
 out=$("$I" install "$T/broken" 2>&1) && rc=0 || rc=$?
 ok "a broken bundle is refused, nothing changes" '[ $rc -ne 0 ] && [[ $out == *"nothing changed"* ]] && [ "$(v)" = v2 ]'
-ok "the reference driver bundle untouched" '[ "$(cat "$T/root/Library/GPUBundles/NVMTLDriver.bundle/x")" = reference ]'
+ok "another driver bundle untouched" '[ "$(cat "$T/root/Library/GPUBundles/OtherDriver.bundle/x")" = other ]'
 out=$("$I" status); ok "status" '[[ $out == *"installed"*"normal"*"check: PASS"*"backups"* ]]'
 
 # ---- ws: will WindowServer load it (D7) -----------------------------------------------------------------------------
@@ -180,7 +180,7 @@ out=$("$I" ws "$BV"); ok "ws on a bundle, nothing published: READY" '[[ $out == 
 out=$("$I" install "$BV"); ok "install the validation variant" '[[ $out == *"NVGMETAL_INSTALL PASS"* ]] && [ -f "$TG/Contents/Resources/probe-claims.txt" ]'
 printf '+-o NVGAccelerator  <class NVGAccelerator>\n    {\n      "MetalPluginName" = "../../../Library/GPUBundles/NVGMetal"\n      "MetalPluginClassName" = "NVGMTLDevice"\n      "IOGLBundleName" = "AppleMetalOpenGLRenderer"\n    }\n' > "$T/ioreg.out"
 out=$("$I" ws); ok "ws on the installed one, published: PASS" '[[ $out == *"PASS  NVGAccelerator publishes MetalPluginName"* && $out == *"NVGMETAL_WS PASS"* ]]'
-sed -i 's/NVGMetal"$/NVMTLDriver"/; s/"NVGMTLDevice"/"NVMTLDevice"/' "$T/ioreg.out"
+sed -i 's/NVGMetal"$/OtherDriver"/; s/"NVGMTLDevice"/"OtherDevice"/' "$T/ioreg.out"
 out=$("$I" ws) && rc=0 || rc=$?; ok "ws: the reference driver's plugin published is a FAIL" '[ $rc -ne 0 ] && [[ $out == *"nvga_ctl publish nvgmetal"* && $out == *"NVGMETAL_WS FAIL"* ]]'
 rm "$T/ioreg.out"
 rm -rf "$T/arm"; cp -R "$BV" "$T/arm"; sed -i 's/^ARCH x86_64/ARCH arm64/; s/^SYM .*/SYM _OBJC_CLASS_$_Other/' "$T/arm/Contents/MacOS/NVGMetal"

@@ -152,7 +152,7 @@ uint64_t nvgak::stamp_memory(NVGAccelerator *a, unsigned int *count)
     return (uint64_t) (uintptr_t) a->stamps;
 }
 
-// As the reference driver's NVAccel::newGPUTask: one set of 32 GPU address ranges, shared by every task, from which the family
+// As the reference driver's accelerator kext: one set of 32 GPU address ranges, shared by every task, from which the family
 // hands out the addresses of its memory maps (IOAccelTask::allocate 0x14b9e2a2: range map +0x78). P5: range i is
 // [NVGA_VA_BASE + i 2^40, +2^40) (rm/nvga_rm.h), one window each of NVGA's RM VA space where commitIntoGPUPageTable
 // maps the memory for real (rm/nvga_vamap.c), so the ranges never overlap one another (the reference driver's all started at 0)
@@ -352,7 +352,7 @@ static void nvga_publish(OSObject *owner, IOTimerEventSource *timer)
         timer->setTimeoutMS(2000);
 }
 
-// A6, as the reference driver's NVAccel since b03ad413 (written in this project): once the family has started, the kext holds one
+// A6, as the reference driver's accelerator kext since b03ad413 (written in this project): once the family has started, the kext holds one
 // reference on itself and never gives it back, so neither the kernel (which unloads a kext about a minute after its last
 // instance is gone) nor `kmutil unload` can take its code away while something registered elsewhere still points into
 // it: the static records of nvga-slots and nvga-selectors that user clients still closing after stop() write, the

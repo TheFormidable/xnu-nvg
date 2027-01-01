@@ -340,7 +340,7 @@ typedef int (*nvg_dup_fn)(void *,uintptr_t,struct nvg_dup55 *);
 struct nvg_share57 {uint32_t client,object;struct nvg_share_policy policy;uint32_t status;};
 _Static_assert(sizeof(struct nvg_share57)==24,"NVOS57");
 typedef int (*nvg_share_fn)(void *,uintptr_t,struct nvg_share57 *);
-/* NVRM's surface share escapes (cardsrc kexts/NVRM/nvrm_surfshare_abi.h, version 2), sent on an RM control connection:
+/* The RM kext's surface share escapes (version 2), sent on an RM control connection:
  * 0xE2 SURF_VRAM gives the RM client hClient DUP access to the video memory of an IOSurface the calling task holds
  * (out: hSrcClient, hSrcMemory, size, pad = the block); 0xE3 SURF_DIRTY says the caller's completed GPU writes made that
  * video memory the newest copy of the surface (pad: 0, or the block the caller imported). Status 0 or 0x8000000N. */

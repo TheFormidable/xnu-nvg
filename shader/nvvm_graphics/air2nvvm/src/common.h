@@ -12,7 +12,7 @@
 //         --dp-templates DIR [--opt N] [--tess spacing,order] writes that GLVC itself, with the device template's
 //         dp/cgopts (what air2glvc.py + dp_template.py apply write, byte for byte: tools/check_glvc_writer.sh).
 //
-// Resource ABI (the NVMTL plugin's, PR #36 nvmtl_air_nir_abi.h): set S binding 640 holds the
+// Resource ABI (PR #36): set S binding 640 holds the
 // buffer-address table (31 x u64, stride 8), [[buffer(n)]] is entry n; textures 32+n (sampled or
 // read), 480+n (write / read_write), samplers 160+n; constexpr samplers 176+k. A kernel reads 48
 // bytes of push constants (threads_per_grid, thread_base, threadgroup_base, threadgroups_per_grid).
@@ -296,7 +296,7 @@ struct Ctx {
   Value *ssboBase(unsigned n, Type *ptrTy, bool readonly) {
     GlobalVariable *&g = ssboG[n];
     if (!g) {
-      auto *ty = StructType::create(C, {ArrayType::get(i32(), 0)}, "NVMTLBuf" + std::to_string(n));
+      auto *ty = StructType::create(C, {ArrayType::get(i32(), 0)}, "NVGMTLBuf" + std::to_string(n));
       g = new GlobalVariable(M, ty, false, GlobalValue::InternalLinkage, UndefValue::get(ty), "nvmtl.buf." + std::to_string(n),
                              nullptr, GlobalValue::NotThreadLocal, 1);
       Res r; r.kind = "ssbo"; r.glob = g->getName().str(); r.set = set; r.binding = n; r.slot = n; r.readonly = readonly; res.push_back(r);
@@ -312,7 +312,7 @@ struct Ctx {
   // per member, so the location the ICD assigns each member (record word 29) can be carried over member by member
   Value *pushWord(unsigned i) {
     if (!push) {
-      auto *ty = StructType::create(C, std::vector<Type *>(kPushWords, i32()), "NVMTLPush");
+      auto *ty = StructType::create(C, std::vector<Type *>(kPushWords, i32()), "NVGMTLPush");
       push = new GlobalVariable(M, ty, true, GlobalValue::InternalLinkage, UndefValue::get(ty), "nvmtl.push", nullptr,
                                 GlobalValue::NotThreadLocal, 4);
       Res r; r.kind = "push"; r.glob = push->getName().str(); r.bytes = 4 * kPushWords; res.push_back(r);
@@ -325,7 +325,7 @@ struct Ctx {
   void ensureTable() {
     if (table) return;
     if (tablePush >= 0) fail("resource", "a texture or levels entry of the address table: the table is in memory (--table-push), not set 3");
-    auto *ty = StructType::create(C, {ArrayType::get(B.getInt64Ty(), tableN)}, "NVMTLTable");
+    auto *ty = StructType::create(C, {ArrayType::get(B.getInt64Ty(), tableN)}, "NVGMTLTable");
     table = new GlobalVariable(M, ty, true, GlobalValue::InternalLinkage, UndefValue::get(ty), "nvmtl.table", nullptr,
                                GlobalValue::NotThreadLocal, 4);
     Res r; r.kind = "table"; r.glob = table->getName().str(); r.set = set; r.binding = kTableBinding; r.bytes = 8 * tableN;

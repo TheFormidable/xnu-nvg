@@ -388,7 +388,7 @@ int p3_copies(struct present_dev *pd, struct nvg_cmd *c, struct nvg_hz *local, c
         /* The seed moves only with a CPU write. A plane an app's GPU wrote (a hold retired, SURF_DIRTY) is new content with
          * the seed where it was: NVGA says so as "only the video memory is valid"; the CPU lock below pages it off, which
          * makes the system copy valid again, so the next use is skipped until the next GPU write. The reference driver does the same with
-         * a generation it bumps at each publication (plugin NVMTLObjects.m nvmtlSurfaceIn: seed AND vram gen). A page-off
+         * a generation it bumps at each publication (seed and video memory generation). A page-off
          * by a third party between two uses hides one write: NVGA has no generation to tell it by. */
         struct nvga_surf_state ss = { .surface = st->surface, .plane = st->plane, .status = UINT32_MAX };
         const int ste = pd->k.surf_state ? pd->k.surf_state(pd->k.ctx, &ss) : -1;

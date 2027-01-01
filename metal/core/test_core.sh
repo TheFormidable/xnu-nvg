@@ -55,6 +55,10 @@ rm -f "$out.gp"
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
     -o "$out.mm" "$here/test_memmgr.c" && "$out.mm" || { rm -f "$out.mm"; exit 1; }
 rm -f "$out.mm"
+# the texture recycle cache
+$cc -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+    -o "$out.rc" "$here/test_texrc.c" && "$out.rc" > /dev/null && echo "test_texrc PASS" || { echo "test_texrc FAIL"; rm -f "$out.rc"; exit 1; }
+rm -f "$out.rc"
 # execution model (NVGMetal M3): resource ids, hazards, allocator
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
     -o "$out.exec" "$here/test_exec.c" "$here/nvg_exec.c"

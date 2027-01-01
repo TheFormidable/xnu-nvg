@@ -110,7 +110,7 @@ struct nvga_a4 {
 
 // ---- the family's lock (IOGraphicsAccelerator2, 25G342: IOLock * at +0x88, its waiter count at +0x90) ----
 // As the family's own lockers do it (IOAccelSharedUserClient2 and the others, read in the KC): count the waiter, take
-// the lock, lock_busy, acceleratorDidLock; and the reverse. The reference driver's NVAccel takes it the same way (nvFamLock).
+// the lock, lock_busy, acceleratorDidLock; and the reverse. The reference driver's accelerator kext takes it the same way (nvFamLock).
 
 // A4 2b: NVGA's own paths pin the lock (nvga_lock_owner.h): a page-off they cause (a device cache let go) waits with
 // it held rather than let it go under them. Only the page-off itself takes it unpinned (nvga_cache.cpp).

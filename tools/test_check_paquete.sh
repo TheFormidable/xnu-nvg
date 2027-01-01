@@ -18,10 +18,10 @@ mk; mkdir -p "$T/p/payload"; mv "$T/p/DRIVER" "$T/p/payload/"; echo 620.70.06 > 
 mk; mkdir -p "$T/q"; ln -s "$T/p/nvgmetal" "$T/q/m"; printf '\177ELF 620.70.06' > "$T/p/nvgmetal/z.so"; echo 620.85.02 > "$T/q/DRIVER"; want fail "$T/q"; rm -rf "$T/q"
 mk; mkdir -p "$T/p/nvgrm"; want fail "$T/p"
 want pass --fuente
-# a kext with a dependency outside the package (NMHDA -> Lilu), macOS with Command Line Tools only
-NM=${NVG_TEST_NMHDA:-$HOME/xnu-nvg-work/lilu-sdk/out/NMHDA.kext}; LI=${NVG_TEST_LILU:-$HOME/xnu-nvg-work/lilu-sdk/efi/Lilu.kext}
-if [ -d "$NM" ] && [ -d "$LI" ] && command -v kmutil >/dev/null; then
-  mk; mkdir -p "$T/p/nmhda" "$T/lilu" "$T/old"; cp -R "$NM" "$T/p/nmhda/"; cp -R "$LI" "$T/lilu/"; cp -R "$LI" "$T/old/"
+# a kext with a dependency outside the package (a Lilu plugin), given in NVG_TEST_PLUGIN, macOS with Command Line Tools only
+NM=${NVG_TEST_PLUGIN:-}; LI=${NVG_TEST_LILU:-$HOME/xnu-nvg-work/lilu-sdk/efi/Lilu.kext}
+if [ -n "$NM" ] && [ -d "$NM" ] && [ -d "$LI" ] && command -v kmutil >/dev/null; then
+  mk; mkdir -p "$T/p/plugin" "$T/lilu" "$T/old"; cp -R "$NM" "$T/p/plugin/"; cp -R "$LI" "$T/lilu/"; cp -R "$LI" "$T/old/"
   /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 1.1.0' "$T/old/Lilu.kext/Contents/Info.plist"
   NVG_EXTRA_KEXTS=$T/lilu want pass "$T/p"
   NVG_EXTRA_KEXTS=$T/nada want fail "$T/p"

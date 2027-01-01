@@ -6,7 +6,7 @@ import collections, json, re, sys
 
 g = json.load(open('graphify-out/graph.json'))
 SKIP = ('k1-results/', '.github/', 'site/')
-BAD = re.compile(r'/Users/|/home/|@[\w-]+\.\w|nullmoth', re.I)
+BAD = re.compile(r'/Users/|/home/|@[\w-]+\.\w', re.I)
 nodes = [n for n in g['nodes'] if n.get('file_type') == 'code' and n.get('source_file')
          and not n['source_file'].startswith(SKIP) and not BAD.search(n['label'] + n['source_file'])]
 size = collections.Counter('/'.join(n['source_file'].split('/')[:-1][:2]) for n in nodes)

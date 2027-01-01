@@ -4,7 +4,7 @@
  * Design: 2508c38b:docs/historico/diseno/NVGA-0-contrato-y-diseno.md.
  *
  * NVGAccelerator is the IOAccelerator of xnu-nvg: the class WindowServer, IOSurface and Metal.framework open for the
- * card. It replaces the reference driver's NVAccel.kext. Apple's own user clients (IOAccelSharedUserClient2, IOAccelDevice2, the
+ * card. It replaces the reference driver's accelerator kext. Apple's own user clients (IOAccelSharedUserClient2, IOAccelDevice2, the
  * command queue and display pipe clients) come from IOAcceleratorFamily2 unchanged; this header holds only the
  * vendor user-client types NVGA adds in its own range, which every process that may open an IOAccelerator can open,
  * the app sandbox included:

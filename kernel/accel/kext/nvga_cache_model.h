@@ -152,7 +152,7 @@ static inline void nvga_po_words(volatile uint16_t *w, uint16_t bit, uint32_t va
 
 /* A CPU writer may have changed the IOSurface since NVGA last made its video memory current: the IOSurface's seed (shared page
  * +0xc, the low half of the counters: bumped by processorDataUpdated and set_current_device_cache; 25G342) is not what NVGA saw.
- * This is what IOSurfaceGetSeed returns, and what the reference driver compares (nvmtl_vram_tag_current: its tag is the seed of its last
+ * This is what IOSurfaceGetSeed returns, and what the reference driver compares (its tag is the seed of its last
  * write; a read-only lock does not move it). +0x10 (the high half) counts every unlockSurface, a read-only lock's too (the CPU
  * route of NVGMetal and the compositor's reads take one a frame): it is not a write and is not looked at. K1 24H241 17:35, with
  * it compared: 30 page-ons a second, 17.5 MiB each, with the desktop quiet. Read without the IOSurface's lock: a torn or racing

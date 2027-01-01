@@ -86,7 +86,7 @@ IOReturn NVGFramebuffer::gEnable(OSObject *o, void *, void *, void *, void *)
     return kIOReturnSuccess;
 }
 
-/* As the reference driver's NVRMFB before it allocates the first scanout: the kernel console stops drawing before NVKMS takes
+/* As the reference driver before it allocates the first scanout: the kernel console stops drawing before NVKMS takes
  * the screen (a verbose boot would keep writing into the firmware console, whose VRAM stays reserved: C-161). Once per boot, on the first light of any head. Given back when that light fails, unless the
  * RM had already silenced the console for its BAR1 move (xnvgbar1: D-K41). */
 static volatile UInt32 g_console_quiet;

@@ -2,7 +2,7 @@
 # shader/nvvm_graphics/ulp/ulp-gpu-run.sh TAG [SECONDS] [entry-regex]: the ULP probe on the RTX 5050 (Mac).
 # Every probe kernel (blobs.tgz from make_blobs.sh: 75 kernels with Metal precision, 70 with the bare MUFU lowering
 # as _a) runs from its pipeline binary in its own process (gpu_run.c, no SPIR-V, no compiler, no hook), under the
-# guard of pb/guard.sh (exit 10 on any WindowServer or NVRM/NVAccel fault-counter change). A failed submission or
+# guard of pb/guard.sh (exit 10 on any change). A failed submission or
 # fence (exit 3) stops the remaining kernels. The outputs are judged by cpu_run --eval with the same inputs and code
 # as the cloud's CPU run. Writes only under shader/nvvm_graphics/ulp/runs/TAG.
 # Results: runs/TAG/{env.txt, gpu.log, gpu.jsonl, table.txt}.

@@ -542,7 +542,7 @@ static void NVGMTLPretranslate(NVGMTLLibrary *lib, NVGMTLDevice *device);
     return self;
 }
 - (void)dealloc { nvg_mtlb_free(&_m); }
-/* M27 (AUDITORIA-REFERENCIA; the reference's nvmtl_pretranslate.h): the kernels of a new library are translated and
+/* M27 (AUDITORIA-REFERENCIA; as the reference): the kernels of a new library are translated and
  * compiled once in the background, at utility QoS, before the app asks for their pipelines, so the first dispatch of a
  * cold cache does not stall the app's thread. Only what the pipeline's first variant would compile is made: the kernel as
  * it is in the library (no function constants, no stage-in, no threadgroup lengths), 32x1x1 threads (make()). The stage

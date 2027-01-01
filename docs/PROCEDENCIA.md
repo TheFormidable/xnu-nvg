@@ -25,6 +25,11 @@ Conservan su nota hasta revisar la traducción: `kernel/xnu/kpi/nvxnu_kpi_iokit.
 `metal/core/nvg_render_pass.inc` (tile), `shader/nvvm_graphics/air2nvvm/src/common.h` (declaración de tile),
 `shader/nvvm_graphics/air2nvvm/fixtures/imageblock/strided.ll`.
 
+## Escrito por nosotros en un fork de la referencia (no cuenta)
+`metal/core/nvg_texrc.h`, `kernel/accel/kext/nvga_layout_pure.h` y `kernel/accel/kext/nvga_vt_report.h`, con sus pruebas: todas sus
+líneas son de TheFormidable o Claude según `git blame` en ese fork. El 1-ene pasaron de `reuse-own/` y `reuse/` a su sitio
+definitivo, y se borraron las otras 16 cabeceras de esas carpetas, que el driver no usaba.
+
 ## Retirado del árbol (26-dic)
 `research/webgl/` llevaba material derivado de webs ajenas sin licencia: los MSL `msl/r0`–`r2`, los `vsbm/p0` (GLSL y
 MSL), los volcados compilados `k1e.tgz` y `msl/runs/**/*.{blob,key,spv}`. Se quitó con un commit normal (sigue en el

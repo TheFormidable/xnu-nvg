@@ -36,7 +36,7 @@ case "${1:-}" in
 instalar)
   [ "$(id -u)" = 0 ] || { echo "con sudo"; exit 2; }
   [ -d "$DIR" ] || { echo "no existe $DIR"; exit 2; }
-  if [ -d "$DIR/nvgrm" ]; then   # the stick first: check_paquete resolves NMHDA's Lilu against the OpenCore that will load it
+  if [ -d "$DIR/nvgrm" ]; then   # the stick first: check_paquete resolves outside dependencies against the OpenCore that will load them
     D=$(usb_efi); [ -n "$D" ] || { echo "FALLO: no hay USB OpenCore"; exit 1; }
     diskutil mount "$D" >/dev/null; V=$(diskutil info "$D" | sed -n 's/^ *Mount Point: *//p')
     [ -d "$V/EFI/OC/Kexts" ] || { echo "FALLO: $D montada en '$V' sin EFI/OC/Kexts"; exit 1; }
@@ -76,7 +76,6 @@ instalar)
     D=$(usb_efi); [ -n "$D" ] || { echo "FALLO: no hay USB OpenCore"; exit 1; }
     diskutil mount "$D" >/dev/null; V=$(diskutil info "$D" | sed -n 's/^ *Mount Point: *//p')
     DSP=(); [ -d "$DIR/nvgdisplay" ] && DSP=(--display "$DIR/nvgdisplay")
-    [ -d "$DIR/nmhda" ] && DSP+=(--nmhda "$DIR/nmhda")   # packages built before VoodooHDA
     [ -d "$DIR/hda" ] && DSP+=(--hda "$DIR/hda")         # NVIDIA HDMI/DP audio (VoodooHDA)
     [ -f "$DIR/AMFI-OFF" ] && DSP+=(--amfioff)   # ad hoc signed tanda (tools/compilar.sh without a B2 chain): AMFI off
     [ -f "$DIR/BOOT-WITH" ] && DSP+=(--with "$(cat "$DIR/BOOT-WITH")")   # optional boot-args (xnvg: HiDPI, HDR10)

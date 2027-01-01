@@ -5,7 +5,7 @@
 // probe() asks before it attaches (nvga_gate.cpp), right after the boot-arg gates and before the build gate, so that a
 // K1 boot always says what it found ("nvga-layout" on the PCI device) even on a macOS that is not the table's.
 //
-// The comparisons are the reference driver's (reuse/nvrm_layout_pure.h and reuse/nvaccel_vt_report.h, written in this project). The
+// The comparisons are in nvga_layout_pure.h and nvga_vt_report.h. The
 // rules are NVGA's, and stricter than the reference driver's, because NVGA's layer was generated for exactly one build (D-A2: never
 // load an assumed layout) and there is no opt-out:
 //   a class size that differs        REFUSES   (NVGA's fields would land on Apple's, and its raw offsets too)
@@ -13,11 +13,11 @@
 //   no class could be compared       REFUSES   (the reference driver said "unknown" and carried on)
 //   a base whose name differs        reported  (as in the reference driver: the sizes already decide)
 //   a vtable that reads shorter      reported  (as in the reference driver: the reading cannot be told from a false alarm; see the
-//   or longer                                   reference driver's comment in nvaccel_vt_report.h; check_vtable_obj.py proves the
+//   or longer                                   comment in nvga_vt_report.h; check_vtable_obj.py proves the
 //                                               slot order offline, and the build gate pins the build)
 // This header is pure (no kernel include, no kernel call): host/test_nvga_layout.cpp runs it with sizes that differ.
 #pragma once
-#include "../reuse/nvaccel_vt_report.h"   // the reference driver's comparisons, written in this project
+#include "nvga_vt_report.h"
 
 // What this build was compiled for: X(class, base, size, slots) of NVGA_IOFAM_LAYOUT_ROWS (kext/gen).
 struct nvga_layout_row {
@@ -108,13 +108,13 @@ struct nvga_layout_result {
     struct nvga_layout_slots slots;
     bool verified;            // every class size, vtable length and exported slot was compared and is the table's
     NvLayoutTally tally;      // the reference driver's counts (absent, sizeBad, superDiff; vtables = tables that read the same length)
-    NvaccelVtReport vt;       // the vtable lengths, reported only
+    NvgaVtReport vt;       // the vtable lengths, reported only
     const char *first_absent; // the first class of the table the kernel did not register
     char text[240];           // "nvga-layout": starts with "ok:" or "refused:" (nvLayoutTextState reads it back)
 };
 
 // The verdict from the rows, what the kernel registered for each (seen[i] for rows[i]) and the vtables, as described
-// above. ioService/vts as nvaccelVtReport takes them (vts may be empty). osBuild/osRelease only go into the text.
+// above. ioService/vts as nvgaVtReport takes them (vts may be empty). osBuild/osRelease only go into the text.
 static inline NvLayoutState nvga_layout_decide(struct nvga_layout_result *r, const struct nvga_layout_row *rows,
                                                const NvLayoutSeen *seen, unsigned n_rows, const NvLayoutVt *ioService,
                                                const NvLayoutVt *vts, unsigned n_vts, const char *osBuild,
@@ -132,7 +132,7 @@ static inline NvLayoutState nvga_layout_decide(struct nvga_layout_result *r, con
     }
     // the tables that read the same length are counted as compared; none of them can refuse (see above)
     NvLayoutVt same[64];
-    t->vtables = nvaccelVtReport(&r->vt, ioService, vts, n_vts, same, 64);
+    t->vtables = nvgaVtReport(&r->vt, ioService, vts, n_vts, same, 64);
     t->calibrated = r->vt.calibrated;
     t->vtBad = 0;
 
