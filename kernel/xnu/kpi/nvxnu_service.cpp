@@ -661,7 +661,8 @@ IOReturn XnuNvgRM::callPlatformFunction(const OSSymbol *functionName, bool waitF
             return kIOReturnNotReady;
         return nvxnu_ddc_transfer((struct nvg_ddc_req *)param1) == 0 ? kIOReturnSuccess : kIOReturnIOError;
     }
-    /* NVGA A8 §8.1 (include/nvxnu_rmt_new.h): an XnuNvgRMT for NVGAccelerator to attach under its carrier and start.
+    /* NVGA A8 §8.1 (include/nvxnu_rmt_new.h): an XnuNvgRMT, or UVM's XnuNvgUVMC, for NVGAccelerator to attach under its
+     * carrier and start.
      * param1 task, param2 kind, param3 IOUserClient **out, param4 securityID. The reference in *out is the caller's. */
     if (functionName != nullptr && functionName->isEqualTo(NVG_RM_NEW_CLIENT_FUNCTION)) {
         IOUserClient **out = (IOUserClient **)param3;
@@ -672,6 +673,8 @@ IOReturn XnuNvgRM::callPlatformFunction(const OSSymbol *functionName, bool waitF
             return kIOReturnBadArgument;
         case NVXNU_RMT_NEW_NOT_READY:
             return kIOReturnNotReady;
+        case NVXNU_RMT_NEW_CREATE_UVM:
+            return nvxnu_uvm_new_client(this, (task_t)param1, param4, out);
         case NVXNU_RMT_NEW_CREATE:
             break;
         }

@@ -13,7 +13,7 @@ Las rutas `docs/historico/...` de entradas antiguas están en git (`git show 250
 - **`nvcc` da a los núcleos las funciones que a clang le faltaban** (32 de 33; la otra es de texturas dispersas), y `atomicAdd` y las suyas salen como las escribe el de NVIDIA: atómicas para la tarjeta y no para todo el sistema. Una prueba recorre las 1382 que declara el toolkit. CTranslate2 (voz y traducción), candle (Rust) y stable-diffusion.cpp (imágenes) compilan ya su parte de CUDA sin tocar una línea. En la tarjeta, las funciones: bien (1-ene).
 - **`assert` dentro del código de tarjeta compila en un Mac**: la macro de Apple llama a una función que clang no daba a la tarjeta, así que fallaba todo programa que lo usara sin `NDEBUG`, también por `cuda::atomic`.
 - **Una tabla de funciones del procesador a la vista de otros archivos ya no para al compilador de NVIDIA** (la lleva stable-diffusion.cpp), y `nvcc -ptx` escribe en el archivo que se le da aunque ya esté abierto (así lo lee tinygrad).
-- Una app firmada con *hardened runtime* usa CUDA sin permisos especiales. Una aislada (*sandbox*) todavía no: se sabe por qué, y el arreglo irá en un paquete posterior a `cand15`.
+- Una app firmada con *hardened runtime* usa CUDA sin permisos especiales. Una aislada (*sandbox*, las de la App Store) podrá con el paquete que siga a `cand15`: el acceso a UVM que macOS le negaba va también por `NVGAccelerator` (sin validar en la tarjeta).
 - Lo que falla al presentar imágenes con Vulkan (`nvg_vkpresent`) va al registro del sistema, no a la salida del juego.
 
 ## 2026-12-31

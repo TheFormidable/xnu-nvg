@@ -120,7 +120,46 @@ void nvxnu_uvm_withdraw(IOService *rm)
     rm->setProperty("xnvg-uvm", "stopped");
 }
 
+IOReturn nvxnu_uvm_new_client(IOService *rm, task_t task, void *securityID, IOUserClient **out)
+{
+    OSIterator *children = rm->getClientIterator();  /* not uvm_nub: a withdrawal on another thread may be letting it go */
+    XnuNvgUVM *nub = nullptr;
+    XnuNvgUVMC *c;
+
+    *out = nullptr;
+    if (children == nullptr)
+        return kIOReturnNotReady;
+    while (OSObject *o = children->getNextObject()) {
+        nub = OSDynamicCast(XnuNvgUVM, o);
+        if (nub != nullptr && !nub->isInactive())
+            break;
+        nub = nullptr;
+    }
+    c = nub != nullptr ? OSTypeAlloc(XnuNvgUVMC) : nullptr;
+    if (c != nullptr)
+        c->setNub(nub);
+    children->release();
+    if (nub == nullptr)
+        return kIOReturnNotReady;
+    if (c == nullptr)
+        return kIOReturnNoMemory;
+    if (!c->initWithTask(task, securityID, 0, nullptr)) {
+        c->release();
+        return kIOReturnNoMemory;
+    }
+    *out = c;
+    return kIOReturnSuccess;
+}
+
 /* --- one open of /dev/nvidia-uvm ------------------------------------------------------------------------------ */
+
+void XnuNvgUVMC::setNub(XnuNvgUVM *nub)
+{
+    if (given != nullptr)
+        return;
+    nub->retain();
+    given = nub;
+}
 
 bool XnuNvgUVMC::initWithTask(task_t owningTask, void *securityID, UInt32 type, OSDictionary *properties)
 {
@@ -138,10 +177,10 @@ bool XnuNvgUVMC::initWithTask(task_t owningTask, void *securityID, UInt32 type, 
 /* Linux's /dev/nvidia-uvm is world-accessible (0666): no entitlement is asked here, as for XnuNvgRMT. */
 bool XnuNvgUVMC::start(IOService *provider)
 {
-    XnuNvgUVM *nub = OSDynamicCast(XnuNvgUVM, provider);
+    XnuNvgUVM *nub = given != nullptr ? given : OSDynamicCast(XnuNvgUVM, provider);
     int rc;
 
-    if (nub == nullptr || !IOUserClient::start(provider))
+    if (nub == nullptr || nub->isInactive() || !IOUserClient::start(provider))
         return false;
     if (!nub->connAdd()) {
         IOUserClient::stop(provider);
@@ -207,6 +246,9 @@ void XnuNvgUVMC::free(void)
         uvm->connDrop();
         open = false;
     }
+    if (given != nullptr)
+        given->release();
+    given = nullptr;
     if (lock != nullptr)
         IOLockFree(lock);
     lock = nullptr;

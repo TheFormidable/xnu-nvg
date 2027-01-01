@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Host test only (host/ctl): the part of IOKit nvga_ctl uses. Services, user clients and the registry are the fake
- * machine of fake_mac.c, whose NVGAccelerator calls the real NVGA core (src/nvga_core.c). */
+ * Host test only: the part of IOKit nvga_ctl uses (host/ctl), and native/uvm_fd.c (its tests/test_uvm_door.c plays the
+ * kernel itself). Here services, user clients and the registry are the fake machine of fake_mac.c, whose NVGAccelerator
+ * calls the real NVGA core (src/nvga_core.c). */
 #ifndef NVGA_FAKE_IOKIT_H
 #define NVGA_FAKE_IOKIT_H
 #include <stdint.h>
@@ -14,10 +15,14 @@ typedef char io_name_t[128];
 #define KERN_FAILURE 5
 #define kIOReturnSuccess 0
 #define kIOReturnError ((IOReturn) 0xe00002bc)
+#define kIOReturnNoMemory ((IOReturn) 0xe00002bd)
 #define kIOReturnBadArgument ((IOReturn) 0xe00002c2)
 #define kIOReturnUnsupported ((IOReturn) 0xe00002c7)
 #define kIOReturnNotPrivileged ((IOReturn) 0xe00002c1)
+#define kIOReturnNotOpen ((IOReturn) 0xe00002cd)
+#define kIOReturnBusy ((IOReturn) 0xe00002d5)
 #define kIOReturnNotAttached ((IOReturn) 0xe00002d9)
+#define kIOReturnNotPermitted ((IOReturn) 0xe00002e2)
 #define kIOMainPortDefault ((mach_port_t) 0)
 #define MACH_PORT_NULL ((mach_port_t) 0)
 #define IO_OBJECT_NULL ((io_object_t) 0)

@@ -15,10 +15,9 @@
 #include <string.h>
 #include <stdio.h>
 #include "nvg_note.h"   /* refusals reach the unified log too */
-#if defined(__APPLE__) && defined(NVG_UVM_IOKIT)
+#ifdef NVG_UVM_IOKIT   /* the Mac build (build_abi_runtime.sh), and tests/test_uvm_door.c over stand-ins of these */
 #include <CoreFoundation/CoreFoundation.h>
 #include <IOKit/IOKitLib.h>
-#include <mach/mach.h>
 #endif
 
 enum { TOKENS=64, CONNECTIONS=16 };
@@ -46,7 +45,7 @@ static void fault_range(int m,uint64_t base,uint64_t end){
     if(end){atomic_store(&fault_base[m],base);atomic_store(&fault_end[m],end);}
 }
 
-#if defined(__APPLE__) && defined(NVG_UVM_IOKIT)
+#ifdef NVG_UVM_IOKIT
 /* The user-client contract of NVGUVM.kext ABI 2 and of NVGRM's XnuNvgUVM ABI 1 (the same selectors). XnuNvgUVM ABI 2
  * adds MMAP and MUNMAP (kernel/xnu/include/nvxnu_uvm.h). */
 #define NVGUVM_SELECTOR_SET_FD 0xFFFF0001u
@@ -81,6 +80,20 @@ static const struct uvm_service *uvm_service(void){
     }
     return n?&xnvg_service:&nvguvm_service;
 }
+/* An app in the sandbox (the App Store's) may open user clients of an IOAccelerator and of nothing else: macOS refuses it
+ * XnuNvgUVM. NVGA hands it the same connection, as it does with the RM's (rmt_xnvg.c): open type NVGA_UC_RMT_UVM of
+ * kernel/accel/include/nvga_abi.h. Asked for only then, so nobody else's open changes; a kernel from before that type
+ * refuses it, and the answer stays the first one. */
+#define NVGA_OPEN_UVM 0x4e470102u
+static int accelerator_open(io_connect_t *conn){
+    io_service_t acc=IOServiceGetMatchingService(kIOMainPortDefault,IOServiceMatching("NVGAccelerator"));
+    if(!acc)return 0;
+    io_connect_t c=IO_OBJECT_NULL;
+    kern_return_t kr=IOServiceOpen(acc,mach_task_self(),NVGA_OPEN_UVM,&c);
+    IOObjectRelease(acc);
+    if(kr!=KERN_SUCCESS)return 0;
+    *conn=c;return 1;
+}
 static int iokit_open(void *c,uintptr_t *cookie){
     (void)c;
     const struct uvm_service *u=uvm_service();
@@ -105,8 +118,10 @@ static int iokit_open(void *c,uintptr_t *cookie){
         }
         io_connect_t conn=IO_OBJECT_NULL;
         kern_return_t kr=IOServiceOpen(svc,mach_task_self(),0,&conn);
+        int denied=kr==kIOReturnNotPermitted||kr==kIOReturnNotPrivileged;
+        if(denied&&u==&xnvg_service&&accelerator_open(&conn))kr=KERN_SUCCESS;
         if(kr==KERN_SUCCESS){*cookie=(uintptr_t)conn;rc=0;}
-        else rc=kr==kIOReturnNotPermitted||kr==kIOReturnNotPrivileged?13:iokit_error(kr);
+        else rc=denied?13:iokit_error(kr);
     }
     IOObjectRelease(svc);
     return rc;
@@ -202,7 +217,7 @@ int nvg_uvm_open(int flags,uint32_t *out){
     if((flags&3)!=2||(flags&~(3|0x80000|0x8000)))return 22;
     pthread_mutex_lock(&lock);
     used=1;
-#if defined(__APPLE__) && defined(NVG_UVM_IOKIT)
+#ifdef NVG_UVM_IOKIT
     if(!ops)ops=&native_ops;
 #endif
     int rc=0,t=free_token(),c=-1;

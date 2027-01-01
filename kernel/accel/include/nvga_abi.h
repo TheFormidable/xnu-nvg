@@ -12,11 +12,13 @@
  *   NVGA_UC_CONTROL   surfaces (grant, dirty, write holds), presentation statistics, capabilities.
  *   NVGA_UC_RMT_CTL   an RMT connection to NVGRM's control device (Linux /dev/nvidiactl), carried by the accelerator
  *   NVGA_UC_RMT_GPU   an RMT connection to the GPU (Linux /dev/nvidiaN), carried by the accelerator
+ *   NVGA_UC_RMT_UVM   a connection to UVM (Linux /dev/nvidia-uvm), carried by the accelerator
  *
  * The RMT types exist because a sandboxed process may open user clients of IOAccelerator services but not of an
  * arbitrary IOService (the reference driver learned the same and routes "NV" types through its accelerator). They carry the very
  * selectors of NVGRM's XnuNvgRMT client (kernel/xnu/kpi/nvxnu_userclient.cpp): 0 caps, 1 escape, 2 index, 3 event
- * wait, 4 map, 5 unmap. Nothing is translated on the way.
+ * wait, 4 map, 5 unmap; the UVM one, those of its XnuNvgUVMC (kernel/xnu/include/nvxnu_uvm.h). Nothing is translated on the
+ * way.
  *
  * Compatibility: NVGA_SEL_SURF_GRANT and NVGA_SEL_SURF_DIRTY take the same 40-byte record as the reference driver's NVRM escapes
  * 0xE2/0xE3 (NVRMSurfShareEsc v2, native/rm_root.h struct nvg_surf_share), the record Stage 145's zero-copy path
@@ -37,6 +39,7 @@
 #define NVGA_UC_CONTROL   0x4e470001u
 #define NVGA_UC_RMT_CTL   0x4e470100u
 #define NVGA_UC_RMT_GPU   0x4e470101u
+#define NVGA_UC_RMT_UVM   0x4e470102u   /* NVGRM answers kIOReturnBadArgument when it is from before this kind */
 /* ABI 1.4: the RMT block, NVGA_UC_RMT_CTL + RM kind for kinds 0..255 (CTL is kind 0, GPU kind 1). NVGA hands every
  * kind of the block to NVGRM, which answers for the kinds it knows. */
 #define NVGA_UC_RMT_COUNT 0x100u

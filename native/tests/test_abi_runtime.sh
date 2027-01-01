@@ -100,6 +100,10 @@ fi
 
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread linux_runtime.c vfd.c guest_fd.c stdio_bridge.c uvm_fd.c guest_entry.c tests/test_uvm_fd.c -o ../build/test_uvm_fd
 ../build/test_uvm_fd
+if [ "$(uname -s)" = Linux ]; then   # its IOKit half, over the stand-ins of Apple's headers
+  "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread -DNVG_UVM_IOKIT -I ../kernel/accel/host/ctl/sys uvm_fd.c tests/test_uvm_door.c -o ../build/test_uvm_door
+  ../build/test_uvm_door
+fi
 
 # libgcc_s unwinder bridge against a real x86-64 ELF (needs ld.lld; macOS host unwinder).
 LLD=$(command -v ld.lld || ls /opt/local/bin/ld.lld-mp-* 2>/dev/null | head -1 || true)
