@@ -1,162 +1,215 @@
-// --tile: an implicit-imageblock tile function as a compute kernel.
-// Adapted from the driver of reference (translator/src/native/tile_imageblock.rs, commit 9b26f25) onto LLVM IR:
-//   NullMoth NVIDIA driver for macOS
-//   Copyright (c) 2026 NullMoth Systems.
-//   SPDX-License-Identifier: GPL-3.0-only
-// To be replaced from docs/reescritura/tile-function.md (docs/PROCEDENCIA.md, category C).
+// Tile functions as compute kernels over the pass's colours (docs/reescritura/tile-function.md; interface in common.h).
+// The kernel's implicit imageblock argument goes; each colour it touches comes in as a read_write texture instead.
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 TheFormidable
 #include "common.h"
 
 namespace a2n {
+namespace {
+
+constexpr unsigned kColors = 8;
+constexpr int kRatePerSample = 2;          // Metal's imageblock_data_rate::sample
+constexpr unsigned kAccessReadWrite = 3;   // the last operand of AIR's texel reads and writes
+
+struct Access {
+  CallInst *call;
+  bool store;
+  unsigned color;
+  // the operands after the stored value
+  Value *coord() const { return call->getArgOperand(store + 1); }
+  Value *sample() const { return call->getArgOperand(store + 3); }
+  Type *texel() const { return store ? call->getArgOperand(0)->getType() : call->getType(); }
+};
+
+struct Kernel {
+  MDNode *node = nullptr;   // its !air.kernel entry: function, outputs, arguments, ...
+  Function *fn = nullptr;
+  int implicit = -1;        // the position of the implicit imageblock among the arguments
+  bool isExplicit = false;
+};
+
+std::vector<Kernel> kernelsOf(Module &M, const std::string &entry) {
+  std::vector<Kernel> found;
+  NamedMDNode *list = M.getNamedMetadata("air.kernel");
+  if (!list) return found;
+  for (MDNode *node : list->operands()) {
+    if (node->getNumOperands() < 3) continue;
+    auto *ref = dyn_cast_or_null<ValueAsMetadata>(node->getOperand(0).get());
+    auto *args = dyn_cast_or_null<MDNode>(node->getOperand(2).get());
+    auto *fn = ref ? dyn_cast<Function>(ref->getValue()->stripPointerCasts()) : nullptr;
+    if (!fn || !args || fn->isDeclaration() || (!entry.empty() && fn->getName() != entry)) continue;
+    Kernel k;
+    k.node = node;
+    k.fn = fn;
+    for (const MDOperand &op : args->operands()) {
+      auto *arg = dyn_cast<MDNode>(op.get());
+      if (!arg || arg->getNumOperands() < 2 || mdstr(arg->getOperand(1)) != "air.imageblock") continue;
+      if (has(arg, "implicit")) k.implicit = (int)mdint(arg->getOperand(0));
+      else k.isExplicit = true;
+    }
+    found.push_back(k);
+  }
+  return found;
+}
+
+Access parseAccess(CallInst *call, bool store, unsigned samples) {
+  const std::string name = call->getCalledFunction()->getName().str();
+  if (call->arg_size() != 4u + store) fail("intrinsic", "operands of " + name);
+  Access a{call, store, 0};
+  auto *color = dyn_cast<ConstantInt>(call->getArgOperand(store));
+  if (!color) fail("unsupported", "tile function: the colour attachment of an imageblock access is computed");
+  if (color->getZExtValue() >= kColors) fail("unsupported", "tile function: colour " + Twine(color->getZExtValue()) + ", and a pass has " + Twine(kColors));
+  a.color = (unsigned)color->getZExtValue();
+  if (samples > 1) {
+    auto *rate = dyn_cast<ConstantInt>(call->getArgOperand(store + 2));
+    if (!rate || rate->getSExtValue() != kRatePerSample)
+      fail("unsupported", "tile function: a multisampled imageblock access that is not per sample");
+  }
+  Type *elt = a.texel()->getScalarType();
+  auto *vec = dyn_cast<FixedVectorType>(a.texel());
+  if (!(elt->isHalfTy() || elt->isFloatTy()) || (vec && vec->getNumElements() > 4))
+    fail("unsupported", "tile function: " + name + ": only half and float colours");
+  auto *at = dyn_cast<FixedVectorType>(a.coord()->getType());
+  if (!at || at->getNumElements() != 2 || !at->getElementType()->isIntegerTy()) fail("intrinsic", "coordinate of " + name);
+  return a;
+}
+
+// v with `want` components: the first ones of a longer vector, or zeros after a shorter one's
+Value *resize(IRBuilder<> &B, Value *v, Type *want) {
+  if (v->getType() == want) return v;
+  auto *from = dyn_cast<FixedVectorType>(v->getType()), *to = dyn_cast<FixedVectorType>(want);
+  if (!to) return B.CreateExtractElement(v, uint64_t(0));
+  Value *out = Constant::getNullValue(to);
+  const unsigned n = std::min(from ? from->getNumElements() : 1, to->getNumElements());
+  for (uint64_t i = 0; i < n; ++i) out = B.CreateInsertElement(out, from ? B.CreateExtractElement(v, i) : v, i);
+  return out;
+}
+
+}  // namespace
 
 void lowerTileFunction(Module &M, const std::string &entry, unsigned tw, unsigned th, unsigned samples, bool optional) {
-  LLVMContext &C = M.getContext();
-  NamedMDNode *nm = M.getNamedMetadata("air.kernel");
-  unsigned ei = 0; MDNode *desc = nullptr; Function *F = nullptr;
-  for (unsigned i = 0; nm && i < nm->getNumOperands(); ++i) {
-    MDNode *d = nm->getOperand(i);
-    auto *vm = d->getNumOperands() > 2 ? dyn_cast_or_null<ValueAsMetadata>(d->getOperand(0)) : nullptr;
-    auto *f = vm ? dyn_cast<Function>(vm->getValue()) : nullptr;
-    if (!f || (!entry.empty() && f->getName() != entry)) continue;
-    if (F && optional) return;
-    if (F) fail("stage", "the module has several entries: pass --entry");
-    ei = i; desc = d; F = f;
+  std::vector<Kernel> kernels = kernelsOf(M, entry);
+  if (kernels.size() != 1 || kernels[0].implicit < 0) {
+    if (optional) return;
+    if (kernels.empty()) fail("stage", "tile function: no kernel " + entry);
+    if (kernels.size() > 1) fail("stage", "the module has several kernels: pass --entry");
+    if (kernels[0].isExplicit) fail("unsupported", "tile function with an explicit imageblock layout");
+    fail("stage", "tile function: " + kernels[0].fn->getName() + " has no imageblock argument");
   }
-  if (!F && optional) return;
-  if (!F) fail("stage", "--tile: no tile (kernel) entry " + entry);
-  auto *list = cast<MDNode>(desc->getOperand(2));
-  int ib = -1;
-  for (const MDOperand &op : list->operands()) {
-    auto *n = cast<MDNode>(op);
-    if (!has(n, "air.imageblock")) continue;
-    if (!has(n, "implicit")) {
-      // a kernel's explicit imageblock is threadgroup memory (imageblock.cpp), not a tile function's attachments
-      if (optional) return;
-      fail("unsupported", "tile function: explicit-layout imageblocks are not carried");
-    }
-    ib = (int)mdint(n->getOperand(0));
-  }
-  if (ib < 0 && optional) return;
-  if (ib < 0 || (unsigned)ib >= F->arg_size()) fail("unsupported", "tile function without an implicit imageblock argument");
-  for (Function &g : M)
-    if (!g.use_empty() && (g.getName().starts_with("air.get_imageblock_width") || g.getName().starts_with("air.get_imageblock_height") ||
-                           g.getName().contains("imageblock_data") || g.getName().contains("explicit_imageblock") || g.getName().contains("threadgroup_imageblock")))
-      fail("unsupported", "tile function uses " + g.getName() + ", which is not carried (only implicit-layout imageblocks)");
+  Function *old = kernels[0].fn;
+  MDNode *node = kernels[0].node;
+  const unsigned gone = (unsigned)kernels[0].implicit;
+  if (kernels[0].isExplicit) fail("unsupported", "tile function with an explicit imageblock layout");
+  if (gone >= old->arg_size()) fail("metadata", "tile function: the imageblock's argument index");
+  if (!old->getArg(gone)->use_empty()) fail("unsupported", "tile function: the imageblock is used as an object");
 
-  // the accesses, and the type each attachment is read or written as
-  std::vector<CallInst *> calls; std::map<unsigned, bool> atts;  // attachment -> half
-  for (Function &g : M) {
-    StringRef name = g.getName();
+  // what the function does with its imageblock; all of it is checked before anything changes
+  std::vector<Access> accesses;
+  std::vector<CallInst *> counts;
+  Type *kinds[kColors] = {};
+  for (Function &f : M) {
+    const StringRef name = f.getName();
+    if (!name.starts_with("air.") || !name.contains("imageblock") || f.use_empty()) continue;
     const bool load = name.starts_with("air.load.implicit_imageblock."), store = name.starts_with("air.store.implicit_imageblock.");
-    if (!load && !store) continue;
-    for (User *u : g.users()) {
-      auto *ci = dyn_cast<CallInst>(u);
-      if (!ci || ci->getFunction() != F) fail("unsupported", "tile function: imageblock access outside the tile function's own body");
-      Type *t = load ? ci->getType() : ci->getArgOperand(0)->getType();
-      if (!t->getScalarType()->isHalfTy() && !t->getScalarType()->isFloatTy())
-        fail("unsupported", "tile function: only half and float attachments are carried (" + name + ")");
-      auto *a = dyn_cast<ConstantInt>(ci->getArgOperand(load ? 0 : 1));
-      if (!a) fail("unsupported", "tile function: imageblock access with a computed attachment index");
-      if (a->getZExtValue() >= 8) fail("unsupported", "tile function: a render pass has at most 8 colour attachments");
-      auto *rate = dyn_cast<ConstantInt>(ci->getArgOperand(load ? 2 : 3));
-      if (samples > 1 && (!rate || rate->getZExtValue() != 2))
-        fail("unsupported", "tile function: a multisampled attachment is accessed per sample only (imageblock_data_rate::sample)");
-      const bool half = t->getScalarType()->isHalfTy();
-      auto [it, fresh] = atts.insert({(unsigned)a->getZExtValue(), half});
-      if (!fresh && it->second != half) fail("unsupported", "tile function: one attachment accessed as both half and float");
-      calls.push_back(ci);
+    const bool count = name.starts_with("air.get_imageblock_samples");
+    if (!load && !store && !count) fail("unsupported", "tile function: " + name + " is not supported");
+    for (User *u : f.users()) {
+      auto *call = dyn_cast<CallInst>(u);
+      if (!call || call->getCalledFunction() != &f) fail("unsupported", "tile function: " + name + " used other than in a call");
+      if (call->getFunction() != old) fail("unsupported", "tile function: imageblock access from another function, " + call->getFunction()->getName());
+      if (count) { counts.push_back(call); continue; }
+      Access a = parseAccess(call, store, samples);
+      Type *elt = a.texel()->getScalarType(), *&kind = kinds[a.color];
+      if (kind && kind != elt) fail("unsupported", "tile function: colour " + Twine(a.color) + " is used both as half and as float");
+      kind = elt;
+      accesses.push_back(a);
     }
   }
-  if (calls.empty()) fail("unsupported", "tile function has no implicit imageblock access");
+  if (accesses.empty()) fail("unsupported", "tile function without any imageblock access");
 
-  // the same function without the imageblock, with the attachment textures and the tile's index appended
-  Type *i32 = Type::getInt32Ty(C), *v2 = FixedVectorType::get(i32, 2);
-  std::vector<Type *> params; AttributeList old = F->getAttributes(); std::vector<AttributeSet> attrs;
-  for (unsigned i = 0; i < F->arg_size(); ++i)
-    if ((int)i != ib) { params.push_back(F->getArg(i)->getType()); attrs.push_back(old.getParamAttrs(i)); }
-  const unsigned base = params.size();
-  for (size_t k = 0; k < atts.size(); ++k) params.push_back(PointerType::get(C, 1));
-  params.push_back(v2);
-  attrs.resize(params.size());
-  if (!F->getArg(ib)->use_empty()) fail("unsupported", "tile function uses the imageblock object itself");
-  Function *N = Function::Create(FunctionType::get(F->getReturnType(), params, false), F->getLinkage(), F->getAddressSpace());
-  M.getFunctionList().insert(F->getIterator(), N);
-  N->takeName(F);
-  N->setAttributes(AttributeList::get(C, old.getFnAttrs(), old.getRetAttrs(), attrs));
-  N->splice(N->begin(), F);
-  for (unsigned i = 0, j = 0; i < F->arg_size(); ++i)
-    if ((int)i != ib) { N->getArg(j)->takeName(F->getArg(i)); F->getArg(i)->replaceAllUsesWith(N->getArg(j++)); }
-  std::map<unsigned, Value *> tex; unsigned slot = base;
-  for (auto &[a, half] : atts) tex[a] = N->getArg(slot++);
-  Value *tg = N->getArg(slot);
-
-  for (CallInst *ci : calls) {
-    IRBuilder<> B(ci);
-    const bool load = ci->getCalledFunction()->getName().starts_with("air.load.");
-    const unsigned a = (unsigned)cast<ConstantInt>(ci->getArgOperand(load ? 0 : 1))->getZExtValue();
-    Type *et = atts[a] ? Type::getHalfTy(C) : Type::getFloatTy(C), *t4 = FixedVectorType::get(et, 4);
-    const std::string sfx = std::string(samples > 1 ? "_ms" : "") + (atts[a] ? ".v4f16" : ".v4f32");
-    Value *coord = ci->getArgOperand(load ? 1 : 2);
-    Value *smp = samples > 1 ? B.CreateZExtOrTrunc(ci->getArgOperand(load ? 3 : 4), i32) : nullptr;
-    Value *p = B.CreateAdd(B.CreateMul(tg, ConstantVector::get({B.getInt32(tw), B.getInt32(th)})), B.CreateZExtOrTrunc(coord, v2));
-    auto emit = [&](const std::string &fn, Type *ret, std::vector<Value *> args) {
-      std::vector<Type *> ts; for (Value *v : args) ts.push_back(v->getType());
-      return B.CreateCall(M.getOrInsertFunction(fn, FunctionType::get(ret, ts, false)), args);
-    };
-    if (load) {
-      std::vector<Value *> args{tex[a], p, smp ? smp : B.getInt32(0), B.getInt32(1)};  // sample or lod, access::read
-      Value *r = B.CreateExtractValue(emit("air.read_texture_2d" + sfx, StructType::get(C, {t4, B.getInt8Ty()}), args), 0);
-      if (auto *vt = dyn_cast<FixedVectorType>(ci->getType())) {
-        if (vt->getNumElements() != 4) {
-          std::vector<int> m; for (unsigned i = 0; i < vt->getNumElements(); ++i) m.push_back(i);
-          r = B.CreateShuffleVector(r, m);
-        }
-      } else r = B.CreateExtractElement(r, (uint64_t)0);
-      ci->replaceAllUsesWith(r);
-    } else {
-      Value *v = ci->getArgOperand(0), *v4 = v;
-      if (auto *vt = dyn_cast<FixedVectorType>(v->getType())) {
-        if (vt->getNumElements() != 4) {
-          std::vector<int> m; for (unsigned i = 0; i < 4; ++i) m.push_back(i < vt->getNumElements() ? i : vt->getNumElements());
-          v4 = B.CreateShuffleVector(v, Constant::getNullValue(vt), m);
-        }
-      } else v4 = B.CreateInsertElement(Constant::getNullValue(t4), v, (uint64_t)0);
-      std::vector<Value *> args{tex[a], p};
-      if (smp) args.push_back(smp);
-      args.insert(args.end(), {v4, B.getInt32(0), B.getInt32(3)});  // texel, lod, access::read_write
-      emit("air.write_texture_2d" + sfx, B.getVoidTy(), args);
+  // the new signature: the arguments that stay, the textures, the threadgroup's position
+  LLVMContext &C = M.getContext();
+  Type *i32 = Type::getInt32Ty(C), *texture = PointerType::get(C, 1);
+  auto *uint2 = FixedVectorType::get(i32, 2);
+  std::vector<Type *> types;
+  std::vector<AttributeSet> attrs;
+  for (Argument &a : old->args())
+    if (a.getArgNo() != gone) {
+      types.push_back(a.getType());
+      attrs.push_back(old->getAttributes().getParamAttrs(a.getArgNo()));
     }
-    ci->eraseFromParent();
-  }
-  if (Function *g = M.getFunction("air.get_imageblock_samples")) {
-    std::vector<User *> users(g->user_begin(), g->user_end());
-    for (User *u : users)
-      if (auto *ci = dyn_cast<CallInst>(u)) { ci->replaceAllUsesWith(ConstantInt::get(ci->getType(), samples)); ci->eraseFromParent(); }
-  }
 
-  // the argument list: the imageblock's node goes, the later ones move down, ours follow
-  auto num = [&](unsigned v) -> Metadata * { return ConstantAsMetadata::get(ConstantInt::get(i32, v)); };
-  auto str = [&](StringRef v) -> Metadata * { return MDString::get(C, v); };
-  std::vector<Metadata *> nodes;
-  for (const MDOperand &op : list->operands()) {
-    auto *n = cast<MDNode>(op);
-    const int at = (int)mdint(n->getOperand(0));
-    if (at == ib) continue;
-    std::vector<Metadata *> f(n->op_begin(), n->op_end());
-    if (at > ib) f[0] = num(at - 1);
-    nodes.push_back(MDNode::get(C, f));
+  auto text = [&](const Twine &s) -> Metadata * { return MDString::get(C, s.str()); };
+  auto number = [&](unsigned n) -> Metadata * { return ConstantAsMetadata::get(ConstantInt::get(i32, n)); };
+  std::vector<Metadata *> described;
+  for (const MDOperand &op : cast<MDNode>(node->getOperand(2))->operands()) {
+    auto *arg = dyn_cast<MDNode>(op.get());
+    if (!arg || !arg->getNumOperands() || !isInt(arg->getOperand(0))) { described.push_back(op.get()); continue; }
+    const unsigned index = (unsigned)mdint(arg->getOperand(0));
+    if (index == gone) continue;
+    if (index > gone) {
+      SmallVector<Metadata *, 16> fields(arg->op_begin(), arg->op_end());
+      fields[0] = number(index - 1);
+      arg = MDNode::get(C, fields);
+    }
+    described.push_back(arg);
   }
-  unsigned at = base;
-  for (auto &[a, half] : atts) {
-    const std::string type = std::string(samples > 1 ? "texture2d_ms<" : "texture2d<") + (half ? "half" : "float") + ", read_write>";
-    nodes.push_back(MDNode::get(C, {num(at++), str("air.texture"), str("air.location_index"), num(kTileTextureBase + a), num(1), str("air.read_write"),
-                                    str("air.arg_type_name"), str(type), str("air.arg_name"), str("tile_attachment" + std::to_string(a))}));
+  unsigned textureArg[kColors] = {};
+  for (unsigned c = 0; c < kColors; ++c) {
+    if (!kinds[c]) continue;
+    textureArg[c] = (unsigned)types.size();
+    const std::string type = (samples > 1 ? std::string("texture2d_ms<") : std::string("texture2d<")) + (kinds[c]->isHalfTy() ? "half" : "float") + ", read_write>";
+    described.push_back(MDNode::get(C, {number(textureArg[c]), text("air.texture"), text("air.location_index"), number(kTileTextureBase + c), number(1),
+                                        text("air.read_write"), text("air.arg_type_name"), text(type), text("air.arg_name"), text("tile_color" + Twine(c))}));
+    types.push_back(texture);
   }
-  nodes.push_back(MDNode::get(C, {num(at), str("air.threadgroup_position_in_grid"), str("air.arg_type_name"), str("uint2"), str("air.arg_name"), str("tile_index")}));
-  std::vector<Metadata *> d(desc->op_begin(), desc->op_end());
-  d[0] = ValueAsMetadata::get(N); d[2] = MDNode::get(C, nodes);
-  nm->setOperand(ei, MDNode::get(C, d));
-  F->replaceAllUsesWith(N);
-  F->eraseFromParent();
+  const unsigned groupArg = (unsigned)types.size();
+  described.push_back(MDNode::get(C, {number(groupArg), text("air.threadgroup_position_in_grid"), text("air.arg_type_name"), text("uint2"),
+                                      text("air.arg_name"), text("tile_position")}));
+  types.push_back(uint2);
+
+  // the same body under the new signature
+  Function *fn = Function::Create(FunctionType::get(old->getReturnType(), types, false), old->getLinkage(), old->getAddressSpace(), "", &M);
+  fn->copyAttributesFrom(old);
+  fn->setAttributes(AttributeList::get(C, old->getAttributes().getFnAttrs(), old->getAttributes().getRetAttrs(), attrs));
+  fn->takeName(old);
+  fn->splice(fn->begin(), old);
+  for (Argument &a : old->args())
+    if (a.getArgNo() != gone) {
+      Argument *now = fn->getArg(a.getArgNo() - (a.getArgNo() > gone));
+      a.replaceAllUsesWith(now);
+      now->takeName(&a);
+    }
+  old->replaceAllUsesWith(fn);   // its metadata too
+  old->eraseFromParent();
+  node->replaceOperandWith(2, MDNode::get(C, described));
+
+  IRBuilder<> B(&*fn->getEntryBlock().getFirstNonPHIOrDbgOrAlloca());
+  Value *corner = B.CreateMul(fn->getArg(groupArg), ConstantVector::get({B.getInt32(tw), B.getInt32(th)}), "tile.corner");
+  std::set<Function *> callees;
+  for (const Access &a : accesses) {
+    B.SetInsertPoint(a.call);
+    callees.insert(a.call->getCalledFunction());
+    auto *four = FixedVectorType::get(kinds[a.color], 4);
+    const std::string form = std::string(samples > 1 ? "_texture_2d_ms.v4" : "_texture_2d.v4") + (kinds[a.color]->isHalfTy() ? "f16" : "f32");
+    SmallVector<Value *, 6> args = {fn->getArg(textureArg[a.color]), B.CreateAdd(corner, B.CreateZExtOrTrunc(a.coord(), uint2), "tile.pixel")};
+    if (samples > 1) args.push_back(B.CreateZExtOrTrunc(a.sample(), i32));
+    if (a.store) args.push_back(resize(B, a.call->getArgOperand(0), four));
+    if (a.store || samples == 1) args.push_back(B.getInt32(0));   // level
+    args.push_back(B.getInt32(kAccessReadWrite));
+    SmallVector<Type *, 6> argTypes;
+    for (Value *v : args) argTypes.push_back(v->getType());
+    Type *result = a.store ? B.getVoidTy() : (Type *)StructType::get(C, {four, B.getInt8Ty()});
+    CallInst *texel = B.CreateCall(M.getOrInsertFunction("air." + std::string(a.store ? "write" : "read") + form, FunctionType::get(result, argTypes, false)), args);
+    if (!a.store) a.call->replaceAllUsesWith(resize(B, B.CreateExtractValue(texel, 0), a.texel()));
+    a.call->eraseFromParent();
+  }
+  for (CallInst *call : counts) {
+    callees.insert(call->getCalledFunction());
+    call->replaceAllUsesWith(ConstantInt::get(call->getType(), samples));
+    call->eraseFromParent();
+  }
+  for (Function *f : callees) f->eraseFromParent();
 }
 
 }  // namespace a2n
