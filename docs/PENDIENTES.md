@@ -5,10 +5,9 @@ lo ya hecho, en [CHANGELOG.md](../CHANGELOG.md) y en el historial de git.
 
 ## Estado
 
-El Mac de referencia corre macOS 26.7.5 con el paquete `cand14` (`1146d540`), instalado con el `.pkg` el 31-dic y
-arrancado a las 17:12: 4 kexts y NVGMetal de `cand14`, 0 Xid, 0 `present stall`, 0 nvme, sin pánicos nuevos, sondas de
-Metal y DLSS (con Frame Generation y `reflect`) pasan, `xnvg estado` «Todo bien», captura activa, TRIM apagado y el
-ayudante de ventiladores en marcha. Lo de CUDA y el vsync de OpenGL posteriores a `1146d540` no van en él. En Sequoia lo último validado es reinicio37; el
+El Mac de referencia corre macOS 26.7.5 con el paquete `cand15.2` lite (`ed5c3a66`), instalado con el `.pkg` y
+arrancado el 1-ene a las 03:20: 4 kexts, 0 Xid, sin pánicos nuevos, Metal (cálculo 63/63, dibujo 322/322) y CUDA pasan,
+y 10 bits y HDR van activos sin boot-arg. Antes, `cand14` (`1146d540`). En Sequoia lo último validado es reinicio37; el
 paquete actual, no verificado.
 
 En este Mac el TRIM de arranque de macOS cuelga el SSD (no es el driver): `SetApfsTrimTimeout=0`, no reactivarlo.

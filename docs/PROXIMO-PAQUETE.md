@@ -1,10 +1,18 @@
-# Próximo paquete (30-dic-2026)
+# Próximo paquete (1-ene-2027)
 
-Base instalada: `cand14` (`1146d540`, macOS 26.7.5), arrancado sano el 31-dic a las 17:12. Lo abierto está en [PENDIENTES.md](PENDIENTES.md). Para el siguiente entra lo posterior a `1146d540` (CUDA donde la busca cualquier programa de Mac, vsync de OpenGL).
+Base instalada: `cand15.2` (`ed5c3a66`, macOS 26.7.5), arrancado sano el 1-ene a las 03:20. Lo abierto está en [PENDIENTES.md](PENDIENTES.md). Para el siguiente entra lo posterior a `ed5c3a66`.
 
 ## Para el siguiente, sin validar en la tarjeta
 
 - **NVGRM ya no pide páginas de 2 MiB de memoria del sistema** (`139a4caf`): macOS las busca por toda la RAM y nunca las da, y cada programa que abre CUDA espera por eso 0,74 s. Comprobar que arranca sano, 0 Xid, la tanda de CUDA, que `cuInit` baja de 0,8 s a menos de 0,1, y las copias entre el procesador y la tarjeta frente a `cand14`. Si no arranca: la vuelta a `cand14` de siempre. Para quitar solo esto: `git revert 139a4caf` y recompilar; no depende de él nada más.
+
+## cand15.2: instalado con el `.pkg` lite (1-ene)
+
+Un solo paquete para macOS 15 y 26 y para todas las series que admite el driver de NVIDIA, en dos versiones: *full* (lleva lo de NVIDIA; no publicar) y *lite* (lo descarga al instalar). Quedan tres boot-args: `xnvg=1`, `revcpu=0` e `ipc_control_port_options=0`. Validado en la RTX 5050: 4 kexts, 0 Xid, sin pánicos, Metal (cálculo 63/63, dibujo 322/322), CUDA, 10 bits y HDR sin boot-arg. **No verificado:** arrancar en Sequoia y las demás tarjetas. Vuelta a `cand14`:
+
+```bash
+sudo xnvg volver
+```
 
 ## cand14: instalado con el `.pkg` (31-dic)
 

@@ -15,7 +15,7 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este README es de GPU (medida en la tarjeta) salvo que diga «host», y lleva su versión del driver; una cifra de 620.70.06 no vale para 620.85.02. Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Hoy (31-dic): el Mac de referencia corre macOS 26.7.5 (25G450)** con el paquete `cand13` (`9b790575`), instalado con el `.pkg`: 0 Xid, Metal y DLSS responden. CUDA pasa entera (68 PASS, 0 FAIL, 1 SKIP, con Smooth Motion); llama.cpp con las 33 capas de Qwen3.5-9B va a 54,2 t/s ([datos](k1-results/cuda-20261231-cand13/RESUMEN.md)). Las demás pruebas de la tarjeta sobre `cand13` están en curso. En Sequoia 24H241 queda **no verificado**. Detalle en [PENDIENTES](docs/PENDIENTES.md).
+**Hoy (1-ene): el Mac de referencia corre macOS 26.7.5 (25G450)** con el paquete `cand15.2` (`ed5c3a66`), instalado con el `.pkg` lite: 0 Xid, Metal y CUDA responden, 10 bits y HDR activos sin boot-args. Medido con `cand13`: CUDA pasa entera (68 PASS, 0 FAIL, 1 SKIP, con Smooth Motion) y llama.cpp con las 33 capas de Qwen3.5-9B va a 54,2 t/s ([datos](k1-results/cuda-20261231-cand13/RESUMEN.md)). En Sequoia 24H241 queda **no verificado**. Detalle en [PENDIENTES](docs/PENDIENTES.md).
 
 **Última base validada en Sequoia: `reinicio37`** (instalado con `xnvg instalar`, NVIDIA 620.85.02, `k1-results/reinicio37-post/`):
 - 0 Xid; instalador real, recuperación tras un fallo de GPU (en app y escritorio), cursor, audio HDMI automático, Ajedrez, Mapas, Ajustes, QuickTime, Brave y sonido.
