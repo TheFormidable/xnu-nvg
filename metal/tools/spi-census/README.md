@@ -10,7 +10,7 @@ so it belongs in a grouped physical window (WindowServer PID and NVRM counters c
 ```sh
 xcrun clang -arch x86_64 -dynamiclib -O2 -Wall -Wextra -Werror spi_census.c -lobjc -o libnvg_spi_census.dylib
 NVG_SPI_CENSUS=1 NVG_SPI_CENSUS_SECONDS=60 DYLD_INSERT_LIBRARIES=$PWD/libnvg_spi_census.dylib \
-  /Users/ike/nvg-metal/metaltest/build/MetalTest --suite tests
+  /path/to/MetalTest --suite tests
 python3 -I aggregate.py --app MetalTest \
   --sdk-headers "$(xcrun --show-sdk-path)/System/Library/Frameworks/Metal.framework/Headers" \
   /tmp/msgSends-<pid> > census-MetalTest.json

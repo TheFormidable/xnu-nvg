@@ -87,7 +87,7 @@ Vuelta atrás si WindowServer sale en negro: `sudo nvga_ctl metal off` (quita la
 - **`restore`** primero guarda lo que haya, así que también se puede deshacer, y deja la copia restaurada intacta.
 - **No toca:**
   - WindowServer, ni `MetalPluginName` (eso es `nvga_ctl metal on`, de NVGAccelerator);
-  - kexts, NVRAM, ni otros bundles (`NVMTLDriver.bundle` de la referencia sigue igual).
+  - kexts, NVRAM, ni otros bundles.
 
   Un proceso que ya cargó NVGMetal sigue con la copia que tiene mapeada; los procesos nuevos cargan la nueva.
 

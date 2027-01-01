@@ -16,7 +16,7 @@ runtime carguen NVGMetal y el cierre ELF de NVIDIA.
 
 ## Cómo lo resuelven otros (solo guía)
 
-- **Rama antigua del fork de Isaac (3.0.20, reutilizable):** `tools/make_amfi_anchor.sh` crea una CA propia con el marcador de
+- **Firma propia (lo que usamos):** `tools/make_amfi_anchor.sh` crea una CA propia con el marcador de
   plataforma (1.2.840.113635.100.6.22) y el kext ancla de AMFIAnchor (b00t0x). Firma el bundle con esa CA, y AMFI la
   trata como de plataforma. Se probó en 26.7.3. AMFIAnchor cubre Darwin 20 a 25, es decir 15.8.3 incluido, y pide
   Lilu 1.7.2 o posterior.
