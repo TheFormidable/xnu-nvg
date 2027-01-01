@@ -12,13 +12,17 @@ on:
         description: Compilar la última versión publicada de cada motor, en vez de la fijada aquí
         type: boolean
         default: false
+      motores:
+        description: Cuáles, como lista JSON. Hay más en tools/probar-guia-cuda.sh
+        type: string
+        default: '["llama.cpp", "ollama", "strata", "polystrata"]'
   push:
     branches: [claude/nvga-24H241]
     paths: [.github/workflows/cuda-estandar.yml, docs/OTROS-MOTORES.md, tools/probar-guia-cuda.sh, tools/xnvg-cuda, tools/cuda-sistema.sh, tools/cuda-toolkit.sh, native/cuda/build_cuda_dylib.sh, native/cuda/nvg_cuda_dylib.c, 'native/cuda/tools/**', native/cuda/test_cuda_names.c, 'native/cuda/compat/**']
 permissions:
   contents: read
 concurrency:
-  group: cuda-estandar-${{ github.ref }}
+  group: cuda-estandar-${{ github.ref }}-${{ inputs.motores }}
   cancel-in-progress: false   # a run is long and other work pushes often: let it finish
 jobs:
   motor:
@@ -26,12 +30,12 @@ jobs:
       fail-fast: false
       max-parallel: 3   # GitHub gives five Macs at a time to all the work of this account
       matrix:
-        motor: [llama.cpp, ollama, strata, polystrata]
+        motor: ${{ fromJSON(inputs.motores || '["llama.cpp", "ollama", "strata", "polystrata"]') }}
     name: ${{ matrix.motor }} original
     runs-on: macos-15-intel
     timeout-minutes: 180
     env:
-      NVG_TOOLKIT_NO_EXTRAS: 1   # cudart, NVRTC and cuBLAS are enough here
+      NVG_TOOLKIT_NO_EXTRAS: ${{ matrix.motor != 'candle' && 1 || 0 }}   # cudart, NVRTC and cuBLAS are enough here; candle links cuRAND
       ULTIMA: ${{ inputs.ultima }}
     steps:
       - uses: actions/checkout@v4

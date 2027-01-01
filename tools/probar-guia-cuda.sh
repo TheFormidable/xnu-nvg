@@ -3,12 +3,13 @@
 # probar-guia-cuda.sh: comprueba en este Mac lo que docs/OTROS-MOTORES.md promete a quien hace un motor. Con CUDA instalada,
 # el código de su autor, sin tocar, compila con la orden de su documentación y su opción de CUDA, y lo que sale arranca.
 # Todo corre como en una Terminal recién abierta: sin una variable de este proyecto, y en el PATH solo lo del sistema, nvcc,
-# cmake y go.
+# cmake, go y cargo.
 #   probar-guia-cuda.sh [gpu] [ultima] [MOTOR...]
-#     MOTOR    muestra (los archivos de ejemplo de la guía, sacados de ella), llama.cpp, ollama, strata o polystrata.
-#              Si no se dice ninguno, la muestra y llama.cpp
+#     MOTOR    muestra (los archivos de ejemplo de la guía, sacados de ella), llama.cpp, ollama, strata, polystrata,
+#              whisper.cpp, stable-diffusion.cpp, koboldcpp, ctranslate2 o candle. Si no se dice ninguno, la muestra y llama.cpp
 #     ultima   la última versión que haya publicado el autor de cada motor, en vez de la fijada aquí
-#     gpu      después, en la tarjeta: la muestra, las tarjetas que ve llama.cpp, y un modelo en llama.cpp y en Ollama
+#     gpu      después, en la tarjeta: la muestra, las tarjetas que ve llama.cpp, el ejemplo de candle, y un modelo en
+#              llama.cpp y en Ollama
 #              (MODELO=archivo.gguf; si no, el primero de ~/Downloads). Empieza con la tarjeta por debajo de 55 °C, corta a
 #              los 70 y, si la tarjeta da un error (Xid), no le manda nada más
 # Todo queda en ~/xnu-nvg-work/guia-cuda (o GUIA_DIR), que se puede borrar entera. Cada paso deja su salida en
@@ -33,8 +34,8 @@ fi
 
 gpu=; ultima=; motores=; mal=
 for a; do case $a in
-  gpu) gpu=1 ;; ultima) ultima=1 ;; muestra|llama.cpp|ollama|strata|polystrata) motores="$motores $a" ;;
-  *) sed -n '3,20p' "$yo" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  gpu) gpu=1 ;; ultima) ultima=1 ;; muestra|llama.cpp|ollama|strata|polystrata|whisper.cpp|stable-diffusion.cpp|koboldcpp|ctranslate2|candle) motores="$motores $a" ;;
+  *) sed -n '3,21p' "$yo" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac; done
 motores=${motores:- muestra llama.cpp}; J=${NVG_JOBS:-$(getconf _NPROCESSORS_ONLN)}
 mkdir -p "$R" "$W/casa" || exit 1
@@ -56,9 +57,9 @@ dice() { grep -Eq "$2" "$R/$1.txt" || { tail -5 "$R/$1.txt" | cut -c1-300; fin 1
 di "== macOS $(sw_vers -productVersion 2> /dev/null):$motores${gpu:+, en la tarjeta}"
 [ -x "$P/cuda/bin/nvcc" ] || fin 1 "CUDA no está instalada en $P: tools/xnvg-cuda setup y tools/xnvg-cuda instalar"
 # el entorno de quien abre Terminal: el PATH de macOS y, al final, lo que se instala con /etc/paths.d, como nuestro nvcc. cmake
-# y go son los de este Mac; si no tiene cmake, el que bajó setup
+# go y cargo son los de este Mac; si no tiene cmake, el que bajó setup
 camino=$P/bin:/usr/bin:/bin:/usr/sbin:/sbin:$P/cuda/bin
-for o in cmake go; do
+for o in cmake go cargo; do
   b=$(command -v $o || ls "$P"/cuda/bin/../../cuda-build/$o-*/CMake.app/Contents/bin/$o 2> /dev/null | head -1)
   [ -z "$b" ] || camino=$camino:$(dirname "$b")
 done
@@ -81,29 +82,47 @@ muestra() {
   arranca muestra-4 '^0 tarjetas, error 100$' ./hay_cuda
 }
 trae() { git -C "$S" fetch -q --depth 1 "$@"; }
-codigo() {   # codigo URL VERSIÓN ETIQUETAS: el de su autor, en $S
+codigo() {   # codigo URL VERSIÓN [ETIQUETAS]: el de su autor, en $S. Sin ETIQUETAS, sus versiones no llevan número
   local v=$2
-  [ -z "$ultima" ] || v=$(git ls-remote --tags --refs --sort=-v:refname "$1" | sed 's,.*refs/tags/,,' | grep -E "$3" | head -1)
+  if [ -n "$ultima" ]; then
+    if [ -n "${3:-}" ]; then v=$(git ls-remote --tags --refs --sort=-v:refname "$1" | sed 's,.*refs/tags/,,' | grep -E "$3" | head -1)
+    else v=$(git ls-remote "$1" HEAD | cut -f1); fi
+  fi
   [ -n "$v" ] || fin 1 "no se sabe qué versión de $1"
   [ -d "$S/.git" ] || git init -q "$S"
   [ "$(git -C "$S" rev-parse -q --verify HEAD)" = "$v" ] || { trae "$1" "$v" && git -C "$S" checkout -qf FETCH_HEAD; } || fin 1 "no se pudo bajar $1 $v"
   di "$1 $v"
 }
+piezas() { git -C "$S" submodule update -q --init --recursive --depth 1 || fin 1 "no se pudieron bajar las piezas de $1"; }
 para_mac() {   # para_mac URL BASE URL_DE_LA_RAMA COMMIT ARCHIVO: el cambio de la rama de Mac en ese archivo, y solo en él
   toca=$5; git -C "$S" diff --quiet -- "$5" || return 0
   { trae "$1" "$2" && trae "$3" "$4" && git -C "$S" diff "$2" "$4" -- "$5" | git -C "$S" apply; } || fin 1 "el cambio de $5 no entra"
 }
 motor() {   # motor NOMBRE: su código, la orden de su documentación y lo que sale
   local S=$W/$1 toca= b t=strata arr=()
+  [ $arq = native ] || arr=(-DCMAKE_CUDA_ARCHITECTURES=$arq)   # con tarjeta no se dice nada a los que usan ggml: la buscan ellos
   case $1 in
   llama.cpp) codigo https://github.com/ggml-org/llama.cpp "$(sed -n 's/^LLAMA_COMMIT=//p' "$H/cuda-llama.sh")" '^b[0-9]+$'; cd "$S" || exit 1
-    [ $arq = native ] || arr=(-DCMAKE_CUDA_ARCHITECTURES=$arq)   # con tarjeta no se dice nada: la busca llama.cpp
     paso $1-configurar "$L" cmake -B build -DGGML_CUDA=ON -DGGML_METAL=OFF ${arr[@]+"${arr[@]}"}
     paso $1-compilar "$L" cmake --build build --config Release -j "$J"; b=build/bin/libggml-cuda.dylib ;;
   ollama) codigo https://github.com/ollama/ollama 8a71c43b48a2f3adc89651b62d0ee95060f08cea '^v[0-9.]+$'; cd "$S" || exit 1   # v0.40.25
     paso $1-configurar "$L" cmake -S llama/server --preset darwin -DGGML_CUDA=ON -DGGML_METAL=OFF -DCMAKE_CUDA_ARCHITECTURES=$arq
     paso $1-compilar "$L" cmake --build build/llama-server-darwin --target llama-server --parallel "$J"
     paso $1-go "$L" go build -trimpath .; b=build/llama-server-darwin/bin/llama-server ;;
+  whisper.cpp) codigo https://github.com/ggml-org/whisper.cpp 96ec4d9823e9d0211944172da35f9f29134af990 '^v[0-9.]+$'; cd "$S" || exit 1   # v1.9.6
+    paso $1-configurar "$L" cmake -B build -DGGML_CUDA=ON -DGGML_METAL=OFF ${arr[@]+"${arr[@]}"}
+    paso $1-compilar "$L" cmake --build build --config Release -j "$J"; b=$(find build -name libggml-cuda.dylib | head -1) ;;
+  stable-diffusion.cpp) codigo https://github.com/leejet/stable-diffusion.cpp 400a53052b71177602590abfb33f8a39829d7d0a; piezas $1; cd "$S" || exit 1   # 27-dic-2026
+    paso $1-configurar "$L" cmake -B build -DSD_CUDA=ON -DGGML_METAL=OFF ${arr[@]+"${arr[@]}"}
+    paso $1-compilar "$L" cmake --build build --config Release -j "$J"; b=build/bin/sd-cli ;;
+  koboldcpp) codigo https://github.com/LostRuins/koboldcpp e44117d70a35033d38ba231ba7930f167ead5358 '^v[0-9.]+$'; cd "$S" || exit 1   # 23-dic-2026
+    paso $1-compilar "$L" make "-j$J" LLAMA_CUBLAS=1 koboldcpp_cublas; b=koboldcpp_cublas.so ;;
+  ctranslate2) codigo https://github.com/OpenNMT/CTranslate2 9682411cc1fe1251617838ea02e70fa91112159b '^v[0-9.]+$'; piezas $1; cd "$S" || exit 1   # v4.9.5
+    paso $1-configurar "$L" cmake -B build -DWITH_CUDA=ON -DWITH_MKL=OFF -DWITH_ACCELERATE=ON -DOPENMP_RUNTIME=NONE -DCMAKE_CUDA_ARCHITECTURES=$arq
+    paso $1-compilar "$L" cmake --build build --config Release -j "$J"; b=build/libctranslate2.dylib ;;
+  candle) codigo https://github.com/huggingface/candle 31f35b147389700ed2a178ee66a91c3cc25cc80d '^[0-9.]+$'; cd "$S" || exit 1   # 0.11.0
+    paso $1-compilar "$L" env RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" CARGO_HOME="$W/cargo" cargo build --release --features cuda -p candle-core --example cuda_basics
+    b=target/release/examples/cuda_basics ;;
   *)
     if [ $1 = strata ]; then set -- $1 https://github.com/Niko1221/Strata 64056e7d70b1a39ab2a69bb5bb33896e881a7bfd https://github.com/TheFormidable/Strata 6477d69f1d3a74f5fec5a1cedcae877f38bee5c8
     else t=strata-poly; set -- $1 https://github.com/simplexai-labs/PolyStrata 739e18e914e553b53e9042810c6def0e7904d006 https://github.com/TheFormidable/PolyStrata 4f1980e6e305b727b77d2a6c73d2c819ff701162; fi
@@ -122,6 +141,11 @@ motor() {   # motor NOMBRE: su código, la orden de su documentación y lo que s
   case $1 in
   llama.cpp) arranca $1-arranca . build/bin/llama-bench --list-devices ;;
   ollama) arranca $1-arranca version ./ollama --version; arranca $1-servidor . "$b" --list-devices ;;
+  whisper.cpp) arranca $1-arranca usage build/bin/whisper-cli --help ;;
+  stable-diffusion.cpp) arranca $1-arranca '[Uu]sage' "$b" --help ;;
+  koboldcpp) arranca $1-arranca CDLL python3 -c 'import ctypes; print(ctypes.CDLL("./koboldcpp_cublas.so"))' ;;
+  ctranslate2) arranca $1-arranca device build/cli/ct2-translator --help ;;
+  candle) arranca $1-arranca NO_DEVICE sh -c '"$0" 2>&1; [ $? = 1 ]' "$b" ;;   # sin tarjeta que ver, lo dice y acaba en 1
   *) arranca $1-arranca '^ +--gpu|^ +--model|^usage' sh -c '"$0" --help; [ $? -le 2 ]' "$b" ;;   # enseña su ayuda y acaba en 2
   esac
 }
@@ -169,6 +193,7 @@ ollama)
   if modelo gpu-ollama; then
     ! en_tarjeta 600 gpu-ollama "$yo" --ollama "$M" || { grep -E '^eval rate' "$R/gpu-ollama.txt"; dice gpu-ollama-servidor 'offloaded [1-9]'; grep -oE 'offloaded [0-9/]+ layers' "$R/gpu-ollama-servidor.txt" | tail -1; }
   fi ;;
+candle) ! en_tarjeta 120 gpu-candle "$L" "$W/candle/target/release/examples/cuda_basics" || { dice gpu-candle '^conv1d: '; tail -1 "$R/gpu-candle.txt"; } ;;
 *) di "$m: en la tarjeta pide un modelo preparado para él; aquí solo se comprueba que compila y arranca" ;;
 esac; done
 [ -z "$mal" ] || fin 1 "en la tarjeta falló:$mal"
