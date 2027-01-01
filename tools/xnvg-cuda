@@ -34,6 +34,7 @@
 # LLVM no publica binario de esa versión para Mac Intel. Suyos hay el 20.1.7 (1,5 GB) y el 19.1.7 (1,3 GB), que no escribe
 # código para la serie RTX 50. El árbol guarda la elección: otro setup sin la variable la mantiene.
 set -euo pipefail
+pwd -P >/dev/null 2>&1 && [ -d . ] || cd /   # the folder it was called from can be gone
 X=$(cd "$(dirname "$0")/.." && pwd -P); NV=${NVG_DRIVER_VERSION:-620.85.02}
 V=${NVG_VENDOR_ROOT:-$X/vendor-local}
 D=$V/$NV; W=$V/cuda-build; S=$V/cuda-sdk
@@ -124,7 +125,7 @@ setup)
     herramientas
     if [ ! -d "$V/Vulkan-Headers/include" ]; then
       t=$(sed -n 's/^VULKAN_TAG=//p' "$X/tools/build-independent.sh" | tr -d '"')
-      git clone -q --depth 1 ${t:+--branch "$t"} https://github.com/KhronosGroup/Vulkan-Headers "$V/Vulkan-Headers"
+      git -C "$V" clone -q --depth 1 ${t:+--branch "$t"} https://github.com/KhronosGroup/Vulkan-Headers "$V/Vulkan-Headers"
     fi
     NVG_DRIVER_DIR="$D" NVG_VULKAN_INCLUDE="$V/Vulkan-Headers/include" bash "$X/native/build_inproc.sh"
     echo "$f" > "$X/build/nvg-cuda-source"

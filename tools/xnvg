@@ -26,11 +26,13 @@
 # La USB guarda además lo que había antes en EFI/OC/xnvg-antes (se puede reponer desde cualquier ordenador).
 # Estado de la última instalación: /Library/Application Support/xnu-nvg/instalado.txt.
 set -u
+pwd -P >/dev/null 2>&1 && [ -d . ] || cd /   # the folder it was called from can be gone (Installer's own)
 PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin
 me=$0; [ ! -L "$me" ] || me=$(readlink "$me")   # /usr/local/bin/xnvg is a link into the package
 X=$(cd "$(dirname "$me")/.." && pwd)
 NV=$(cat "$X/payload/DRIVER" 2>/dev/null || python3 "$X/driver_versions.py" 2>/dev/null | sed -n 's/^version=//p'); NV=${NV:-620.85.02}   # versión NVIDIA del build (driver_versions.py)
 S="/Library/Application Support/xnu-nvg"; ST=$S/instalado.txt
+SP=$X/tools/install/segundo_plano.sh   # what does not fit in the 600 s that macOS gives a .pkg
 V_EFI=/Volumes/EFI
 ENVF=${XNVG_ENV:-/Users/Shared/xnu-nvg/env.txt}
 WK=WebKitDebugAcceleratedDrawingEnabled
@@ -90,6 +92,7 @@ estado() {
   if [ -s "$e" ] && grep -q '^NVG' "$e"; then aviso "ajustes forzados en $e: $(grep '^NVG' "$e" | tr '\n' ' ')(ver y quitar: xnvg ajustes)"
   else ok "sin ajustes forzados (valores validados por defecto)"; fi
   if [ -x "$X/tools/cuda-sistema.sh" ]; then local cu; if cu=$("$X/tools/cuda-sistema.sh" estado 2>&1); then ok "$(tail -1 <<< "$cu")"; else aviso "$(head -1 <<< "$cu")"; fi; fi
+  ! "$SP" activo || aviso "CUDA o una descarga se está terminando en segundo plano (/var/log/xnu-nvg-segundo-plano.log)"
   [ -f "$ST" ] && grep -q "^estado=incompleta" "$ST" && aviso "instalación a medias: sudo \"$0\" volver"
   local r=$ST; [ -f "$S/reinicio.txt" ] && { [ ! -f "$r" ] || [ "$S/reinicio.txt" -nt "$r" ]; } && r=$S/reinicio.txt
   [ -f "$r" ] && echo "       instalado: $(sed -n 's/^fecha=//p' "$r") desde $(sed -n 's/^dir=//p' "$r") ($(sed -n 's/^version=//p' "$r"))"
@@ -464,7 +467,7 @@ preflight() { # DIR: everything checked before anything changes
 instalar() {
   local a dir=
   for a in "$@"; do case "$a" in (--no-descarga) export XNVG_SIN_DESCARGA=1;; (-*) die "opción desconocida: $a";; (*) dir=$a;; esac; done
-  root instalar; local d; d=$(payload "$dir") || true; preflight "$d"
+  root instalar; "$SP" quitar; local d; d=$(payload "$dir") || true; preflight "$d"
   # the one question first, and everything CUDA needs, so that the rest runs unattended and ends complete
   acepta || die "no se ha cambiado nada"
   [ ! -d "$d/nvgrm" ] || acepta_gpu || die "no se ha cambiado nada"
@@ -483,13 +486,17 @@ instalar() {
     local va=; [ -f "$w/vuelta-atras.txt" ] && va=$(cat "$w/vuelta-atras.txt")   # an unfinished install's way back
     rm -rf "$w"; mkdir -p "$S/tandas"; { cp -cRp "$d" "$w" 2>/dev/null || { rm -rf "$w"; cp -Rp "$d" "$w"; }; } || die "no pude copiar el paquete a $w"   # APFS clone: no extra disk
     [ -z "$va" ] || printf '%s\n' "$va" > "$w/vuelta-atras.txt"
-    "$X/tools/nvidia.sh" poner "$w" || die "no pude preparar los archivos de NVIDIA; no se ha cambiado nada del sistema"
+    local rc=0; XNVG_LIMITE_DESCARGA=${XNVG_LIMITE:+$((XNVG_LIMITE - 240))} "$X/tools/nvidia.sh" poner "$w" || rc=$?
+    if [ $rc = 75 ] && "$SP" poner descarga "$d"; then die "la descarga de NVIDIA va lenta y sigue sola en segundo plano. Una ventana avisará cuando acabe: abre entonces otra vez este instalador. No se ha cambiado nada"; fi
+    [ $rc = 0 ] || die "no pude preparar los archivos de NVIDIA; no se ha cambiado nada del sistema"
     [ "$(cat "$w/FIRMA" 2>/dev/null)" != local ] || "$X/tools/firmar.sh" "$w" || die "no pude firmar para AMFI; no se ha cambiado nada del sistema"
     d=$w
   fi
   # a package with NVIDIA's files brings the builder's signatures apart; and nothing changes if the Metal bundle does not verify
   "$X/tools/firmas.sh" poner "$d" || die "no pude reponer las firmas; no se ha cambiado nada del sistema"
   [ ! -d "$d/nvgmetal/NVGMetal.bundle" ] || codesign --verify --strict "$d/nvgmetal/NVGMetal.bundle" || die "la firma de NVGMetal.bundle no vale; no se ha cambiado nada del sistema"
+  # Installer.app would end this at 600 s, in the middle: better not to begin
+  [ -z "${XNVG_LIMITE:-}" ] || [ $((XNVG_LIMITE - $(date +%s))) -ge 120 ] || die "preparar los archivos tardó demasiado para el instalador de macOS. Ábrelo otra vez; si se repite, en Terminal: sudo \"$X/tools/xnvg\" instalar. No se ha cambiado nada"
   mkdir -p "$S"; local log=$S/instalar-$(date +%Y%m%d-%H%M%S).log
   echo "Instalando desde $d (registro: $log)"
   # the way back is written before anything changes, so that "volver" also works after a failed install
@@ -561,7 +568,8 @@ instalar() {
   audio_viejo_fuera
   CU=$(persona); [ "$CU" = root ] || webkit_apagar
   # a failure from here on leaves the driver installed
-  if [ -n "$con_cuda" ]; then cuda || aviso "INSTALACIÓN INCOMPLETA: CUDA no quedó (el driver sí). Termínala con: xnvg cuda"; fi
+  if [ -n "$con_cuda" ] && [ -n "${XNVG_LIMITE:-}" ] && "$SP" poner cuda; then echo "CUDA se termina en segundo plano, también si reinicias; una ventana avisará"
+  elif [ -n "$con_cuda" ]; then cuda || aviso "INSTALACIÓN INCOMPLETA: CUDA no quedó (el driver sí). Termínala con: xnvg cuda"; fi
   echo; echo "${G}XNVG INSTALADO.${N} Reinicia, (con USB: F12 y elígela). Luego: xnvg estado"
   if [ -n "${NVG_K1_INTERNO:-}" ]; then echo "Si algo va mal: tras dos arranques fallidos el driver se aparta solo y vuelve lo anterior"
   else echo "Si algo va mal: F12 y el disco interno arranca sin el driver"; fi
@@ -582,7 +590,7 @@ reponer_previo() { # STICK: the version that was there before is the installed o
   echo "Vuelve la versión que había: $(sed -n 's/^version=//p' "$ST")"
 }
 volver() {
-  root volver; [ -f "$ST" ] || die "no hay instalación registrada"
+  root volver; "$SP" quitar; [ -f "$ST" ] || die "no hay instalación registrada"
   local d bk u; d=$(sed -n 's/^dir=//p' "$ST"); bk=$(sed -n 's/^usbbak=//p' "$ST")
   u=$(efi_oc) && marcar_efi "$u"
   "$X/tools/tanda_final.sh" vuelta-atras "$d" || die "vuelta atrás incompleta: mira $d/vuelta-atras.txt"
@@ -602,7 +610,7 @@ volver() {
 }
 
 quitar() {
-  root quitar
+  root quitar; "$SP" quitar
   local mal=0 B u
   queda() { aviso "$*"; mal=1; }
   "$X/metal/install/nvgmetal_install.sh" uninstall || queda "NVGMetal no se quitó (o no estaba)"
@@ -701,7 +709,9 @@ case "${1:-estado}" in
   comprobar) comprobar ;;
   normal) normal_todo ;;
   ajustes) shift; ajustes "$@" ;;
-  cuda) if [ "${2:-}" = quitar ]; then cuda_fuera quitar; else cuda; fi || exit 1 ;;
+  cuda) if [ "${2:-}" = quitar ]; then cuda_fuera quitar
+        elif [ -z "${XNVG_FONDO:-}" ] && "$SP" activo; then echo "CUDA ya se está terminando en segundo plano; una ventana avisará (registro: /var/log/xnu-nvg-segundo-plano.log)"
+        else cuda; fi || exit 1 ;;
   licencias) licencias ;;
   limpiar) [ "${2:-}" = --lista ] || root limpiar; limpiar "${2:-}" ;;
   crear-apps) crear_apps || exit 1 ;;   # also run by paquete.sh, to check that the apps compile

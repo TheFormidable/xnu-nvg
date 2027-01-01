@@ -19,6 +19,7 @@ jobs:
         run: git ls-files '*.sh' '*.command' tools/xnvg tools/xnvg-cuda | grep -v '^k1-results/' | xargs grep -lE '^#!.*[/ ](ba)?sh( |$)' | xargs shellcheck --severity=error
       - run: sh tools/test_check_paquete.sh
       - run: bash tools/install/test_nvidia.sh
+      - run: bash tools/install/test_segundo_plano.sh
       - run: bash tools/install/test_xnvg.sh
       - run: bash tools/install/test_vuelta_paquete.sh
       - run: bash tools/install/test_quitar_ajustes.sh

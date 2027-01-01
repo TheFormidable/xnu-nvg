@@ -66,6 +66,27 @@ PY
   echo "NVIDIA QUITADO $n archivos ($ver)"
 }
 
+bajar() {   # CACHE HOME: NVIDIA's .run into CACHE, resumed and checked. XNVG_LIMITE_DESCARGA (epoch): 75 if it is not in by then
+  local p=$1/$NV_RUN.part h t=() rc=0
+  mkdir -p "$1"
+  echo "Descargando el driver de NVIDIA $NV_VER desde NVIDIA (se usa bajo la licencia de NVIDIA): $NV_URL"
+  if [ -n "${XNVG_LIMITE_DESCARGA:-}" ]; then
+    h=$((XNVG_LIMITE_DESCARGA - $(date +%s))); [ "$h" -gt 0 ] || pendiente
+    t=(--max-time "$h" --retry-max-time "$h"); fi
+  curl -fL --proto '=https' --tlsv1.2 --retry 3 ${t[@]+"${t[@]}"} -C - -o "$p" "$NV_URL" || rc=$?
+  [ $rc != 28 ] || [ ${#t[@]} = 0 ] || pendiente
+  [ $rc = 0 ] || die "no pude descargarlo (¿sin red?). Bájalo de $NV_URL, déjalo en $2/Downloads y repite (o repite con red: continúa donde quedó)"
+  h=$(sum "$p" | awk '{print $1}')
+  [ "$h" = "$NV_SHA" ] || { rm -f "$p"; die "$p: SHA-256 $h, se esperaba $NV_SHA"; }
+  mv "$p" "$1/$NV_RUN"
+}
+pendiente() { echo "NVIDIA PENDIENTE la descarga no ha terminado; lo bajado se guarda" >&2; exit 75; }
+
+descargar() {   # only the download, for an install that is waiting for it (tools/install/segundo_plano.sh)
+  . "$1/NVIDIA.env"; local cache=${XNVG_CACHE:-/Library/Application Support/xnu-nvg/descargas}
+  [ -f "$cache/$NV_RUN" ] || bajar "$cache" "$(eval echo "~${SUDO_USER:-$(id -un)}")"
+}
+
 poner() {
   local d=$1 run=${2:-} h f home tmp z
   [ -f "$d/NVIDIA.env" ] && [ -f "$d/NVIDIA.sha256" ] || die "$d no es un paquete sin NVIDIA"
@@ -77,14 +98,10 @@ poner() {
   fi
   if [ -z "$run" ] && [ "${XNVG_SIN_DESCARGA:-0}" = 1 ]; then die "--no-descarga: falta $NV_RUN en $home/Downloads. Bájalo de $NV_URL y repite"; fi
   if [ -z "$run" ]; then
-    mkdir -p "$cache"
-    echo "Descargando el driver de NVIDIA $NV_VER desde NVIDIA (se usa bajo la licencia de NVIDIA): $NV_URL"
-    curl -fL --proto '=https' --tlsv1.2 --retry 3 -C - -o "$cache/$NV_RUN.part" "$NV_URL" || die "no pude descargarlo (¿sin red?). Bájalo de $NV_URL, déjalo en $home/Downloads y repite (o repite con red: continúa donde quedó)"
-    run=$cache/$NV_RUN.part
+    bajar "$cache" "$home"; run=$cache/$NV_RUN
+  else
+    h=$(sum "$run" | awk '{print $1}'); [ "$h" = "$NV_SHA" ] || die "$run: SHA-256 $h, se esperaba $NV_SHA"
   fi
-  h=$(sum "$run" | awk '{print $1}')
-  if [ "$h" != "$NV_SHA" ]; then case $run in *.part) rm -f "$run";; esac; die "$run: SHA-256 $h, se esperaba $NV_SHA"; fi
-  case $run in *.part) mv "$run" "${run%.part}"; run=${run%.part};; esac
   local skip; skip=$(head -n 40 "$run" | LC_ALL=C sed -n 's/^skip=\([0-9][0-9]*\)$/\1/p' | head -n 1)
   [ -n "$skip" ] && [ "$skip" -gt 1 ] && [ "$skip" -lt 100000 ] || die "cabecera del .run no reconocida"
   z=${NVG_UNZSTD:-$X/tools/nvg_unzstd}; [ -x "$z" ] || z=$(command -v zstd) || die "falta tools/nvg_unzstd"
@@ -143,6 +160,7 @@ case ${1:-} in
   sin-toolkit) sin_toolkit "${2:?sin-toolkit DIR}";;
   quitar) quitar "${2:?quitar DIR}" "${3:-}";;
   poner) poner "${2:?poner DIR}" "${3:-}";;
+  descargar) descargar "${2:?descargar DIR}";;
   resumir) resumir "${2:?resumir DIR}";;
   *) sed -n 3,9p "$0"; exit 2;;
 esac

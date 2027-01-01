@@ -24,7 +24,7 @@ if [ "${XNVG_CON_NVIDIA:-0}" = 1 ]; then   # complete package: CUDA's toolkit go
 fi
 bash "$X/tools/check_paquete.sh" "$D" || { echo "PAQUETE FAIL $D no pasa tools/check_paquete.sh" >&2; exit 1; }
 rm -rf "$P"; mkdir -p "$P"
-FILES="tools/xnvg tools/gpus-620.85.02.txt tools/cuda-sistema.sh tools/tanda_final.sh tools/vulkan-apps.sh tools/install/nvg-hdr-override.sh tools/install/b2_usb.sh tools/install/nvg-compartida.sh tools/install/xnvg-bootguard.sh tools/install/xnvg-bootguard-ws.sh kernel/k1/k1_usb.sh
+FILES="tools/xnvg tools/gpus-620.85.02.txt tools/cuda-sistema.sh tools/tanda_final.sh tools/vulkan-apps.sh tools/install/nvg-hdr-override.sh tools/install/b2_usb.sh tools/install/segundo_plano.sh tools/install/nvg-compartida.sh tools/install/xnvg-bootguard.sh tools/install/xnvg-bootguard-ws.sh kernel/k1/k1_usb.sh
   kernel/k1/install_firmware.sh kernel/accel/kext/install_auxkc.sh kernel/nvgfb/mac/aux_nvgfb.sh
   metal/install/nvgmetal_install.sh metal/install/nvgmetal_bundle.sh metal/install/nvgmetal_safari.sh gl/gld/nvggl/nvggl_install.sh
   tools/check_paquete.sh tools/check_kext_undef.sh tools/check_kext_export.py tools/firmas.sh kernel/accel/tools/kc_vtables.py prepare_driver.py kernel/k1/gen_firmware_profile.py tools/nvidia.sh tools/dlss.sh tools/cuda-toolkit.sh tools/firmar.sh tools/make_amfi_anchor.sh tools/install/b2_sign_extra.sh metal/install/nvgmetal_elfsign.sh driver_versions.py docs/NOTAS-v0.1.0.md"
@@ -109,7 +109,8 @@ if command -v pkgbuild >/dev/null; then
 #!/bin/bash
 # the licences were accepted on the Installer's licence page
 L=/var/log/xnu-nvg-install.log
-XNVG_ACEPTO=si "/Library/Application Support/xnu-nvg/paquete/$VER/tools/xnvg" instalar >> \$L 2>&1 && exit 0
+# macOS ends this script at 600 s: XNVG_LIMITE tells xnvg, which leaves what takes longer to launchd
+XNVG_LIMITE=\$((\$(date +%s) + 570)) XNVG_ACEPTO=si "/Library/Application Support/xnu-nvg/paquete/$VER/tools/xnvg" instalar >> \$L 2>&1 && exit 0
 # say why, in a window: Installer.app only says that it failed
 u=\$(stat -f %Su /dev/console); m=\$(grep -E 'FALLO|AVISO|NO COMPATIBLE' \$L | tail -4 | tr -d '"\\\\' | sed \$'s/\x1b\\\\[[0-9;]*m//g')
 launchctl asuser "\$(id -u "\$u")" sudo -u "\$u" osascript -e "display dialog \"xnu-nvg no se instaló. \$m (Detalle: \$L)\" buttons {\"Aceptar\"} default button 1 with icon stop" >/dev/null 2>&1
@@ -120,11 +121,13 @@ PI
     --identifier org.theformidable.xnu-nvg --version "$PV" "$S.componente.pkg" >/dev/null
   # a distribution package, so that Installer.app shows NVIDIA's licences and needs "Agree" before anything is installed
   Q=$O/pkg-res; rm -rf "$Q"; mkdir -p "$Q"; bash "$X/tools/xnvg" licencias > "$Q/licencias.txt"
+  printf 'El driver está instalado. Reinicia para usarlo.\n\nCUDA se termina de preparar sola en segundo plano, con internet, también después de reiniciar. Una ventana te avisará cuando esté lista.\n\nVolver atrás o desinstalar: apps en /Aplicaciones/xnu-nvg.\n' > "$Q/final.txt"
   cat > "$O/distribution.xml" <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="1">
   <title>xnu-nvg $VER $TIPO</title>
   <license file="licencias.txt"/>
+  <conclusion file="final.txt"/>
   <options customize="never" require-scripts="false"/>
   <!-- the driver goes into the running system: another disk can be picked, and is told why it cannot -->
   <volume-check script="arranque()"/>
