@@ -72,8 +72,12 @@ const char *check_raw_offsets()
     static const unsigned char *const fns[] = { NVGA_WITNESS_SYMS(WIT_ADDR) };
 #define WIT_ROW(f, window, bytes, len, what) { f, window, bytes, len, what },
     static const nvga_witness rows[] = { NVGA_WITNESS_ROWS(WIT_ROW) };
-    if (const char *missing = nvga_witness_missing(rows, count(rows), fns))
+    if (const char *missing = nvga_witness_missing(rows, count(rows), fns)) {
+        for (unsigned i = 0; i < count(rows); i++)   // every one that is missing: what adapting to this build needs
+            if (nvga_witness_missing(&rows[i], 1, fns))
+                IOLog("NVGA: testigo que falta %u: %s\n", i, rows[i].what);
         return missing;
+    }
 #define SIZE_ROW(name, size)                                  \
     {                                                         \
         const OSMetaClass *mc = find_class(name);             \
