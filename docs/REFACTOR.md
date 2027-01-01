@@ -50,7 +50,7 @@ Temporal: el sysctl y el boot-arg `nvgaseedorder` se quitan al validar en la tar
   referencia. La referencia solo devuelve un objeto «GPU quitada» cuando el dispositivo se ha perdido.
 - **Objetos de más.** Los recursos de hasta 4 MiB comparten bloques de 64 MiB y solo los mayores tienen asignación propia.
   En la prueba `objects` de `test_pkg_textures.sh`, 2000 texturas y 2000 búferes caben en 1 asignación nueva del driver.
-  La referencia agrupa los búferes, pero cada imagen lleva su propia asignación (`NVMTL_IMAGE_POOL` viene apagado), así
+  La referencia agrupa los búferes, pero cada imagen lleva su propia asignación, así
   que pide más objetos que nosotros. Agrupar más no sirve.
 - **Por qué No Man's Sky llega a 16384.** La tabla de vfd guarda los objetos RM que crea el ICD de NVIDIA, que hace los
   suyos por imagen, por búfer y por bind, además de los del paginador cuando la VRAM está llena (30079 altas en un

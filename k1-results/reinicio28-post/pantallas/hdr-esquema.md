@@ -24,7 +24,7 @@ AMD: las cadenas de HDR no aparecen en los binarios de /System/Library/Extension
 Prueba tras reiniciar (solo lectura): `tools/pruebas/hdr.sh ver` no dice «NO admite HDR»; sin «_defaultMode is nil»;
 CoreGraphics lista el modo 1 con 0x4. Luego hdr.sh: registro sin «refused».
 Riesgo: que CoreDisplay no acepte el gemelo por algún campo del tiempo; entonces se pierde HDR, no la imagen.
-Referencia 9b26f25: usa temporizaciones gemelas de macOS, como nosotros.
+El driver de referencia usa temporizaciones gemelas de macOS, como nosotros.
 
 ## Actualización 25-dic (reinicio30): dónde nace la copia HDR10
 Corrige lo de arriba: SupportsHDRMode SÍ lee IOFBTimingRange (+0xea, bit HDR10).
