@@ -269,6 +269,11 @@ int main(void) {
     uc_with(uc, sizeof uc, a, 1); wr(uc + 0x20, 99);
     CHECK(nvg_s3_nvuc_unknown_kind(uc, sizeof uc, &kk) && kk == 99);
     nvg_s3_nvuc_describe(uc, sizeof uc, what, sizeof what);
+    /* a record with its kind alone (no data, no size, no word) is never a reason to refuse: 0x3e in a fragment before the RTX 50 */
+    uint8_t em[128]; memset(em, 0, sizeof em); memcpy(em, uc, 0x20); wr(em + 0x20, 0x3e); wr(em + 0x18, 0x40); em[8] = 1; em[9] = 0;
+    CHECK(!nvg_s3_nvuc_unknown_kind(em, sizeof em, &kk));
+    wr(em + 0x30, 1);
+    CHECK(nvg_s3_nvuc_unknown_kind(em, sizeof em, &kk) && kk == 0x3e);
     CHECK(strstr(what, "99(16)") && strstr(what, "first unknown record 00000063"));
     /* +0x12 is the card's generation (1 Turing, 2 Ampere, 5 Ada, 4 Blackwell): every one is a compute NVuc */
     for (unsigned g = 1; g <= 5; g++) {

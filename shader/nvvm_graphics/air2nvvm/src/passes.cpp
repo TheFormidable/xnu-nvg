@@ -19,7 +19,8 @@ std::set<std::string> reachableAir(Function *root) {
 }
 
 // NVIDIA's compiler returns success without an NVuc for llvm.rint and llvm.round in vertex shaders (Maps' marker
-// shadow, pack_unorm4x8: "nvg_s3_compile 4"; 620.85.02 in the cloud, same with round; fragment and compute compile).
+// shadow, pack_unorm4x8: "nvg_s3_compile 4"; 620.85.02 in the cloud, same with round; fragment and compute compile on the RTX 50, and
+// on no card before it: CoreImage's computeHoughHistogram on sm_75, sm_86 and sm_89, 1-ene-2027).
 // Both are written out over llvm.trunc, which it takes: x - trunc(x) is exact, and a half goes away from zero (round)
 // or to the even neighbour (rint). NaN, infinities and the sign of zero come out as from the intrinsic.
 void expandRounding(Function &F) {

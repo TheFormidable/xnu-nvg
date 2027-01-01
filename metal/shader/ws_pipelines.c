@@ -165,6 +165,8 @@ static int run(int argc, char **argv)
     struct nvg_s3_compiler *cc = nvg_s3_compiler_create((nvg_s3_lookup_fn)lookup, (nvg_s3_getif_fn)getif);
     struct nvg_shader *s = cc ? nvg_shader_create(cc, argv[3], argv[4], getenv("WSP_OPT") ? atoi(getenv("WSP_OPT")) : 2) : NULL;
     if (!s) { fprintf(stderr, "compiler refused\n"); return 2; }
+    /* WSP_CARD=<PCI device id>: compile for that card's generation (0x2882: RTX 4060); none: the RTX 50 */
+    if (getenv("WSP_CARD")) nvg_shader_set_card(s, (uint32_t)strtoul(getenv("WSP_CARD"), NULL, 0));
     /* the bundle's layouts, as nvg_frontal_open sets them (Resources/compute-layout, Resources/graphics-layout) */
     char r1[1024], r2[1024], r3[1024];
     snprintf(r1, sizeof r1, "%s/rules.txt", argv[5]); snprintf(r2, sizeof r2, "%s/layout.txt", argv[5]);

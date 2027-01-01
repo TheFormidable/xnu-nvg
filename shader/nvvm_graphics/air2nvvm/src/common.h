@@ -185,6 +185,7 @@ struct Ctx {
   uint32_t bufferMask = 0;
   bool usesTensors = false, usesCooperativeMatrix = false;   // lower_tensor.cpp
   bool usesBarrier = false, usesShared = false, usesNumGroups = false, usesSubgroup = false, usesDiscard = false, usesInstance = false, dualSource = false, stencilExport = false, rog = false;
+  bool preBlackwell = false;   // a card before the RTX 50: fewer llvm.* math intrinsics reach an NVuc (lower_ops.cpp)
   unsigned sharedBytes = 0;
   // a mesh function (Metal mesh<V, P, NV, NP, topology>): the attribute slot of each vertex and primitive member index
   // (air.mesh_type_info, linked by name like a vertex output), the maximum counts and the topology (point, line, triangle)

@@ -66,7 +66,7 @@ void Translation::emitMetadata() {
 }
 
 void Translation::finishKernel() {
-  if (X.stage != "kernel" && X.stage != "fragment")   // the stages before the rasteriser
+  if (X.preBlackwell || (X.stage != "kernel" && X.stage != "fragment"))   // the stages before the rasteriser; all before the RTX 50
     for (Function &f : M)
       if (!f.isDeclaration()) expandRounding(f);
 

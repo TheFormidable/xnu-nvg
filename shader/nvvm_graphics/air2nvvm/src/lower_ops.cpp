@@ -109,7 +109,9 @@ Value *Lower::convert(CallInst *ci, StringRef name) {
   if (T->getScalarSizeInBits() == 1)
     return from == "f" ? B.CreateFCmpUNE(v, Constant::getNullValue(v->getType())) : B.CreateICmpNE(v, Constant::getNullValue(v->getType()));
   if (from == "f") {
-    if (X.stage != "vertex" && !X.rog) return B.CreateIntrinsic(to == "s" ? Intrinsic::fptosi_sat : Intrinsic::fptoui_sat, {T, v->getType()}, {v});
+    if (X.stage != "vertex" && !X.rog && !X.preBlackwell) return B.CreateIntrinsic(to == "s" ? Intrinsic::fptosi_sat : Intrinsic::fptoui_sat, {T, v->getType()}, {v});
+    // (also any card before the RTX 50: for sm_75, sm_86 and sm_89 the compiler gives no NVuc for it in a fragment shader
+    // either, WindowServer's read_surf_frag on an RTX 4060, 1-ene-2027)
     // (also a fragment with raster order groups: with begin/end.psi the compiler gives no NVuc for llvm.fptoui.sat either,
     // a_rog 15-dic) vertex shaders: NVIDIA's compiler returns success without an NVuc for llvm.fpto[su]i.sat (any width: QuartzCore's
     // path_stroke_curve_vert, reduced to its one llvm.fptoui.sat.i16.f32; the same with i8, i16 and i32, unsigned or
@@ -187,7 +189,7 @@ Value *Lower::math(CallInst *ci, StringRef base, bool fast) {
   // geometry, reduced to one llvm.cos); in compute and fragment code it lowers them to MUFU.SIN/MUFU.COS, which is
   // what llvm.nvvm.{sin,cos}.approx.f32 give, and the driver's own vertex bitcode uses those.
   auto trig = [&](Intrinsic::ID id, const char *nv) -> Value * {
-    if (X.stage != "vertex") return un(id);
+    if (X.stage != "vertex" && !X.preBlackwell) return un(id);
     return map1([&](Value *s) -> Value * {
       Type *st = s->getType();
       Value *f = st->isFloatTy() ? s : B.CreateFPExt(s, B.getFloatTy());
@@ -242,12 +244,13 @@ Value *Lower::math(CallInst *ci, StringRef base, bool fast) {
   };
   // compute too: 620.85.02 gives no NVuc for a kernel with llvm.exp2 inside a subgroup reduction (PolyStrata's
   // flash-attention MMA, reduced in the cloud); MUFU.EX2 is what it lowers to where it does compile
+  // and fragments before the RTX 50: no NVuc for llvm.exp2 on sm_75, sm_86 and sm_89 (QuartzCore's RippleFragment)
   auto ex2 = [&](Value *x) -> Value * {
-    return X.stage != "fragment" ? mufu(x, "llvm.nvvm.ex2.approx.f32") : B.CreateUnaryIntrinsic(Intrinsic::exp2, x);
+    return X.stage != "fragment" || X.preBlackwell ? mufu(x, "llvm.nvvm.ex2.approx.f32") : B.CreateUnaryIntrinsic(Intrinsic::exp2, x);
   };
   auto lg2 = [&](Value *x) -> Value * {
     Type *xt = x->getType();
-    if (X.stage == "vertex") return mufu(x, "llvm.nvvm.lg2.approx.f32");
+    if (X.stage == "vertex" || X.preBlackwell) return mufu(x, "llvm.nvvm.lg2.approx.f32");
     if (!xt->getScalarType()->isHalfTy()) return B.CreateUnaryIntrinsic(Intrinsic::log2, x);
     Type *ft = xt->isVectorTy() ? (Type *)VectorType::get(B.getFloatTy(), cast<VectorType>(xt)->getElementCount()) : B.getFloatTy();
     return B.CreateFPTrunc(B.CreateUnaryIntrinsic(Intrinsic::log2, B.CreateFPExt(x, ft)), xt);
@@ -286,7 +289,7 @@ Value *Lower::math(CallInst *ci, StringRef base, bool fast) {
   if (base == "sinpi" || base == "cospi" || base == "tanpi") {
     Value *px = B.CreateFMul(a(0), ConstantFP::get(t, M_PI));
     auto sc = [&](bool sn) -> Value * {   // vertex shaders: MUFU.SIN/COS, as trig() above
-      if (X.stage == "vertex") return mufu(px, sn ? "llvm.nvvm.sin.approx.f32" : "llvm.nvvm.cos.approx.f32");
+      if (X.stage == "vertex" || X.preBlackwell) return mufu(px, sn ? "llvm.nvvm.sin.approx.f32" : "llvm.nvvm.cos.approx.f32");
       return B.CreateUnaryIntrinsic(sn ? Intrinsic::sin : Intrinsic::cos, px);
     };
     if (base == "sinpi") return sc(true);
@@ -399,6 +402,19 @@ Value *Lower::integer(CallInst *ci, StringRef base, bool sgn) {
     // a * b + c clamped to the type, in twice the width (a legal integer type: NVIDIA's compiler stops on i66).
     // Signed: the product and the sum fit; unsigned: the product fits, the sum saturates.
     unsigned bits = t->getScalarSizeInBits(), wb = 2 * bits;
+    if (bits == 64 && (X.stage == "vertex" || X.preBlackwell)) {
+      // NVIDIA's compiler traps on the i128 minimum and maximum in vertex shaders, and anywhere before the RTX 50: the
+      // same sum in two 64-bit halves, which fits when the high one only extends the low one
+      Type *W = t->isVectorTy() ? (Type *)VectorType::get(IntegerType::get(X.C, wb), cast<VectorType>(t)) : IntegerType::get(X.C, wb);
+      auto w = [&](unsigned i) { return sgn ? B.CreateSExt(a(i), W) : B.CreateZExt(a(i), W); };
+      Value *hi = B.CreateTrunc(B.CreateLShr(B.CreateMul(w(0), w(1)), ConstantInt::get(W, 64)), t), *pl = B.CreateMul(a(0), a(1));
+      Value *lo = B.CreateAdd(pl, a(2)), *carry = B.CreateICmpULT(lo, pl), *zero = Constant::getNullValue(t);
+      if (!sgn) return B.CreateSelect(B.CreateOr(B.CreateICmpNE(hi, zero), carry), Constant::getAllOnesValue(t), lo);
+      Value *sh = ConstantInt::get(t, 63);
+      hi = B.CreateAdd(B.CreateAdd(hi, B.CreateAShr(a(2), sh)), B.CreateZExt(carry, t));
+      Value *bound = B.CreateSelect(B.CreateICmpSLT(hi, zero), ConstantInt::get(t, APInt::getSignedMinValue(64)), ConstantInt::get(t, APInt::getSignedMaxValue(64)));
+      return B.CreateSelect(B.CreateICmpEQ(hi, B.CreateAShr(lo, sh)), lo, bound);
+    }
     Type *W = t->isVectorTy() ? (Type *)VectorType::get(IntegerType::get(X.C, wb), cast<VectorType>(t)) : IntegerType::get(X.C, wb);
     auto w = [&](unsigned i) { return sgn ? B.CreateSExt(a(i), W) : B.CreateZExt(a(i), W); };
     Value *p = B.CreateMul(w(0), w(1)), *r;

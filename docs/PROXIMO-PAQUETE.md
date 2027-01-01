@@ -98,3 +98,12 @@ Antes hubo tres pánicos «nvme: Command timeout» a los 75 s (SSD del sistema, 
    - Guardia de arranque: WindowServer arranca y la guardia queda armada.
 
 En Sequoia no se puede probar nada en este Mac: solo lo que compile y pase en CI.
+
+## Metal en RTX 20, 30 y 40 (visto en la RTX 4060 con cand15.3)
+
+- El compilador de NVIDIA no da código, antes de la RTX 50, para la conversión saturada de decimal a entero, `exp2`, `rint` y
+  `round` (`nvg_s3_compile 4`): el traductor las escribe con otras operaciones en esas series.
+- Una sección vacía del NVuc (0x3e, en los `fixed_frag` de WindowServer) ya no hace rechazar el pipeline.
+- Comprobado sin tarjeta: 888 funciones sueltas en RTX 20, 30, 40 y 50; QuartzCore, SkyLight y CoreImage enteros en RTX 40 y 50.
+  La entrada del compilador para la RTX 50 no cambia, salvo `mad_sat` de 64 bits en vértices, que antes cerraba el compilador.
+- Por ver en la 4060: que dibuje bien. `WSP_CARD=0x2882` en `metal/shader/ws_pipelines.py` repite la prueba para otra tarjeta.

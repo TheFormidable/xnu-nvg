@@ -77,6 +77,14 @@ static int kind_known(uint32_t stage, uint32_t k) {
     }
 }
 
+/* a record with no data, no size and no word set states nothing but its kind (0x3e in the fragments of WindowServer's
+ * fixed_frag on an RTX 20 to 40, which write constants alone): the driver's to read, never a reason to refuse */
+static int record_empty(const uint8_t *r) {
+    for (uint32_t o = 4; o < UC_REC; o++) if (r[o]) return 0;
+    return 1;
+}
+static int record_known(uint32_t stage, const uint8_t *r) { return record_empty(r) || kind_known(stage, rd32(r)); }
+
 static int uc_check(const uint8_t *uc, size_t len, uint32_t *n, uint32_t *total, uint64_t *base) {
     if (len < UC_SECTIONS || memcmp(uc, "NVuc", 4) || rd32(uc + 4) != 1) return NVG_S3_BAD_NVUC;
     *n = rd16(uc + 8);
@@ -234,8 +242,8 @@ int nvg_s3_nvuc_unknown_kind(const uint8_t *uc, size_t len, uint32_t *kind) {
     int stage = nvg_s3_nvuc_stage(uc, len);
     if (stage < 0 || uc_check(uc, len, &n, &total, &base)) return 0;
     for (uint32_t i = 0; i < n; i++) {
-        uint32_t k = rd32(uc + UC_SECTIONS + UC_REC * i);
-        if (!kind_known((uint32_t)stage, k)) { *kind = k; return 1; }
+        const uint8_t *r = uc + UC_SECTIONS + UC_REC * i;
+        if (!record_known((uint32_t)stage, r)) { *kind = rd32(r); return 1; }
     }
     return 0;
 }
@@ -332,7 +340,7 @@ int nvg_s3_blob_pack(const uint8_t *uc, size_t uc_len, const uint8_t st[NVG_S3_S
     int stage = nvg_s3_nvuc_stage(uc, uc_len);
     if (stage < 0) return NVG_S3_UNSUPPORTED;
     for (uint32_t i = 0; i < n && !(flags & NVG_S3_ANY_KIND); i++)
-        if (!kind_known((uint32_t)stage, rd32(uc + UC_SECTIONS + UC_REC * i))) return NVG_S3_UNSUPPORTED;
+        if (!record_known((uint32_t)stage, uc + UC_SECTIONS + UC_REC * i)) return NVG_S3_UNSUPPORTED;
     size_t inner = 8 + (size_t)total + NVG_S3_STATE_SIZE + NVG_S3_PAD, need = 4 + frame_size(inner);
     if (!out || *out_size < need) { *out_size = need; return NVG_S3_NO_SPACE; }
     /* frame header */

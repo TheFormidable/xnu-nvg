@@ -13,6 +13,7 @@ void Translation::setup() {
   // reflection, function info): varying locations exist only in the GLVC, so the ones no --link gives are placed as
   // --link-auto would, not refused (14th K1: caps' quads pipeline, "no --link location for varying
   // generated(5colorDv4_f)", from such a call on its vertex function)
+  X.preBlackwell = !glvcOpts.arch.empty();
   X.reflectOnly = io && glvcOpts.templates.empty();
   X.linkAuto = linkAuto || X.reflectOnly;
   splitList(tgArg, [&](std::string k, std::string v) { X.tgLen[std::stoul(k)] = std::stoul(v); });
