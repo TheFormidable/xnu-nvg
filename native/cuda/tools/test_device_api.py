@@ -15,8 +15,8 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 SDK = os.path.join(os.environ.get("NVG_VENDOR_ROOT") or os.path.join(HERE, "../../../vendor-local"), "cuda-sdk")
 NVCC = os.path.join(SDK, "bin/nvcc")
-# what a program is not meant to call: how NVIDIA's headers are made inside
-INTERNAL = re.compile(r"_impl$|^__nvvm_|^__u128Atomic|^__f[24]Atomic|^(_U|operator|__cuda.*|cuda[A-Z].*|__signbit|__tanhf|__pow_helper|__cmath_power|__nv_associate\w*)$|^(new|delete)$")
+# what a program is not meant to call: how NVIDIA's headers are made inside, with the names old Mac headers had for isnan and the like
+INTERNAL = re.compile(r"_impl$|^__nvvm_|^__u128Atomic|^__f[24]Atomic|^(_U|operator|__cuda.*|cuda[A-Z].*|__signbit|__tanhf|__pow_helper|__cmath_power|__nv_associate\w*|__isfinitef|__isinfd|__isnand|__libcpp_isinf|__libcpp_isnan)$|^(new|delete)$")
 # what the card's system gives: NVIDIA's compiler resolves these itself
 SYSTEM = re.compile(r"^(vprintf|malloc|free|__assertfail|__cuda_syscall_\w+)$")
 # for cards before sm_70 alone: NVIDIA's own compiler ends in error with these in any later one
