@@ -3,7 +3,7 @@
 # really holds what the installer checks. Ends with VERIFICAR PASS, or VERIFICAR FAIL and every reason.
 # TANDA (what was packaged): every file must be there, and every signed one with the same CDHash.
 pkg=${1:?usage: verificar_paquete.sh PKG [TANDA]}; T=${2:-}; [ -z "$T" ] || T=$(cd "$T" && pwd -P) || exit 1
-UNSIGNED=" NVGFramebuffer.kext VoodooHDA.kext AnchorInjector.kext "   # built unsigned; a new name here is a mistake
+UNSIGNED=" NVGFramebuffer.kext VoodooHDA.kext AnchorInjector.kext AMFIAnchor.kext "   # built unsigned; a new name here is a mistake
 t=$(mktemp -d "${TMPDIR:-/tmp}/verificar.XXXXXX") || exit 1; trap 'rm -rf "$t"' EXIT
 n=0; bad() { echo "VERIFICAR MAL $*"; n=$((n + 1)); }
 pkgutil --expand-full "$pkg" "$t/x" >/dev/null || { echo "VERIFICAR FAIL no pude abrir $pkg"; exit 1; }

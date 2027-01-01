@@ -18,15 +18,8 @@ resumir() {   # rewrite $1/SHA256SUMS over what is in it now
     | while IFS= read -r f; do sum "$f"; done > SHA256SUMS)
 }
 
-quitar() {
-  local d=$1 ver=${2:-} f n=0
-  [ -n "$ver" ] || ver=$(cat "$d/DRIVER" 2>/dev/null || true)
-  [ -n "$ver" ] || die "no sé la versión de NVIDIA de $d"
-  python3 -I - "$X" "$ver" > "$d/NVIDIA.env" <<'PY' || die "driver_versions.py no conoce la versión"
-import sys; sys.path.insert(0, sys.argv[1]); import driver_versions as d
-i = d.DRIVERS[sys.argv[2]]
-print(f"NV_VER={sys.argv[2]}\nNV_RUN={i['runfile']}\nNV_URL={i['url']}\nNV_SHA={i['archive_sha256']}")
-PY
+sin_toolkit() {   # NVGMetal.bundle without CUDA's toolkit
+  local d=$1
   # CUDA toolkit libraries (tools/cuda-toolkit.sh, only on a builder who ran it) are not in the driver's .run: they and
   # their optional manifests stay out of the package; CUDA's cuBLAS/cuDNN are added later with that same script
   # (the names come from that script too, so that a library it adds later does not end up in the list of the .run)
@@ -38,8 +31,20 @@ PY
     for m in "$d/$B"/Contents/MacOS/nvg-optional-*.manifest; do
       [ -f "$m" ] && awk -v n="$(basename "$t")" '$1 == "M" && $3 == n { f = 1 } END { exit !f }' "$m" && rm -f "$m" "$m.json"
     done
-    rm -f "$t"; echo "fuera del paquete (toolkit de CUDA, no viene en el .run): $(basename "$t")"
+    rm -f "$t" "$t.nvgx"; echo "fuera del paquete (toolkit de CUDA, no viene en el .run): $(basename "$t")"
   done
+}
+
+quitar() {
+  local d=$1 ver=${2:-} f n=0
+  [ -n "$ver" ] || ver=$(cat "$d/DRIVER" 2>/dev/null || true)
+  [ -n "$ver" ] || die "no sé la versión de NVIDIA de $d"
+  python3 -I - "$X" "$ver" > "$d/NVIDIA.env" <<'PY' || die "driver_versions.py no conoce la versión"
+import sys; sys.path.insert(0, sys.argv[1]); import driver_versions as d
+i = d.DRIVERS[sys.argv[2]]
+print(f"NV_VER={sys.argv[2]}\nNV_RUN={i['runfile']}\nNV_URL={i['url']}\nNV_SHA={i['archive_sha256']}")
+PY
+  sin_toolkit "$d"
   # libnvg_ngx_probe.so is ours but statically links NVIDIA's proprietary DLSS SDK: not distributed (pending legal answer)
   rm -f "$d/$B"/Contents/vendor-local/*/libnvg_ngx_probe.so "$d/$B"/Contents/MacOS/nvg-optional-ngxprobe.manifest*
   # a tanda built before make_bundle left them out: not listed, so the install does not put them back either
@@ -135,6 +140,7 @@ poner() {
 }
 
 case ${1:-} in
+  sin-toolkit) sin_toolkit "${2:?sin-toolkit DIR}";;
   quitar) quitar "${2:?quitar DIR}" "${3:-}";;
   poner) poner "${2:?poner DIR}" "${3:-}";;
   resumir) resumir "${2:?resumir DIR}";;

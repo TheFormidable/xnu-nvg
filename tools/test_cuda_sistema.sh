@@ -114,6 +114,8 @@ D=$(cd "$O/.." && pwd)/vendor-local/620.85.02; echo dlss > "$D/libnvidia-ngx-dls
 sis empaquetar "$S" "$T/pkg/cuda"; t "packaged: ours alone" eval '[ $rc = 0 ] && [ -f "$T/pkg/cuda/runtime/libnvg_vulkan.dylib" ] && [ ! -d "$T/pkg/cuda/vendor-local" ] && ! grep -rqx NVIDIA "$T/pkg/cuda" && [ ! -e "$T/pkg/cuda/runtime/libnvg_ngx_probe.so" ]'
 t "packaged: asks for nothing that NVIDIA's .run and the toolkit do not give" eval '! grep -qE "dlss|nvgx|libnvg_" "$T/pkg/cuda/NVIDIA.sha256" && [ ! -e "$T/pkg/cuda/runtime/nvg-optional-dlss.manifest" ]'
 t "packaged: says which of NVIDIA's files it needs, by content" eval 'grep -q " vendor-local/620.85.02/libcuda.so.620.85.02$" "$T/pkg/cuda/NVIDIA.sha256" && grep -q "^vendor-local/620.85.02/libcuda.so.1 libcuda.so.620.85.02$" "$T/pkg/cuda/NVIDIA.links"'
+NVG_CUDA_CON_NVIDIA=1; export NVG_CUDA_CON_NVIDIA; sis empaquetar "$S" "$T/pkg2/cuda"; unset NVG_CUDA_CON_NVIDIA
+t "packaged complete: NVIDIA's files stay, with no links" eval '[ $rc = 0 ] && is "$T/pkg2/cuda/vendor-local/620.85.02/libcuda.so.620.85.02" NVIDIA && [ -z "$(find "$T/pkg2/cuda/vendor-local" -type l)" ]'
 mkdir -p "$T/nv/vendor-local/620.85.02"; echo NVIDIA > "$T/nv/vendor-local/620.85.02/libcuda.so.620.85.02"; rm -rf "$T/home" "$O"
 sis poner-hecho "$T/pkg/cuda" "$T/nv"; t "installed from the package, with no tree" eval '[ $rc = 0 ] && is "$P/lib/libcudart.dylib" "cudart, newer" && [ -x "$P/bin/nvidia-smi" ] && is "$L/vendor-local/620.85.02/libcuda.so.620.85.02" NVIDIA && is "$W" "$P/cuda/bin"'
 sis estado; t "and it is whole" [ $rc = 0 ]

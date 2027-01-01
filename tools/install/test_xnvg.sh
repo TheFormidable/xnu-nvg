@@ -61,7 +61,7 @@ mk xcrun 'exit ${FAKE_NOCLT:-0}'; mk xcode-select 'echo CLT'; mk df 'printf "h\n
 mkdir -p "$C/pkg/tools"; for p in xnvg-cuda cuda-sistema.sh; do printf '#!/bin/sh\necho "%s $*" >> %s/log\n[ "%s $1" != "${FALLA:-}" ]\n' "$p" "$C" "$p" > "$C/pkg/tools/$p"; chmod +x "$C/pkg/tools/$p"; done
 mk git 'echo "git $*" >> '"$C"'/log; case "$1 $2" in "init -q") mkdir -p "$3/.git" "$3/tools"; cp '"$C"'/pkg/tools/* "$3/tools/";; esac'
 cu() { rm -rf "$C/home/xnu-nvg-motores" "$C/home/.xnvg-licencias" "$C/log"; cuq "$@"; }
-cuq() { PATH=$F:/usr/bin:/bin X=$C/pkg H=$C/home S=$C/state ST=$C/instalado XNVG_ACEPTO=${ACEPTO-si} bash -c 'id() { echo me; }; como_usuario() { "$@"; }; persona() { echo me; }; f=$(sed -n "/^cuda() {/,/^}/p;/^cuda_hecha() {/,/^}/p;/^con_clt() /p;/^cuda_fuera() {/,/^}/p;/^acepta() {/,/^}/p;/^licencias() /,/^}/p" "$0" | sed "s#\$(eval echo \"~\$CU\")#\$H#;s#h=\$(eval echo \"~\${SUDO_USER:-\$(id -un)}\")#h=\$H#"); eval "$f"; "$@"' "$X/tools/xnvg" "${@:-cuda}" 2>&1; }
+cuq() { PATH=$F:/usr/bin:/bin X=$C/pkg H=$C/home S=$C/state ST=$C/instalado XNVG_ACEPTO=${ACEPTO-si} bash -c 'id() { echo me; }; como_usuario() { "$@"; }; persona() { echo me; }; f=$(sed -n "/^cuda() {/,/^}/p;/^cuda_hecha() {/,/^}/p;/^cuda_compilar() {/,/^}/p;/^con_clt() /p;/^cuda_fuera() {/,/^}/p;/^acepta() {/,/^}/p;/^licencias() /,/^}/p" "$0" | sed "s#\$(eval echo \"~\$CU\")#\$H#;s#h=\$(eval echo \"~\${SUDO_USER:-\$(id -un)}\")#h=\$H#"); eval "$f"; "$@"' "$X/tools/xnvg" "${@:-cuda}" 2>&1; }
 out=$(cu; cat "$C/log"); chk "cuda: baja la versión del paquete" "fetch -q --depth 1 origin abc123"; chk "cuda: ejecuta setup completo, con extras" "^xnvg-cuda setup$"
 R=$C/home/xnu-nvg-motores/xnu-nvg
 out=$(grep -v '^git' "$C/log" | tr '\n' ';'); chk "cuda: la prepara y la pone a la vista de cualquier programa, en ese orden" "^xnvg-cuda setup;cuda-sistema.sh poner $R/vendor-local/cuda-sdk;$"
@@ -84,6 +84,15 @@ Z="$C/Application Support"; mkdir -p "$Z" "$C/run" "$C/home/Downloads"; printf '
 echo drv > "$C/run/liby.so"; { printf '#!/bin/sh\nskip=3\n'; tar -cf - -C "$C/run" liby.so; } > "$C/home/Downloads/NVIDIA-Linux-x86_64-1.2.3.run"
 printf '%s  vendor-local/1.2.3/liby.so\n' "$(echo drv | shasum -a 256 | awk '{print $1}')" > "$C/pkg/cuda/NVIDIA.sha256"
 rm -rf "$C/home/Library"; out=$(NVG_UNZSTD="$Z/nvg_unzstd" FAKE_NOCLT=1 cu; cat "$C/log"); chk "cuda ya compilada: saca del .run con espacios en la ruta" "^cuda-sistema.sh poner-hecho $C/pkg/cuda "
+# complete package: one file beside it, the other in the payload under another name; neither the network nor the toolkit script
+rm -rf "$C/home/Downloads"; printf '#!/bin/sh\necho toolkit >> %s/log; exit 1\n' "$C" > "$C/pkg/tools/cuda-toolkit.sh"
+mkdir -p "$C/pkg/cuda/vendor-local/1.2.3" "$C/pkg/payload/b"; echo nv > "$C/pkg/cuda/vendor-local/1.2.3/libx.so"; echo drv > "$C/pkg/payload/b/liby.so"
+hs() { shasum -a 256 | awk '{print $1}'; }; printf '%s  b/liby.so\n' "$(echo drv | hs)" > "$C/pkg/payload/SHA256SUMS"
+printf '%s  vendor-local/1.2.3/libx.so\n%s  vendor-local/1.2.3/liby.so\n' "$(echo nv | hs)" "$(echo drv | hs)" > "$C/pkg/cuda/NVIDIA.sha256"
+out=$(FAKE_NOCLT=1 cu; echo "rc=$?"; cat "$C/log"); chk "paquete completo: CUDA sin red" "^cuda-sistema.sh poner-hecho $C/pkg/cuda "; chk "paquete completo: y bien" "^rc=0$"
+if grep -qE "^git|xnvg-cuda|toolkit" "$C/log"; then echo "FAIL paquete completo: usó la red"; fail=1; else echo "PASS paquete completo: no baja nada"; fi
+out=$(NVG_CUDA_PREFIX=$C/no FALLA="xnvg-cuda setup" cu; echo "rc=$?"; cat "$C/log"); chk "paquete completo: si no se puede compilar, pone la del paquete" "^cuda-sistema.sh poner-hecho"
+echo mal > "$C/pkg/payload/b/liby.so"; out=$(FAKE_NOCLT=1 cu; echo "rc=$?"); chk "paquete completo: un archivo dañado no se pone" "^rc=1$"
 rm -rf "$C/pkg/cuda"
 out=$(FAKE_FREE=3 cu); chk "cuda: sin disco avisa" "hacen falta 20 GB"
 out=$(ACEPTO= cu </dev/null); chk "licencias: sin aceptar no se baja nada" "Faltan por aceptar"

@@ -13,6 +13,13 @@ VER=${2:-$(git -C "$X" describe --tags --always 2>/dev/null || date +%Y%m%d)}
 # VERSION ends up in folder names that are erased and in a script that Installer runs as root: nothing but these
 [[ $VER =~ ^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$ && $VER != *..* ]] || { echo "PAQUETE FAIL versión no válida: $VER" >&2; exit 1; }
 O=$X/build/paquete; P=$O/xnu-nvg-$VER
+if [ "${XNVG_CON_NVIDIA:-0}" = 1 ]; then   # complete package: CUDA's toolkit goes once, in cuda/, not inside NVGMetal too
+  mkdir -p "$O"; T=$O/tanda-$VER; rm -rf "$T"; cp -cRp "$D" "$T" 2>/dev/null || { rm -rf "$T"; cp -Rp "$D" "$T"; }; D=$T; rm -f "$D/instalar.log" "$D/vuelta-atras.txt"
+  if [ -n "$(bash "$X/tools/nvidia.sh" sin-toolkit "$D" | tee /dev/stderr)" ]; then   # the bundle changed: signed again
+    if [ "$(cat "$D/FIRMA" 2>/dev/null)" = b2 ]; then bash "$X/tools/firmar.sh" "$D"
+    else bash "$X/metal/install/nvgmetal_elfsign.sh" "$D/nvgmetal/NVGMetal.bundle" && bash "$X/tools/nvidia.sh" resumir "$D"; fi || { echo "PAQUETE FAIL firma" >&2; exit 1; }
+  fi
+fi
 bash "$X/tools/check_paquete.sh" "$D" || { echo "PAQUETE FAIL $D no pasa tools/check_paquete.sh" >&2; exit 1; }
 rm -rf "$P"; mkdir -p "$P"
 FILES="tools/xnvg tools/gpus-620.85.02.txt tools/cuda-sistema.sh tools/tanda_final.sh tools/vulkan-apps.sh tools/install/nvg-audio.sh tools/install/nvg-hdr-override.sh tools/install/b2_usb.sh tools/install/nvg-compartida.sh tools/install/xnvg-bootguard.sh tools/install/xnvg-bootguard-ws.sh kernel/k1/k1_usb.sh
@@ -30,30 +37,32 @@ if [ -f "$X/tools/prueba/compilar.sh" ] && [ "$(uname -s)" = Darwin ]; then bash
 # CUDA compiled here (tools/xnvg-cuda setup's tree), so that the user's Mac needs no compiler to have it
 ARBOL=${XNVG_CUDA_ARBOL:-$X/vendor-local/cuda-sdk}
 if [ "$(uname -s)" = Darwin ] && [ -x "$ARBOL/bin/nvidia-smi" ]; then
-  bash "$X/tools/cuda-sistema.sh" empaquetar "$ARBOL" "$P/cuda" || { echo "PAQUETE FAIL no pude empaquetar CUDA" >&2; exit 1; }
+  NVG_CUDA_CON_NVIDIA=${XNVG_CON_NVIDIA:-0} bash "$X/tools/cuda-sistema.sh" empaquetar "$ARBOL" "$P/cuda" || { echo "PAQUETE FAIL no pude empaquetar CUDA" >&2; exit 1; }
 else echo "PAQUETE AVISO sin CUDA compilada ($ARBOL): el usuario necesitará las Command Line Tools"; fi
 git -C "$X" rev-parse HEAD > "$P/COMMIT" 2>/dev/null || rm -f "$P/COMMIT"   # xnvg cuda fetches this same version
 cp -Rp "$D" "$P/payload"; rm -f "$P/payload/instalar.log" "$P/payload/vuelta-atras.txt"
 echo "$VER" > "$P/payload/VERSION"
 # Nothing of NVIDIA's travels in the package: the user's Mac takes it from NVIDIA's .run (tools/nvidia.sh).
-# XNVG_CON_NVIDIA=1 keeps it (a copy for this Mac only, never to publish).
+# XNVG_CON_NVIDIA=1 keeps it all, for any card: it installs with no network (never to publish).
 if [ "${XNVG_CON_NVIDIA:-0}" != 1 ]; then
   bash "$X/tools/nvidia.sh" quitar "$P/payload" "$(cat "$P/payload/DRIVER" 2>/dev/null || true)"
-  if [ "$(uname -s)" = Darwin ]; then
-    Z=$X/vendor-local/toolchain/env; [ -f "$Z/lib/libzstd.a" ] || Z=${XNVG_ZSTD_PREFIX:?falta libzstd.a: compila con tools/compilar.sh o define XNVG_ZSTD_PREFIX}
-    clang -arch x86_64 -mmacosx-version-min=15.0 -O2 -Wall -Wextra -Werror -I"$Z/include" "$X/tools/nvg_unzstd.c" "$Z/lib/libzstd.a" -o "$P/tools/nvg_unzstd"
-    codesign -s - --force "$P/tools/nvg_unzstd"
-    clang -arch x86_64 -mmacosx-version-min=15.0 -O2 -Wall -Wextra -Werror "$X/tools/nvg_machowrap.c" -o "$P/tools/nvg_machowrap"
-    codesign -s - --force "$P/tools/nvg_machowrap"
-    # AMFI stays on: AMFIAnchor (b00t0x, BSD-3-Clause) trusts the CA that tools/firmar.sh makes on the user's Mac
-    A=$X/vendor-local/AMFIAnchor-0.1.2.zip
-    [ -f "$A" ] || curl -fsSL -o "$A" https://github.com/b00t0x/AMFIAnchor/releases/download/0.1.2/AMFIAnchor-0.1.2-RELEASE.zip
-    echo "7c4f416bf97e599cf9fe85347ad55a3c454e0eb9944a439a1b04ad16e8beb8bd  $A" | shasum -a 256 -c --quiet
-    mkdir -p "$P/payload/efi-kexts"; unzip -q "$A" 'AMFIAnchor-0.1.2-Release/AMFIAnchor.kext/*' -d "$O/amfi"
-    cp -R "$O/amfi/AMFIAnchor-0.1.2-Release/AMFIAnchor.kext" "$P/payload/efi-kexts/"; rm -rf "$O/amfi"
-    printf 'AMFIAnchor.kext 0.1.2, BSD-3-Clause, Copyright (c) 2026 b00t0x: https://github.com/b00t0x/AMFIAnchor/blob/main/LICENSE.txt\n' > "$P/payload/efi-kexts/AMFIAnchor.LICENSE"
-    printf 'nvg_unzstd enlaza libzstd (BSD-3-Clause, Copyright (c) Meta Platforms, Inc. and affiliates): https://github.com/facebook/zstd/blob/dev/LICENSE\n' > "$P/tools/nvg_unzstd.LICENSE"
-  fi
+elif [ -d "$P/cuda/vendor-local" ]; then   # CUDA's copy of what the payload already holds does not travel twice (xnvg finds it by content)
+  awk 'NR == FNR { h[$1] = 1; next } $1 in h { sub(/^[^ ]+ +/, ""); print }' "$P/payload/SHA256SUMS" "$P/cuda/NVIDIA.sha256" | while IFS= read -r f; do rm -f "$P/cuda/$f"; done
+fi
+if [ "$(uname -s)" = Darwin ]; then
+  Z=$X/vendor-local/toolchain/env; [ -f "$Z/lib/libzstd.a" ] || Z=${XNVG_ZSTD_PREFIX:?falta libzstd.a: compila con tools/compilar.sh o define XNVG_ZSTD_PREFIX}
+  clang -arch x86_64 -mmacosx-version-min=15.0 -O2 -Wall -Wextra -Werror -I"$Z/include" "$X/tools/nvg_unzstd.c" "$Z/lib/libzstd.a" -o "$P/tools/nvg_unzstd"
+  codesign -s - --force "$P/tools/nvg_unzstd"
+  clang -arch x86_64 -mmacosx-version-min=15.0 -O2 -Wall -Wextra -Werror "$X/tools/nvg_machowrap.c" -o "$P/tools/nvg_machowrap"
+  codesign -s - --force "$P/tools/nvg_machowrap"
+  # AMFI stays on: AMFIAnchor (b00t0x, BSD-3-Clause) trusts the CA that tools/firmar.sh makes on the user's Mac
+  A=$X/vendor-local/AMFIAnchor-0.1.2.zip
+  [ -f "$A" ] || curl -fsSL -o "$A" https://github.com/b00t0x/AMFIAnchor/releases/download/0.1.2/AMFIAnchor-0.1.2-RELEASE.zip
+  echo "7c4f416bf97e599cf9fe85347ad55a3c454e0eb9944a439a1b04ad16e8beb8bd  $A" | shasum -a 256 -c --quiet
+  mkdir -p "$P/payload/efi-kexts"; unzip -q "$A" 'AMFIAnchor-0.1.2-Release/AMFIAnchor.kext/*' -d "$O/amfi"
+  cp -R "$O/amfi/AMFIAnchor-0.1.2-Release/AMFIAnchor.kext" "$P/payload/efi-kexts/"; rm -rf "$O/amfi"
+  printf 'AMFIAnchor.kext 0.1.2, BSD-3-Clause, Copyright (c) 2026 b00t0x: https://github.com/b00t0x/AMFIAnchor/blob/main/LICENSE.txt\n' > "$P/payload/efi-kexts/AMFIAnchor.LICENSE"
+  printf 'nvg_unzstd enlaza libzstd (BSD-3-Clause, Copyright (c) Meta Platforms, Inc. and affiliates): https://github.com/facebook/zstd/blob/dev/LICENSE\n' > "$P/tools/nvg_unzstd.LICENSE"
 fi
 printf '#!/bin/bash\n# Doble clic o: sudo ./instalar.command\ncd "$(dirname "$0")" && exec sudo tools/xnvg instalar "$@"\n' > "$P/instalar.command"
 printf '#!/bin/bash\n# Doble clic o: sudo ./desinstalar.command\ncd "$(dirname "$0")" && exec sudo tools/xnvg quitar\n' > "$P/desinstalar.command"
@@ -73,8 +82,10 @@ if command -v xattr >/dev/null 2>&1; then
   xattr -cr "$P" 2>/dev/null || true
 fi
 find "$P" -name '._*' -delete
-tar -czf "$O/xnu-nvg-$VER.tar.gz" -C "$O" "xnu-nvg-$VER"
-echo "PAQUETE $O/xnu-nvg-$VER.tar.gz"
+if [ "${XNVG_CON_NVIDIA:-0}" != 1 ]; then   # the complete one is only a .pkg
+  tar -czf "$O/xnu-nvg-$VER.tar.gz" -C "$O" "xnu-nvg-$VER"
+  echo "PAQUETE $O/xnu-nvg-$VER.tar.gz"
+fi
 if command -v pkgbuild >/dev/null; then
   # pkgbuild compares versions numerically: a tag (v1.2.3) gives 1.2.3; a bare commit hash gives 0.0.0
   PV=${VER#v}; [[ $PV =~ ^[0-9]+(\.[0-9]+)*(-.*)?$ ]] && PV=${PV%%-*} || PV=0.0.0

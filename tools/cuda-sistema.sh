@@ -115,7 +115,8 @@ empaquetar)   # ÁRBOL DEST: lo compilado, sin nada de NVIDIA, para poner CUDA e
     done; rm -f "$f"
   done
   (cd "$L" && find vendor-local -type f -exec shasum -a 256 {} + > NVIDIA.sha256 && find vendor-local -type l | while IFS= read -r f; do echo "$f $(readlink "$f")"; done > NVIDIA.links) || exit 1
-  mkdir -p "$L/cuda-sdk/bin" && cp "$A/bin/nvidia-smi" "$L/cuda-sdk/bin/" && rm -rf "$L/vendor-local" "$L/sello" || exit 1
+  mkdir -p "$L/cuda-sdk/bin" && cp "$A/bin/nvidia-smi" "$L/cuda-sdk/bin/" && rm -f "$L/sello" || exit 1
+  if [ "${NVG_CUDA_CON_NVIDIA:-0}" = 1 ]; then find "$L/vendor-local" -type l -delete; else rm -rf "$L/vendor-local"; fi   # the links are in NVIDIA.links
   echo "CUDA compilada en $L ($(du -sh "$L" | cut -f1))" ;;
 poner-hecho)   # PAQUETE VENDOR: lo empaquetado más los ficheros de NVIDIA ya reunidos en VENDOR/vendor-local
   H=${2:-}; V=${3:-}; [ -d "$H/runtime" ] && [ -d "$V/vendor-local" ] || uso
