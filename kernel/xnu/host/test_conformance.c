@@ -1035,6 +1035,17 @@ int main(void)
         EXPECT(nv_free_pages(&mg.nv, 40, NV_FALSE, NV_MEMORY_UNCACHED, at2), NV_OK);
         CHECK(nvxnu_host_mem_live == 1, "chunks freed");
 
+        /* pages larger than macOS finds without walking all its memory: the RM is told there are none, and a caller that
+         * asks for one all the same hears no at once, with nothing asked of macOS. One contiguous piece of any size is
+         * another thing: it has no smaller way, and is still looked for */
+        CHECK(os_max_page_size == 65536, "64 KiB is the largest page the RM is told of");
+        nvxnu_host_mem_last_align = 1;
+        EXPECT(nv_alloc_pages(&mg.nv, 8, 2ull << 20, NV_FALSE, NV_MEMORY_CACHED, NV_TRUE, NV_FALSE, -1, va, &at2), NV_ERR_NO_MEMORY);
+        CHECK(nvxnu_host_mem_last_align == 1 && nvxnu_host_mem_live == 1, "2 MiB pages: no, without asking macOS");
+        EXPECT(nv_alloc_pages(&mg.nv, 32, 2ull << 20, NV_TRUE, NV_MEMORY_CACHED, NV_TRUE, NV_FALSE, -1, va, &at2), NV_OK);
+        CHECK(nvxnu_host_mem_last_contig == 1 && nvxnu_host_mem_last_align == 32 * 4096, "one contiguous piece: looked for");
+        EXPECT(nv_free_pages(&mg.nv, 32, NV_TRUE, NV_MEMORY_CACHED, at2), NV_OK);
+
         /* DMA mapping: CPU physical in, bus out, checked against the window */
         for (i = 0; i < 4; i++) va[i] = pte[i];
         dpriv = at;

@@ -186,6 +186,10 @@ NV_STATUS NV_API_CALL nv_alloc_pages(nv_state_t *nv, NvU32 page_count, NvU64 pag
         return NV_ERR_INVALID_ARGUMENT;
     if (!contiguous && page_size == 0)
         return NV_ERR_INVALID_ARGUMENT;
+    /* Asked for a larger page than this layer said there is (nvidia-uvm's push buffer, the RM's shadow fault buffer: 2 MiB
+     * without asking): what Linux answers when it has none. Both then ask again for the size the RM chooses. */
+    if (!contiguous && page_size > os_max_page_size)
+        return NV_ERR_NO_MEMORY;
     if (!nvxnu_may_sleep()) {
         /* Linux tries GFP_ATOMIC; wired memory cannot be made without blocking here, so it fails as such a try. */
         NVXNU_STUB_HIT("nv_alloc_pages (atomic)");

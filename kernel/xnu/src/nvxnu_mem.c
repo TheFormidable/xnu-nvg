@@ -378,10 +378,14 @@ NvU32 NV_API_CALL os_strtoul(const char *str, char **endp, NvU32 base)
 }
 
 /* --- page constants (Linux: PAGE_SIZE, NV_MAX_PAGE_ORDER) ------------------------------------------------- */
-/* x86_64 macOS uses 4 KiB pages. The largest physically contiguous block is order 10 (4 MiB), as on Linux x86;
- * the DMA allocator (a later K0e slice) honours the same limit. */
+/* x86_64 macOS uses 4 KiB pages. os_max_page_size is the largest page the RM may count on, and it tries the largest
+ * first. Linux says 4 MiB: its free lists go by size. XNU has none: for one page of 2 MiB it walks every page of the
+ * machine and, when no run is free, collects its caches and walks them all twice more (vm_page_find_contiguous). On macOS
+ * 26.7.5 with 32 GB, 3 h after boot, that is 0.37 s for each request and always in vain (k1alloc sys2m); each program
+ * that opened CUDA paid for two (nvidia-uvm's push buffer: 2 MiB pages, then the RM's own default). 64 KiB runs are
+ * found at once. */
 NvU64 os_page_size     = 4096;
-NvU64 os_max_page_size = 4096ull << 10;
+NvU64 os_max_page_size = 65536;
 NvU64 os_page_mask     = ~(NvU64)(4096 - 1);
 NvU8  os_page_shift    = 12;
 
