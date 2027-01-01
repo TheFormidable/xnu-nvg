@@ -74,7 +74,7 @@ Z=$T/lim; for x in tandas/vieja tandas/actual paquete/cand13 paquete/cand14 nvgm
 printf 'dir=%s\nusbbak=%s\n' "$Z/tandas/actual" "$Z/usb-previo-2" > "$Z/instalado.txt"
 printf '%s\n%s\n' "$Z/nvgmetal-backups/20260102T000000Z/restore.sh" "sudo \"$Z/nvggl-previo-2/restore.sh\"" > "$Z/tandas/actual/vuelta-atras.txt"
 echo "$Z/nvgmetal-backups/20260103T000000Z" > "$Z/nvgmetal-backups/LAST"
-out=$(S=$Z ST=$Z/instalado.txt X=$Z/paquete/cand14 bash -c 'eval "$(sed -n "/^sobrantes() {/,/^}/p" "$0")"; sobrantes' "$X/tools/xnvg" | sed "s#^$Z/##" | tr '\n' ' ')
+out=$(S=$Z ST=$Z/instalado.txt X=$Z/paquete/cand14 bash -c 'f=$(sed -n "/^sobrantes() {/,/^}/p" "$0"); eval "$f"; sobrantes' "$X/tools/xnvg" | sed "s#^$Z/##" | tr '\n' ' ')
 chk "limpieza: solo lo que sobra" "^tandas/vieja paquete/cand13 nvgmetal-backups/20260101T000000Z nvggl-previo-1 usb-previo-1 $"
 
 L=$(mktemp -d); mkdir -p "$L/bin"; ln -s "$(cd "$(dirname "$0")/.." && pwd)/xnvg" "$L/bin/xnvg"
