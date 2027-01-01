@@ -856,11 +856,8 @@ extern "C" void nvxnu_kpi_pci_set_master(void *os_device, int on)
 }
 
 /*
- * Publishing the RM's device name as "model" follows the driver of reference:
- *   NullMoth NVIDIA driver for macOS
- *   Copyright (c) 2026 NullMoth Systems.
- *   SPDX-License-Identifier: GPL-3.0-only
- * The name comes from the RM's released-chip table; "Unknown..." (no entry) publishes nothing rather than a guess.
+ * The RM's device name as IOKit's "model" property (System Information shows it). The name comes from the RM's
+ * released-chip table; "Unknown..." (no entry) publishes nothing rather than a guess.
  */
 extern "C" void nvxnu_kpi_pci_set_model(void *os_device, const char *nm)
 {

@@ -753,8 +753,7 @@ int nvg_render_break(struct nvg_cmd *c, const char *what)
 /* dispatchThreadsPerTile:. Vulkan has no tile memory, so the tile function runs as a compute kernel between two segments of
  * the pass (air2nvvm --tile): the draws so far run, the kernel reads and writes the colour attachments as storage images,
  * and the next segment loads them. An attachment the kernel cannot write as it is (no STORAGE usage: a plain render
- * target, sRGB, a level or slice of a larger texture) goes through a twin, copied in and back. Method from the driver of
- * reference (plugin/NVMTLObjects.m, commit 9b26f25, GPL-3.0-only), Copyright (C) NullMoth Systems.
+ * target, sRGB, a level or slice of a larger texture) goes through a twin, copied in and back.
  * begin: tex[n] is what the kernel's texture 120+n must be; the caller binds it and the rest with nvg_compute_* and
  * dispatches, then calls end. */
 static void tile_barrier(struct nvg_cmd *c)

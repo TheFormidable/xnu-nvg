@@ -15,8 +15,9 @@ Files published before 26 December 2026 with an Apache-2.0 header keep that lice
 Third-party code in this repository
 1. NullMoth NVIDIA driver for macOS ("the driver of reference"), Copyright (C) 2026 NullMoth Systems and contributors,
    GPL-3.0-only (commit 9b26f25). Releases up to and including 3.4.1 were published under PolyForm Noncommercial 1.0.0.
-   No file in the current tree is listed as copied or adapted (category C in docs/PROCEDENCIA.md is empty). Three files
-   keep a note crediting it for a method used (docs/PROCEDENCIA.md). Earlier commits of this repository did carry code
+   One file of the current tree is adapted from it and keeps its notice:
+   shader/nvvm_graphics/air2nvvm/src/tile_function.cpp (category C in docs/PROCEDENCIA.md).
+   Earlier commits of this repository did carry code
    from it and, in two files, from the metal2vulkan translator (Copyright (C) Anees Iqbal, LGPL-3.0-or-later); those
    commits keep their notices.
 2. anime.js, Copyright (c) 2025 Julian Garnier, MIT: site/vendor/ (LICENSES/anime-MIT.txt).

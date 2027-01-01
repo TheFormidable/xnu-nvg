@@ -13,17 +13,21 @@ referencia.
 
 No se quita el aviso de un derivado solo porque se haya reescrito.
 
-**Contador: C = 0 pendientes · B = 0 por verificar · 19 reescritos y revisados.**
+**Contador: C = 1 pendiente · B = 0 por verificar · 19 reescritos y revisados.**
 
-## C, derivado (0)
-No queda ninguno. El 30-dic los trozos copiados de seis ficheros mixtos pasaron a ficheros propios (solo movidos) con su
-especificación; el resto de esos ficheros solo coincide en firmas y estructuras de las API de Apple, y por eso ya no
-llevan el aviso.
+## C, derivado (1)
+- `shader/nvvm_graphics/air2nvvm/src/tile_function.cpp` (traducción de las funciones de tile). El 1-ene se comparó a mano
+  con la referencia: está escrito sobre LLVM IR y no en texto, pero sigue sus mismos pasos y rechazos, con varios mensajes
+  casi iguales. Era una adaptación entre lenguajes, que la comparación por tokens no ve. Se separó de `module.cpp` con su
+  aviso y se reescribe desde [tile-function.md](reescritura/tile-function.md).
 
-## Solo método, sin texto copiado (no cuentan)
-Conservan su nota hasta revisar la traducción: `kernel/xnu/kpi/nvxnu_kpi_iokit.cpp` (publicar "model"),
-`metal/core/nvg_render_pass.inc` (tile), `shader/nvvm_graphics/air2nvvm/src/common.h` (declaración de tile),
-`shader/nvvm_graphics/air2nvvm/fixtures/imageblock/strided.ll`.
+El 30-dic los trozos copiados de seis ficheros mixtos pasaron a ficheros propios (solo movidos) con su especificación; el
+resto de esos ficheros solo coincide en firmas y estructuras de las API de Apple, y por eso ya no llevan el aviso.
+
+## Comparados a mano el 1-ene: independientes
+Llevaban una nota de «método» y ya no: `kernel/xnu/kpi/nvxnu_kpi_iokit.cpp` (publicar "model": coincide solo la llamada de
+IOKit), `metal/core/nvg_render_pass.inc` (tile: misma idea, otra estructura; las texturas gemelas son nuestras) y
+`shader/nvvm_graphics/air2nvvm/fixtures/imageblock/strided.ll` (prueba propia).
 
 ## Escrito por nosotros en un fork de la referencia (no cuenta)
 `metal/core/nvg_texrc.h`, `kernel/accel/kext/nvga_layout_pure.h` y `kernel/accel/kext/nvga_vt_report.h`, con sus pruebas: todas sus

@@ -678,9 +678,7 @@ void llvmErrorsRefuse();
 // --tile WxH: a tile function as a compute kernel (Vulkan has no tile memory, so the frontal runs it between two segments
 // of the render pass, one threadgroup per tile). Every implicit-imageblock access of colour attachment a becomes a read or
 // write of a read_write texture at location kTileTextureBase + a, at threadgroup_position_in_grid * WxH + coordinate.
-// What cannot be carried exactly is refused by name.
-// Method from the driver of reference (translator/src/native/tile_imageblock.rs, commit 9b26f25, GPL-3.0-only),
-// Copyright (C) NullMoth Systems; rewritten on LLVM IR.
+// What cannot be carried exactly is refused by name. In tile_function.cpp.
 inline constexpr unsigned kTileTextureBase = 120;
 void lowerTileFunction(Module &M, const std::string &entry, unsigned tw, unsigned th, unsigned samples, bool optional = false);
 int run(int argc, const char *const *argv, Io *io);

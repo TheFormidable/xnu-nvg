@@ -1,5 +1,4 @@
-; Our own reproducer, in the form the driver of reference describes for MPS's Lanczos kernels (TileCoordinates in
-; translator/src/native/ir/mod.rs): each thread writes U x U cells at k * threads_per_threadgroup + tid, k < U (U = 2),
+; Our own reproducer of the access pattern of MPS's Lanczos kernels: each thread writes U x U cells at k * threads_per_threadgroup + tid, k < U (U = 2),
 ; reads the imageblock's width and height, then reads its neighbour's cell after a barrier.
 %"struct.metal::_imageblock_base" = type { ptr addrspace(4) }
 
