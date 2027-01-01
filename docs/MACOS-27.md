@@ -16,7 +16,8 @@ Comparado el núcleo de 27.3 (KDK 26C60, el mismo xnu que 26C62) con el de 26.7.
 | Vtables de IOFramebuffer, IOService, IOUserClient, AGDC y IOAudio | iguales |
 | IOPCIDevice, IOPCIBridge | mismas ranuras; en 27 `getWorkLoop` tiene versión propia |
 | Símbolos que desaparecen en las familias | 9, internos de IOPCIFamily e IOSurface; los kexts de `cand15.2` no usan ninguno |
-| Frameworks privados enlazados | ninguno. NVGMetal hereda de `MTLIOAccelDevice` (clase privada de Metal) y conoce las rutas de `GPUCompiler` y `AppleMetalOpenGLRenderer`: por ver en 27 |
+| Frameworks privados enlazados | ninguno. NVGMetal hereda de `MTLIOAccelDevice` (clase privada de Metal) y conoce las rutas de `GPUCompiler` y `AppleMetalOpenGLRenderer`: siguen existiendo en 27.3.1 (26C91), la clase con sus 89 métodos |
+| Colección base enlazada en seco | con el enlazador de Anathema, el KDK 26C60 y sus raíces de Apple (53 kexts con código, incluidas IOAcceleratorFamily2, IOGraphicsFamily y IOAudioFamily): 9,5 MiB. Con los nuestros, unos 31 de los 64 MiB, sin contar los kexts propios de Anathema. Todas las bibliotecas que declaran nuestros kexts están en 27.3 con versión compatible. Falta enlazar los nuestros de verdad |
 
 El hardware también: Anathema tiene pruebas en un Ryzen 5 5500 con 12 hilos (con otra placa y una GTX 1650), y allí un driver NVIDIA de terceros mostró el escritorio, solo pantalla, en un arranque.
 
@@ -39,7 +40,7 @@ Se repite solo: `kernel/accel/tools/kdk_fetch.sh 26C60 DIR`, `check_witness.py`,
 
 ## Lo que no se sabe todavía
 
-- **Metal de 27**: qué métodos nuevos pide a un driver. Hace falta la caché x86_64 de 27.3, que se baja de Apple.
+- **Metal de 27**: la caché x86_64 de 27.3.1 ya se lee (`metal/tools/selectores/metal_cache.py`) y se cruza con NVGMetal (`cruce_cache.py`). Lista de lo que no respondemos: [macos27-faltan.txt](../metal/docs/spec/macos27-faltan.txt); falta separar lo que ya faltaba en 26, donde funciona sin ello.
 - Shaders del sistema de 27: cobertura de AIR→NVVM sin medir.
 - CUDA, Vulkan y OpenGL: su cargador depende de cómo trate AMFI el código mapeado.
 - WindowServer, traducido, con nuestro bundle de Metal.
