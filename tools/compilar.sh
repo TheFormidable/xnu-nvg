@@ -69,6 +69,7 @@ G=gl/gld/nvggl/build   # where build_nvggl_macos.sh writes
 cp -R "$G/NVGGL.bundle" "$T/nvggl/"; cp "$G/libnvggl_nv.dylib" "$G/nvggl_publish" "$T/nvggl/"
 cp -R build/vtplugin/NVGVideoDecoder.bundle "$T/vtplugin/"
 F=$X/vendor-local/$DRV/firmware; [ -f "$F/manifest.json" ] || { echo "COMPILAR FAIL: sin firmware extraído en $F"; exit 1; }
+for f in gsp_tu10x.bin ucodes_tu10x.bin; do [ -f "$F/$f" ] || { echo "COMPILAR FAIL: falta $F/$f (tarjetas Turing)"; exit 1; }; done
 mkdir -p "$T/firmware/$DRV"; cp "$F"/*.bin "$F/manifest.json" "$T/firmware/$DRV/"
 (cd "$T/firmware/$DRV" && shasum -a 256 ./*.bin manifest.json > SHA256SUMS)
 cp -R "$X/build/voodoohda/VoodooHDA.kext" "$X/build/voodoohda/LICENSE" "$X/build/voodoohda/SHA256SUMS" "$T/hda/"   # k1_usb.sh checks the sums

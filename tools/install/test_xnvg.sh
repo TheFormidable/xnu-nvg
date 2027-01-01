@@ -26,12 +26,18 @@ printf "+-o HDA@0  <class IOPCIDevice>\n      \"vendor-id\" = <de100000>\n      
 mk diskutil 'case "$1" in list) echo "   1:  EFI EFI  200 MB  disk2s1";; info) echo "   Mount Point:  '"$V"'"; echo "   Protocol:  ${FAKE_PROTO:-USB}";; esac'
 mk PlistBuddy 'case "$2" in *NVRAM:Delete*) echo "${FAKE_DEL-boot-args}";; *) echo "  BundlePath = ${FAKE_KADD-Lilu.kext}";; esac'
 # bash 3.2 (macOS) brace-expands a sed address nested in "$(...)": the functions go to a variable first
-comp() { PATH=$F:/usr/bin:/bin XNVG_PLISTBUDDY=$F/PlistBuddy bash -c 'die() { echo "$*"; exit 1; }; R= N=; f=$(sed -n "/^usb_efi() {/,/^}/p;/^interno_efi() {/,/^}/p;/^efi_oc() /p;/^marcar_efi() {/,/^}/p;/^nvidia_gpus() {/,/^}/p;/^compatible() {/,/^}/p" "$0"); eval "$f"; compatible usb && echo SI' "$X/tools/xnvg" 2>&1; }
+comp() { PATH=$F:/usr/bin:/bin X=$X XNVG_PLISTBUDDY=$F/PlistBuddy bash -c 'die() { echo "$*"; exit 1; }; R= N=; f=$(sed -n "/^usb_efi() {/,/^}/p;/^interno_efi() {/,/^}/p;/^efi_oc() /p;/^marcar_efi() {/,/^}/p;/^nvidia_gpus() {/,/^}/p;/^compatible() {/,/^}/p;/^gpu_nombre() /p;/^gpu_serie50() /p;/^VOLVER_NEGRO=/p" "$0"); eval "$f"; compatible usb && echo SI' "$X/tools/xnvg" 2>&1; }
 out=$(comp); chk "compatible: RTX 5050" "^SI$"
 out=$(FAKE_BUILD=25A1 comp); chk "rechaza otro macOS" "vale 26.7.5 (25G450)"
 out=$(FAKE_BUILD=25G450 comp); chk "compatible: macOS 26.7.5" "^SI$"
 out=$(FAKE_ARCH=arm64 comp); chk "rechaza arm64" "no es x86_64"
-out=$(FAKE_GPUS=841f0000 comp); chk "rechaza GPU no RTX 50" "0x1f84: solo se admite"
+out=$(FAKE_GPUS=82280000 comp); chk "RTX 4060: se admite como no verificada" "RTX 4060 (0x2882): no verificada"
+out=$(FAKE_GPUS=82280000 comp); chk "RTX 4060: y sigue" "^SI$"
+out=$(FAKE_GPUS=84130000 comp); chk "rechaza lo que 620.85.02 no lleva" "0x1384: el driver de NVIDIA 620.85.02 no la admite"
+gpu() { X=$X G=$1 bash -c 'f=$(sed -n "/^gpu_nombre() /p;/^gpu_serie50() /p;/^gpu_arquitectura() /p;/^VOLVER_NEGRO=/p;/^acepta_gpu() {/,/^}/p" "$0"); eval "$f"; nvidia_gpus() { echo $G; }; persona() { echo root; }; aviso() { echo "$*"; }; acepta_gpu && echo SIGUE' "$X/tools/xnvg" </dev/null 2>&1; }
+out=$(gpu 2d83); chk "aceptar: la 5050 no pregunta" "^SIGUE$"
+out=$(gpu 2882); chk "aceptar: fuera de la serie 50 sin respuesta no sigue" "sin aceptar"
+out=$(XNVG_SIN_VERIFICAR=si gpu 2882); chk "aceptar: con XNVG_SIN_VERIFICAR=si sigue" "^SIGUE$"
 out=$(FAKE_GPUS= comp); chk "rechaza sin NVIDIA" "no hay ninguna tarjeta"
 out=$(FAKE_GPUS="832d0000 852b0000" comp); chk "rechaza dos GPU" "hay 2 tarjetas"
 out=$(FAKE_PROTO=SATA comp); chk "OpenCore en disco interno se admite" "^SI$"

@@ -8,7 +8,7 @@ un disco que arranque sin ella y copia de tus datos.
 | | |
 |---|---|
 | macOS | 26.7.5 (25G450, en prueba) o 15.8.3 (24H241, **no verificado** con este paquete), x86_64. Ninguna otra |
-| GPU | Una sola NVIDIA GeForce RTX 50 (Blackwell). Probada solo la RTX 5050 |
+| GPU | Una sola tarjeta NVIDIA del driver 620.85.02 (Turing o posterior). Verificada solo la RTX 5050; las demás, no verificadas |
 | Arranque | OpenCore con Lilu y `boot-args` en `NVRAM > Delete`, en una **USB externa** (recomendada) o en el disco de arranque |
 | Red y disco | ~400 MB del driver oficial de NVIDIA 620.85.02 y 20 GB libres |
 

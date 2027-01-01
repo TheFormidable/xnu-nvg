@@ -139,7 +139,7 @@ cd ~/xnu-nvg && H=<huella de la hoja> && K=~/xnu-nvg-signing/signing.keychain-db
 
 ### Instalación fácil (un comando)
 
-Requisitos: macOS 26.7.5 (25G450) o 15.8.3 (24H241, no verificado con el paquete actual), una sola GeForce RTX 50 (Blackwell; probada la RTX 5050) y el USB de OpenCore conectado (`sudo tools/xnvg comprobar` lo verifica sin instalar; notas de la versión previa en [docs/NOTAS-v0.1.0.md](docs/NOTAS-v0.1.0.md)). Para el build objetivo, usa `NVIDIA-Linux-x86_64-620.85.02.run` (el extractor verifica su SHA-256 y obtiene el firmware sin ejecutar el instalador). El instalador se ha usado en el Mac de referencia (reinicio36 y 37), no en un equipo limpio.
+Requisitos: macOS 26.7.5 (25G450) o 15.8.3 (24H241, no verificado con el paquete actual), una sola tarjeta NVIDIA que lleve el driver 620.85.02 (Turing o posterior; solo la RTX 5050 está verificada, las demás son «no verificadas» y fuera de la serie 50 hay que aceptarlo) y el USB de OpenCore conectado (`sudo tools/xnvg comprobar` lo verifica sin instalar; notas de la versión previa en [docs/NOTAS-v0.1.0.md](docs/NOTAS-v0.1.0.md)). Para el build objetivo, usa `NVIDIA-Linux-x86_64-620.85.02.run` (el extractor verifica su SHA-256 y obtiene el firmware sin ejecutar el instalador). El instalador se ha usado en el Mac de referencia (reinicio36 y 37), no en un equipo limpio.
 
 - **Con un paquete** (todavía no hay ninguno en GitHub Releases; se hace con `tools/compilar.sh`): doble clic en `xnu-nvg-<versión>.pkg`. No tiene Developer ID ni está notarizado por Apple, así que Gatekeeper lo bloquea: hay que permitirlo en Ajustes › Privacidad y seguridad › «Abrir igualmente». O bien
   `tar -xzf xnu-nvg-*.tar.gz && cd xnu-nvg-*/ && sudo ./instalar.command`
@@ -157,7 +157,7 @@ Luego reinicia desde el menú Apple, pulsa F12 y elige la USB. Todo lo demás lo
 | `sudo xnvg volver` | vuelve a la versión anterior |
 | `sudo xnvg quitar` | quita todo, también ajustes y archivos de NVIDIA (el USB vuelve a su perfil guardado) |
 
-Si algo va mal, no hace falta terminal: F12 y el disco interno arranca sin el driver. Comprueba antes de cambiar nada (build de macOS, GPU RTX 50, USB con OpenCore y Lilu, sumas SHA-256 del paquete, USB escribible) y escribe solo los boot-args y AMFI en el `config.plist` del USB, con copia. Para hacer el paquete en el Mac: `tools/paquete.sh build/reinicioN-usb VERSIÓN` (crea `.tar.gz`, `.pkg` y sus sumas en `build/paquete/`). Prueba sin Mac: `tools/install/test_xnvg.sh`.
+Si algo va mal, no hace falta terminal: F12 y el disco interno arranca sin el driver. Comprueba antes de cambiar nada (build de macOS, tarjeta, USB con OpenCore y Lilu, sumas SHA-256 del paquete, USB escribible) y escribe solo los boot-args y AMFI en el `config.plist` del USB, con copia. Para hacer el paquete en el Mac: `tools/paquete.sh build/reinicioN-usb VERSIÓN` (crea `.tar.gz`, `.pkg` y sus sumas en `build/paquete/`). Prueba sin Mac: `tools/install/test_xnvg.sh`.
 
 ### Compilar el paquete (un comando, cualquier Mac Intel)
 

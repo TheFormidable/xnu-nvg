@@ -98,7 +98,28 @@ estado() {
   elif [ $NAV -gt 0 ]; then echo "${A}Funciona con $NAV avisos.${N}"; else echo "${G}Todo bien.${N}"; fi
 }
 
-# What has been validated; anything else is refused (an unknown GPU or macOS build can hang or panic the machine)
+# Refused: what the driver cannot drive (a GPU NVIDIA 620.85.02 does not list) or an unknown macOS build. Any other
+# card may be tried; only the RTX 5050 is verified, and outside the RTX 50 series the person has to accept it.
+gpu_nombre() { awk -v id="$1" '$1 == id { sub(/^[^ ]+ /, ""); print; exit }' "$X/tools/gpus-620.85.02.txt"; }
+gpu_serie50() { [ $((16#$1)) -ge $((16#2B80)) ] && [ $((16#$1)) -le $((16#2FFF)) ]; }
+gpu_arquitectura() { case "$1" in 1e*|1f*|21*) echo Turing;; 20*|22*|24*|25*) echo Ampere;; 23*) echo Hopper;; 26*|27*|28*) echo Ada;; *) echo Blackwell;; esac; }
+VOLVER_NEGRO="Si la pantalla queda en negro o se cuelga: arranca sin el driver (F12 y el disco interno; si OpenCore está en el disco interno, tras dos arranques fallidos el driver se aparta solo) y ejecuta: xnvg informe"
+acepta_gpu() { # outside the RTX 50 series: an explicit yes, on a terminal or in a window (the .pkg)
+  local g n; g=$(nvidia_gpus); gpu_serie50 "$g" && return 0
+  [ "${XNVG_SIN_VERIFICAR:-}" != si ] || return 0
+  n=$(gpu_nombre "$g")
+  local t; t="$n ($(gpu_arquitectura "$g")) NO ESTÁ VERIFICADA con xnu-nvg. Puede que no funcione. $VOLVER_NEGRO"
+  if [ -t 0 ]; then
+    printf '%s\n' "$t"; local r; read -r -p "Escribe probar para instalar igualmente: " r; [ "$r" = probar ] && return 0
+  else
+    local u; u=$(persona)
+    if [ "$u" != root ]; then
+      local r; r=$(launchctl asuser "$(id -u "$u")" sudo -u "$u" osascript -e "button returned of (display dialog \"$t\" buttons {\"Cancelar\", \"Probar\"} default button \"Cancelar\" with icon caution)" 2>/dev/null)
+      [ "$r" = Probar ] && return 0
+    fi
+  fi
+  aviso "tarjeta no verificada y sin aceptar (sin terminal: XNVG_SIN_VERIFICAR=si)"; return 1
+}
 nvidia_gpus() { # one PCI device id (hex) per NVIDIA display controller
   ioreg -r -c IOPCIDevice -d 1 -w 0 2>/dev/null | awk '
     function hex(s) { sub(/.*</, "", s); sub(/>.*/, "", s); return s }
@@ -199,8 +220,8 @@ compatible() { # [usb]: every reason why this Mac is not supported, one line eac
   g=$(nvidia_gpus); n=$(printf '%s' "$g" | grep -c .)
   if [ "$n" = 0 ]; then no "no hay ninguna tarjeta NVIDIA"
   elif [ "$n" != 1 ]; then no "hay $n tarjetas NVIDIA: solo está probado con una"
-  elif [ $((16#$g)) -lt $((16#2B80)) ] || [ $((16#$g)) -gt $((16#2FFF)) ]; then
-    no "GPU NVIDIA 0x$g: solo se admite GeForce RTX 50 (Blackwell); probado en RTX 5050"
+  elif [ -z "$(gpu_nombre "$g")" ]; then no "GPU NVIDIA 0x$g: el driver de NVIDIA 620.85.02 no la admite"
+  elif [ "$g" != 2d83 ]; then echo "${A}AVISO${N} $(gpu_nombre "$g") (0x$g): no verificada (probado en RTX 5050). $VOLVER_NEGRO"
   fi
   if [ "${1:-}" = usb ]; then
     if V_EFI=$(efi_oc); then
@@ -289,6 +310,15 @@ antes_en_usb() { # BACKUP: the way back that needs no Mac: what the stick held b
   printf '%s\n' "Lo que habia en esta USB antes de instalar xnu-nvg. Si el equipo no arranca, desde cualquier ordenador:" \
     "copia config.plist a EFI/OC/ y sustituye la carpeta EFI/OC/Kexts por la carpeta Kexts de aqui." > "$a/LEEME.txt"
 }
+informe_tarjeta() { # model, id, architecture, and how far the driver got (also after booting without it)
+  local g; for g in $(nvidia_gpus); do
+    echo "modelo: $(gpu_nombre "$g")"; echo "id: 10de:$g"; echo "arquitectura (por el id): $(gpu_arquitectura "$g")"
+    if [ "$g" = 2d83 ]; then echo "verificada: sí"; else echo "verificada: no"; fi
+  done
+  echo "último paso de arranque guardado: $(nvram xnvg-crumb 2>/dev/null | cut -f2-)"
+  echo "-- XnuNvgRM"; ioreg -rw0 -d 1 -c XnuNvgRM 2>/dev/null | grep '"xnvg-' | grep -vE '"xnvg-(log|sysmem)"'
+  local c; for c in NVGAccelerator NVGFramebuffer; do echo "$c: $(ioreg -r -d 1 -c $c 2>/dev/null | grep -c '+-o')"; done
+}
 informe() { # one file for a bug report, without serial numbers, user name, machine name or addresses
   CU=${SUDO_USER:-$(id -un)}
   local o=$UH/Desktop/xnvg-informe-$(date +%Y%m%d-%H%M%S).txt t; [ -d "$UH/Desktop" ] || o=$UH/$(basename "$o")
@@ -296,6 +326,7 @@ informe() { # one file for a bug report, without serial numbers, user name, mach
   sec() { printf '\n===== %s =====\n' "$1"; }
   { sec estado; estado
     sec sistema; sw_vers; sysctl -n machdep.cpu.brand_string hw.memsize kern.bootargs kern.boottime
+    sec tarjeta; informe_tarjeta
     sec "GPU y pantallas"; system_profiler SPDisplaysDataType
     sec kexts; kmutil showloaded --list-only 2>/dev/null | grep -iE 'theformidable|lilu|nvidia|audio'
     for f in dura checks monitor; do [ ! -f "$UH/xnvg-prueba/ultima/$f.txt" ] || { sec "prueba $f"; tail -n 300 "$UH/xnvg-prueba/ultima/$f.txt"; }; done
@@ -338,6 +369,7 @@ instalar() {
   root instalar; local d; d=$(payload "$dir") || true; preflight "$d"
   # the one question first, and everything CUDA needs, so that the rest runs unattended and ends complete
   acepta || die "no se ha cambiado nada"
+  [ ! -d "$d/nvgrm" ] || acepta_gpu || die "no se ha cambiado nada"
   local con_cuda=1 con_hidpi= con_hdr=1
   [ -z "${XNVG_SIN_DESCARGA:-}" ] || { con_cuda=; aviso "--no-descarga: sin CUDA (se baja de NVIDIA). Con red: xnvg cuda"; }
   if [ -n "$con_cuda" ]; then
@@ -410,7 +442,8 @@ instalar() {
     local interno=${NVG_K1_INTERNO:-}; [ -d "$d/nvgrm" ] || interno=
     # boot diagnostics (-v, keepsyms, debug, xnvgcrumb): only with XNVG_DIAG=1, or on a stick that already had them
     export NVG_K1_DIAG=0
-    if [ "${XNVG_DIAG:-}" = 1 ] || grep -qs 'xnvgcrumb=1' "$V_EFI/EFI/OC/config.plist"; then NVG_K1_DIAG=1; fi
+    # an unverified card keeps them: they are what a report can tell from a black screen
+    if [ "${XNVG_DIAG:-}" = 1 ] || { [ -d "$d/nvgrm" ] && [ "$(nvidia_gpus)" != 2d83 ]; } || grep -qs 'xnvgcrumb=1' "$V_EFI/EFI/OC/config.plist"; then NVG_K1_DIAG=1; fi
     local sinhdr=; [ -n "$con_hdr" ] || sinhdr=1
     # ipc_control_port_options=0: with SIP lowered (our precondition) Electron apps crash without it (macOS 12.3+)
     local ipc=1; ! grep -Eqs 'ipc_control_port_options=[1-9]' "$V_EFI/EFI/OC/config.plist" || ipc=   # the user's own value wins
