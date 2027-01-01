@@ -40,7 +40,7 @@ Se repite solo: `kernel/accel/tools/kdk_fetch.sh 26C60 DIR`, `check_witness.py`,
 
 ## Lo que no se sabe todavía
 
-- **Metal de 27**: la caché x86_64 de 27.3.1 ya se lee (`metal/tools/selectores/metal_cache.py`) y se cruza con NVGMetal (`cruce_cache.py`). Lista de lo que no respondemos: [macos27-faltan.txt](../metal/docs/spec/macos27-faltan.txt); falta separar lo que ya faltaba en 26, donde funciona sin ello.
+- **Metal de 27**: comparado 26.7.5 (25G450) con 27.3.1 (26C91), las dos cachés Intel: 27 añade 28 métodos a los protocolos que NVGMetal cumple ([lista](../metal/docs/spec/macos27-nuevos.txt)). Ninguno debería cerrar una app: la red de `NVGMTLDevice.m` responde cero o nil y lo anota, que para los `supports*` significa «no lo tengo». Por escribir cuando haya un 27 donde probarlo: los tensores de varios planos y la prioridad de las colas de Metal 4. Se repite con `metal_cache.py` y `cruce_cache.py` (`metal/tools/selectores`). Comparar listas no prueba que Metal de 27 acepte el driver: falta arrancarlo.
 - Shaders del sistema de 27: cobertura de AIR→NVVM sin medir.
 - CUDA, Vulkan y OpenGL: su cargador depende de cómo trate AMFI el código mapeado.
 - WindowServer, traducido, con nuestro bundle de Metal.

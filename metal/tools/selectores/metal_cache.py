@@ -5,7 +5,7 @@
 uso: metal_cache.py DIR_CACHÉ SALIDA.json [RUTA_IMAGEN]     (por defecto, Metal.framework)
      metal_cache.py --comparar A.json B.json                 lo que B añade y quita respecto de A
 
-DIR_CACHÉ tiene dyld_shared_cache_x86_64 y sus partes: en un Mac, /System/Volumes/Preboot/Cryptexes/OS/System/Library/dyld.
+DIR_CACHÉ tiene dyld_shared_cache_x86_64 (o x86_64h, la única en un Mac con AVX2) y sus partes: en un Mac, /System/Volumes/Preboot/Cryptexes/OS/System/Library/dyld.
 Sirve para saber qué le pide a un controlador de Metal una versión de macOS que no está arrancada.
 """
 import glob, json, mmap, os, struct, sys
@@ -17,6 +17,8 @@ class Cache:
     def __init__(self, d):
         self.maps = []
         base = os.path.join(d, 'dyld_shared_cache_x86_64')
+        if not os.path.exists(base):
+            base += 'h'
         for p in [base] + sorted(x for x in glob.glob(base + '.*') if x.rsplit('.', 1)[1].isdigit()):
             m = mmap.mmap(os.open(p, os.O_RDONLY), 0, access=mmap.ACCESS_READ)
             off, n = struct.unpack_from('<II', m, 0x10)
