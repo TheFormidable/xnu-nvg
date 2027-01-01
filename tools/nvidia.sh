@@ -99,6 +99,7 @@ poner() {
       # DLSS is not in the .run (tools/dlss.sh); it is optional: without it everything else installs
       local dc=$cache rc=0   # without root the system cache cannot be made: the work folder serves then
       mkdir -p "$dc" 2>/dev/null && [ -w "$dc" ] || dc=$tmp/dlss
+      mkdir -p "$dc"
       case $b in   # GNU's runtime libraries come from conda-forge, checked by SHA-256 there and against NVIDIA.sha256 here
         libstdc++*|libgcc_s*)
           if [ "${XNVG_SIN_DESCARGA:-0}" != 1 ] && [ ! -s "$dc/$b" ]; then bash "$X/tools/cuda-toolkit.sh" "$dc" gccrt || rc=1; fi
