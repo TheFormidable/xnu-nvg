@@ -693,7 +693,7 @@ static uint64_t push_copy(struct nvga_rm *rm, uint64_t dst, uint64_t src, uint32
              DRF_DEF(C7B5, _LAUNCH_DMA, _DST_MEMORY_LAYOUT, _PITCH) |
              DRF_DEF(C7B5, _LAUNCH_DMA, _MULTI_LINE_ENABLE, _FALSE) |
              DRF_DEF(C7B5, _LAUNCH_DMA, _REMAP_ENABLE, _FALSE) | DRF_DEF(C7B5, _LAUNCH_DMA, _SRC_TYPE, _VIRTUAL) |
-             DRF_DEF(C7B5, _LAUNCH_DMA, _DST_TYPE, _VIRTUAL) | plc_off(ce);
+             DRF_DEF(C7B5, _LAUNCH_DMA, _DST_TYPE, _VIRTUAL) | plc_off(&rm->ce);
     return push_end(rm, p, n);
 }
 
@@ -1275,7 +1275,7 @@ static uint64_t push_copy_2d(struct nvga_rm *rm, uint64_t dst, uint64_t src, uin
              DRF_DEF(C7B5, _LAUNCH_DMA, _DST_MEMORY_LAYOUT, _PITCH) |
              DRF_DEF(C7B5, _LAUNCH_DMA, _MULTI_LINE_ENABLE, _TRUE) |
              DRF_DEF(C7B5, _LAUNCH_DMA, _REMAP_ENABLE, _FALSE) | DRF_DEF(C7B5, _LAUNCH_DMA, _SRC_TYPE, _VIRTUAL) |
-             DRF_DEF(C7B5, _LAUNCH_DMA, _DST_TYPE, _VIRTUAL) | plc_off(ce);
+             DRF_DEF(C7B5, _LAUNCH_DMA, _DST_TYPE, _VIRTUAL) | plc_off(&rm->ce);
     return push_end(rm, p, n);
 }
 
