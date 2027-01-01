@@ -338,7 +338,7 @@ t "and with no CUDA to compile, one command does all" eval '[ "$(grep -c . "$T/r
 NV -c a.cpp k.cu lib/b.c
 t "-c of all of them leaves the object of each one here" eval '[ "$(grep -c . "$T/runs")" = 3 ] && of a.cpp | grep -q -- "-o a.o " && of k.cu | grep -q -- "-o k.o " && of lib/b.c | grep -q -- "-o b.o " && no eval "of a.cpp | grep -q cuda-gpu-arch"'
 NV --cuda-gpu-arch=sm_No CUDA devices found. -c k.cu -o k.o
-t "what CMake makes of native with no card is said for what it is" eval '[ "$rc" = 2 ] && grep -q "native.*no card.*CMAKE_CUDA_ARCHITECTURES=120" "$T/err" && [ ! -s "$T/runs" ]'
+t "what CMake makes of native with no card is said for what it is" eval '[ "$rc" = 2 ] && grep -q "native.*no card.*CMAKE_CUDA_ARCHITECTURES=75" "$T/err" && [ ! -s "$T/runs" ]'
 NV -arch sm_90 -c a.cpp
 t "a plain file alone knows the architectures too, as nvcc's" eval 'has -D__CUDA_ARCH_LIST__=900 && no has --cuda-gpu-arch=sm_90'
 NV -arch sm_35 -c a.cpp
