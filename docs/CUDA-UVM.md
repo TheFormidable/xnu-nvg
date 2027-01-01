@@ -33,6 +33,7 @@ Todo lo de esa lista menos su última línea lo lanza `tools/tanda/70-cuda.sh DI
 | 25-dic | reinicio32 | 620.85.02 | 58 PASS, 1 FAIL, 7 SKIP, 1 INFO; la primera con OptiX usado dos veces y con la parte `img`; sin Xid ni `assert` nuevos, ni pánico ([sus líneas](../k1-results/cuda-20261225-r32/checks.txt)) |
 | 28-dic | `cand2`, **macOS 26.7.5** | 620.85.02 | 47 PASS, 0 FAIL, 0 SKIP, 1 INFO; la primera en macOS 26, sin la parte `img`; sin Xid ni `assert` nuevos, ni pánico ([sus líneas](../k1-results/cuda-20261228-macos26/checks.txt)) |
 | 31-dic | `cand13`, **macOS 26.7.5** | 620.85.02 | 68 PASS, 0 FAIL, 1 SKIP, 1 INFO; la primera entera en macOS 26, con la parte `img`; sin Xid ni `assert` nuevos, ni pánico ([sus líneas](../k1-results/cuda-20261231-cand13/checks.txt)) |
+| 1-ene | `cand15.2`, **macOS 26.7.5** | 620.85.02 | 68 PASS, 0 FAIL, 1 SKIP, 2 INFO; `cuInit` en 78 ms, antes 0,80 s; sin Xid ([resumen](../k1-results/cuda-20270101-cand15/RESUMEN.md)) |
 
 Los tres FAIL y el SKIP de reinicio26, uno por uno:
 
