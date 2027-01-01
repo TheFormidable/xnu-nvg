@@ -101,7 +101,7 @@ int nvg_vfd_submit_probe(nvg_vfd fd,unsigned count,struct nvg_submit_result *out
                     q.params!=(uintptr_t)&ce||q.size!=sizeof(ce)||q.flags||q.status==UINT32_MAX||
                     ce.object!=o->engine_objs[0]))rc=5;
                 if(!rc&&q.status){result.expected=count;result.phase=8;result.failure=11;result.reserved=q.status;}
-                else if(!rc&&(!ce.class_engine||ce.class_id!=NVG_RM_COPY)){result.expected=count;result.phase=8;result.failure=12;result.reserved=ce.class_id;}
+                else if(!rc&&(!ce.class_engine||!NVG_IS_COPY(ce.class_id))){result.expected=count;result.phase=8;result.failure=12;result.reserved=ce.class_id;}
                 else if(!rc)class_engine=ce.class_engine;
             }
             if(!rc&&!result.failure)rc=submit_one(context,o->cookie,o->root,o->subdevice_obj,o->sys_obj,o->local_obj,
@@ -259,10 +259,9 @@ static int worker_sparse_map_locked(struct object *o,struct discovery_root *r,st
     fprintf(stderr,"NVG_WORKER_SPARSE_MAP_NATIVE rc=%d status=0x%x bytes=0x%llx flags=0x%x offset=0x%llx phys_offset=0x%llx\n",rc,q.status,(unsigned long long)arg->length,arg->flags,(unsigned long long)q.dma_offset,(unsigned long long)arg->offset);
     return rc;
 }
-/* Blackwell compute (0xcec0) objects are NVOS46-mapped into the client's
+/* Compute objects are NVOS46-mapped into the client's
  * legacy virtual object: one 4 KiB window per object, RM-chosen offset,
  * default flags. RM resolves what the object exposes; status preserved. */
-#define NVG_ENGINE_MAP_CLASS 0xcec0u
 #define NVG_ENGINE_MAP_BYTES 0x1000u
 static struct discovery_engine *engine_by_guest(struct discovery_root *r,uint32_t h,struct discovery_channel **owner){
     if(h)for(unsigned i=0;i<LT_N(r,channels);i++){
@@ -276,7 +275,7 @@ static struct discovery_engine *engine_by_guest(struct discovery_root *r,uint32_
 }
 static int engine_map_locked(struct object *o,struct discovery_root *r,struct nvg_dma_map *arg){
     struct discovery_engine *e=engine_by_guest(r,arg->memory,NULL);
-    if(!e||e->cls!=NVG_ENGINE_MAP_CLASS)return 22;
+    if(!e||!NVG_IS_COMPUTE(e->cls))return 22;
     if(arg->offset||arg->length!=NVG_ENGINE_MAP_BYTES||arg->flags||arg->flags2||arg->kind||arg->dma_offset)return 95;
     if(e->mapped)return 16;
     struct nvg_dma_map q={.root=r->handle,.device=r->device_native,.dma=r->legacy_native,.memory=e->native,

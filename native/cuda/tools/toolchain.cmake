@@ -12,16 +12,19 @@ if(NOT DEFINED CMAKE_CUDA_COMPILER)
   set(CMAKE_CUDA_COMPILER "${_nvg_tree}/bin/nvg-cuda-clang++")
 endif()
 set(CUDAToolkit_ROOT "${_nvg_tree}" CACHE PATH "The xnu-nvg CUDA toolkit tree")
-# Its PTX runs on a card of that capability or a newer one (the RTX 50 series): the driver compiles it when it loads.
+# The card in this Mac says what to compile for: cards of 9.0 and newer take 90 (its PTX runs on a newer one too: the
+# driver compiles it when it loads), an older card takes its own capability, and with no card it is 90.
 # -DCMAKE_CUDA_ARCHITECTURES=120 packs code for the RTX 50 series itself.
-set(CMAKE_CUDA_ARCHITECTURES 90 CACHE STRING "CUDA device architectures")
+set(_nvg_arch 90)
+execute_process(COMMAND "${_nvg_tree}/bin/__nvcc_device_query" RESULT_VARIABLE _nvg_no_card OUTPUT_VARIABLE _nvg_cards ERROR_QUIET)
+if(_nvg_no_card EQUAL 0 AND _nvg_cards MATCHES "^([0-9]+)" AND CMAKE_MATCH_1 LESS 90)
+  set(_nvg_arch ${CMAKE_MATCH_1})
+endif()
+set(CMAKE_CUDA_ARCHITECTURES ${_nvg_arch} CACHE STRING "CUDA device architectures")
 # "native" is what CMake finds in the card by running a program while it configures. With no card, CMake takes what that
 # program complains of for the architecture ("No CUDA devices found."): there it is the default above.
-if(CMAKE_CUDA_ARCHITECTURES STREQUAL "native")
-  execute_process(COMMAND "${_nvg_tree}/bin/__nvcc_device_query" RESULT_VARIABLE _nvg_no_card OUTPUT_QUIET ERROR_QUIET)
-  if(NOT _nvg_no_card EQUAL 0)
-    set(CMAKE_CUDA_ARCHITECTURES 90)
-  endif()
+if(CMAKE_CUDA_ARCHITECTURES STREQUAL "native" AND NOT _nvg_no_card EQUAL 0)
+  set(CMAKE_CUDA_ARCHITECTURES ${_nvg_arch})
 endif()
 # CMake picks the static runtime for clang. Here its name leads to the shared one (the tree's lib/): this says it plainly.
 set(CMAKE_CUDA_RUNTIME_LIBRARY Shared CACHE STRING "CUDA runtime library")

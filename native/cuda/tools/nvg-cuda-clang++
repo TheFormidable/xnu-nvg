@@ -163,7 +163,7 @@ while [ $i -lt ${#args[@]} ]; do
     gencode|generate-code) gencode "$v"; i=$((i + apart)) ;;
     cuda-gpu-arch|offload-arch)
       # CMake asks the card for its "native" with a program, and takes that one's "No CUDA devices found." for the answer
-      [ "$v" != sm_No ] || die "CMake's native asks the card for its architecture, and no card answers here: name it, -DCMAKE_CUDA_ARCHITECTURES=120 for the RTX 50"
+      [ "$v" != sm_No ] || die "CMake's native asks the card for its architecture, and no card answers here: name it, -DCMAKE_CUDA_ARCHITECTURES=75, which every card the driver serves runs"
       for x in ${v//,/ }; do arch "$x"; done; i=$((i + apart)) ;;
     # floating point: said below, once it is known that this compiles CUDA. Of each the last one counts. clang's own
     # ways of joining a multiply and an add stay the program's choice

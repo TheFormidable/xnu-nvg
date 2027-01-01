@@ -584,7 +584,7 @@ static int free_discovery_root_inner(struct object *o,struct nvg_rm_free *arg){
     q.parent=guest_parent;*arg=q;return 0;
 }
 static int known_root_class(uint32_t cls){
-    return cls==NVG_ROOT_CLIENT||cls==NVG_RM_DEVICE||cls==NVG_RM_SUBDEVICE||cls==NVG_RM_VASPACE||cls==NVG_RM_SYSTEM_MEMORY||cls==NVG_RM_LOCAL_MEMORY||cls==NVG_RM_VIRTUAL_MEMORY||cls==NVG_RM_LEGACY_VIRTUAL||cls==NVG_RM_DISPLAY_COMMON||cls==NVG_RM_TSG||cls==NVG_RM_CTXSHARE||cls==NVG_RM_GPFIFO||cls==NVG_RM_GPFIFO_A||cls==NVG_RM_CONTEXT_DMA||cls==NVG_RM_USERMODE||cls==NVG_RM_SEMAPHORE||cls==NVG_RM_MEMORY_MAPPER||discovery_subres_class(cls)||cls==NVG_RM_CONF_COMPUTE||worker_engine_slot(cls)>=0;
+    return cls==NVG_ROOT_CLIENT||cls==NVG_RM_DEVICE||cls==NVG_RM_SUBDEVICE||cls==NVG_RM_VASPACE||cls==NVG_RM_SYSTEM_MEMORY||cls==NVG_RM_LOCAL_MEMORY||cls==NVG_RM_VIRTUAL_MEMORY||cls==NVG_RM_LEGACY_VIRTUAL||cls==NVG_RM_DISPLAY_COMMON||cls==NVG_RM_TSG||cls==NVG_RM_CTXSHARE||NVG_IS_GPFIFO(cls)||cls==NVG_RM_CONTEXT_DMA||cls==NVG_RM_USERMODE||cls==NVG_RM_SEMAPHORE||cls==NVG_RM_MEMORY_MAPPER||discovery_subres_class(cls)||cls==NVG_RM_CONF_COMPUTE||worker_engine_slot(cls)>=0;
 }
 static uint32_t handle_native(struct discovery_root *r,uint32_t h);
 static void prune_generic(struct discovery_root *r);
@@ -668,7 +668,7 @@ static int free_discovery_generic(struct object *o,struct discovery_root *r,stru
 }
 int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
     if(!arg)return 14;
-    if(arg->cls!=NVG_ROOT_CLIENT&&arg->cls!=NVG_RM_DEVICE&&arg->cls!=NVG_RM_SUBDEVICE&&arg->cls!=NVG_RM_VASPACE&&arg->cls!=NVG_RM_SYSTEM_MEMORY&&arg->cls!=NVG_RM_LOCAL_MEMORY&&arg->cls!=NVG_RM_VIRTUAL_MEMORY&&arg->cls!=NVG_RM_LEGACY_VIRTUAL&&arg->cls!=NVG_RM_DISPLAY_COMMON&&arg->cls!=NVG_RM_TSG&&arg->cls!=NVG_RM_CTXSHARE&&arg->cls!=NVG_RM_GPFIFO&&arg->cls!=NVG_RM_GPFIFO_A&&arg->cls!=NVG_RM_CONTEXT_DMA&&arg->cls!=NVG_RM_USERMODE&&arg->cls!=NVG_RM_SEMAPHORE&&arg->cls!=NVG_RM_MEMORY_MAPPER&&!discovery_subres_class(arg->cls)&&arg->cls!=NVG_RM_CONF_COMPUTE&&worker_engine_slot(arg->cls)<0)return 95;
+    if(arg->cls!=NVG_ROOT_CLIENT&&arg->cls!=NVG_RM_DEVICE&&arg->cls!=NVG_RM_SUBDEVICE&&arg->cls!=NVG_RM_VASPACE&&arg->cls!=NVG_RM_SYSTEM_MEMORY&&arg->cls!=NVG_RM_LOCAL_MEMORY&&arg->cls!=NVG_RM_VIRTUAL_MEMORY&&arg->cls!=NVG_RM_LEGACY_VIRTUAL&&arg->cls!=NVG_RM_DISPLAY_COMMON&&arg->cls!=NVG_RM_TSG&&arg->cls!=NVG_RM_CTXSHARE&&!NVG_IS_GPFIFO(arg->cls)&&arg->cls!=NVG_RM_CONTEXT_DMA&&arg->cls!=NVG_RM_USERMODE&&arg->cls!=NVG_RM_SEMAPHORE&&arg->cls!=NVG_RM_MEMORY_MAPPER&&!discovery_subres_class(arg->cls)&&arg->cls!=NVG_RM_CONF_COMPUTE&&worker_engine_slot(arg->cls)<0)return 95;
     if(arg->cls==NVG_ROOT_CLIENT&&(arg->root||arg->parent||arg->object||arg->params||arg->size))return 95;
     nvg_lock_timed(&lock,&lock_wait);
     {   /* PA5 measure: holds of this lock are counted per class ("nvg_vfd_root_alloc:0xCLS") */
@@ -692,7 +692,7 @@ int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
         else if(root_discovery&&arg->cls==NVG_RM_TSG&&arg->object)rc=alloc_discovery_tsg(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_CTXSHARE&&arg->object)rc=alloc_discovery_ctx(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_CONTEXT_DMA&&arg->object)rc=worker_alloc_notifier(o,arg);
-        else if(root_discovery&&(arg->cls==NVG_RM_GPFIFO||arg->cls==NVG_RM_GPFIFO_A)&&arg->object)rc=worker_alloc_channel(o,arg);
+        else if(root_discovery&&NVG_IS_GPFIFO(arg->cls)&&arg->object)rc=worker_alloc_channel(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_SEMAPHORE&&arg->object)rc=worker_alloc_sem(o,arg);
         else if(root_discovery&&arg->cls==NVG_RM_MEMORY_MAPPER&&arg->object)rc=worker_alloc_mapper(o,arg);
         else if(root_discovery&&worker_engine_slot(arg->cls)>=0&&arg->object)rc=worker_alloc_engine(o,arg);

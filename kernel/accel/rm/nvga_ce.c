@@ -7,7 +7,7 @@
  * default VA space as NV01_MEMORY_VIRTUAL, notifiers and the error context DMA, a naturally aligned pushbuffer with
  * its GPFIFO, USERD in video memory, the GPFIFO channel on COPY(i), BIND and SCHEDULE, the work-submit token, the
  * usermode doorbell, the CE object and its SET_OBJECT. The copy methods are UVM's memcopy for this class family
- * (uvm_turing_ce.c with Ampere-B's DISABLE_PLC and Hopper's COPY_TYPE DEFAULT), the completion is nvidia-push's
+ * (uvm_turing_ce.c, with Ampere's DISABLE_PLC from Ampere on and Hopper's COPY_TYPE DEFAULT), the completion is nvidia-push's
  * timeline release (nvPushReleaseTimelineSemaphore: host SEM_* with WFI, then NON_STALL_INTERRUPT), into a semaphore
  * surface of NVGA's own bound to the channel on the CE's nonstall notifier, so that REGISTER_WAITER callbacks fire.
  *
@@ -29,6 +29,7 @@
 #include "class/clc361.h"
 #include "class/clc46f.h"
 #include "class/clc56f.h"
+#include "class/clc5b5.h"
 #include "class/clc661.h"
 #include "class/clc7b5.h"
 #include "class/clc86f.h"
@@ -410,14 +411,28 @@ static uint32_t pick_classes(struct nvga_rm *rm)
     uint32_t st = nvga_rm_control(rm, rm->h_device, NV0080_CTRL_CMD_GPU_GET_CLASSLIST_V2, cl, sizeof *cl);
     if (st != NV_OK)
         return st;
-    /* nvidia-push GetChannelClassAndUserDSize, newest first; the CE methods used here exist from AMPERE_DMA_COPY_B */
+    /* the card's engine classes, two a line, for `xnvg informe`: what to look at when a generation nobody has run fails */
+    uint32_t one = 0;
+    for (uint32_t i = 0; i < cl->numClasses && i < NV0080_CTRL_GPU_CLASSLIST_MAX_SIZE; i++) {
+        const uint32_t c = cl->classList[i];
+        if (c < 0xc000u)
+            continue;
+        if (!one)
+            one = c;
+        else
+            nvga_lg(rm, "ce: RM classes", one, c), one = 0;
+    }
+    if (one)
+        nvga_lg(rm, "ce: RM classes", one, 0);
+    /* nvidia-push GetChannelClassAndUserDSize, newest first; the methods used here exist from Turing on */
     static const struct { uint32_t cls, userd; } host[] = {
         { BLACKWELL_CHANNEL_GPFIFO_B, sizeof(BlackwellBControlGPFifo) },
         { BLACKWELL_CHANNEL_GPFIFO_A, sizeof(BlackwellAControlGPFifo) },
         { HOPPER_CHANNEL_GPFIFO_A, sizeof(HopperAControlGPFifo) },
         { AMPERE_CHANNEL_GPFIFO_A, sizeof(AmpereAControlGPFifo) },
+        { TURING_CHANNEL_GPFIFO_A, sizeof(TuringAControlGPFifo) },
     };
-    static const uint32_t copy[] = { BLACKWELL_DMA_COPY_B, BLACKWELL_DMA_COPY_A, HOPPER_DMA_COPY_A, AMPERE_DMA_COPY_B };
+    static const uint32_t copy[] = { BLACKWELL_DMA_COPY_B, BLACKWELL_DMA_COPY_A, HOPPER_DMA_COPY_A, AMPERE_DMA_COPY_B, TURING_DMA_COPY_A };
     for (uint32_t i = 0; !ce->host_class && i < sizeof host / sizeof host[0]; i++)
         if (has_class(cl, host[i].cls))
             ce->host_class = host[i].cls, ce->userd_size = host[i].userd;
@@ -522,7 +537,7 @@ static uint32_t alloc_pushbuffer(struct nvga_rm *rm)
         nvga_lg(rm, "ce: pushbuffer VA not where it was reserved", ce->pb.gpu, va.offset);
         return NV_ERR_INVALID_ADDRESS;
     }
-    if (ce->host_class == AMPERE_CHANNEL_GPFIFO_A && (hi32(ce->pb.gpu + size - 1) >> 8))
+    if (ce->host_class < HOPPER_CHANNEL_GPFIFO_A && (hi32(ce->pb.gpu + size - 1) >> 8))
         return NV_ERR_INVALID_ADDRESS;               /* no PB_EXTENDED_BASE before Hopper: 40-bit pushbuffer only */
     return NV_OK;
 }
@@ -650,6 +665,12 @@ static uint64_t push_end(struct nvga_rm *rm, volatile uint32_t *p, uint32_t n)
     return value;
 }
 
+/* PLC off on the copies, as UVM from Ampere on; Turing's bit stays clear, as UVM leaves it there */
+static uint32_t plc_off(const struct nvga_ce *ce)
+{
+    return ce->ce_class == TURING_DMA_COPY_A ? 0 : DRF_DEF(C7B5, _LAUNCH_DMA, _DISABLE_PLC, _TRUE);
+}
+
 /* One pitch-linear copy, src -> dst (GPU VAs), as UVM's memcopy for these classes. */
 static uint64_t push_copy(struct nvga_rm *rm, uint64_t dst, uint64_t src, uint32_t bytes)
 {
@@ -672,7 +693,7 @@ static uint64_t push_copy(struct nvga_rm *rm, uint64_t dst, uint64_t src, uint32
              DRF_DEF(C7B5, _LAUNCH_DMA, _DST_MEMORY_LAYOUT, _PITCH) |
              DRF_DEF(C7B5, _LAUNCH_DMA, _MULTI_LINE_ENABLE, _FALSE) |
              DRF_DEF(C7B5, _LAUNCH_DMA, _REMAP_ENABLE, _FALSE) | DRF_DEF(C7B5, _LAUNCH_DMA, _SRC_TYPE, _VIRTUAL) |
-             DRF_DEF(C7B5, _LAUNCH_DMA, _DST_TYPE, _VIRTUAL) | DRF_DEF(C7B5, _LAUNCH_DMA, _DISABLE_PLC, _TRUE);
+             DRF_DEF(C7B5, _LAUNCH_DMA, _DST_TYPE, _VIRTUAL) | plc_off(ce);
     return push_end(rm, p, n);
 }
 
@@ -912,7 +933,7 @@ static uint32_t bring_up(struct nvga_rm *rm)
     /* the first push: PB_EXTENDED_BASE in GPFIFO entry 0 (Hopper and later, nvidia-push InitGpFifoExtendedBase),
      * then SET_OBJECT of the CE on its subchannel and a release of timeline value 1, waited for */
     ce->gp_put = 0;
-    if (ce->host_class != AMPERE_CHANNEL_GPFIFO_A) {
+    if (ce->host_class >= HOPPER_CHANNEL_GPFIFO_A) {
         volatile uint32_t *gp = (volatile uint32_t *) (uintptr_t) (ce->pb.cpu + NVGA_CE_PB_BYTES);
         gp[0] = DRF_NUM(C86F, _GP_ENTRY0, _PB_EXTENDED_BASE_OPERAND, hi32(ce->pb.gpu) >> 8);
         gp[1] = DRF_DEF(C86F, _GP_ENTRY1, _OPCODE, _SET_PB_SEGMENT_EXTENDED_BASE);
@@ -1254,7 +1275,7 @@ static uint64_t push_copy_2d(struct nvga_rm *rm, uint64_t dst, uint64_t src, uin
              DRF_DEF(C7B5, _LAUNCH_DMA, _DST_MEMORY_LAYOUT, _PITCH) |
              DRF_DEF(C7B5, _LAUNCH_DMA, _MULTI_LINE_ENABLE, _TRUE) |
              DRF_DEF(C7B5, _LAUNCH_DMA, _REMAP_ENABLE, _FALSE) | DRF_DEF(C7B5, _LAUNCH_DMA, _SRC_TYPE, _VIRTUAL) |
-             DRF_DEF(C7B5, _LAUNCH_DMA, _DST_TYPE, _VIRTUAL) | DRF_DEF(C7B5, _LAUNCH_DMA, _DISABLE_PLC, _TRUE);
+             DRF_DEF(C7B5, _LAUNCH_DMA, _DST_TYPE, _VIRTUAL) | plc_off(ce);
     return push_end(rm, p, n);
 }
 
@@ -1347,7 +1368,7 @@ static uint32_t nvga_ce_copy_rows_u(struct nvga_rm *rm, struct nvga_rm_mem *m, u
  * LINE_LENGTH_IN in pixels, REMAP_ENABLE). Lines are batched into pushes of at most NVGA_CE_BLIT_WORDS method words. */
 #define NVGA_CE_BLIT_WORDS 8000u
 
-static uint32_t launch_flags(int remap)
+static uint32_t launch_flags(int remap, uint32_t plc)
 {
     return DRF_DEF(C7B5, _LAUNCH_DMA, _DATA_TRANSFER_TYPE, _NON_PIPELINED) |
            DRF_DEF(C7B5, _LAUNCH_DMA, _FLUSH_ENABLE, _TRUE) | DRF_DEF(C7B5, _LAUNCH_DMA, _FLUSH_TYPE, _SYS) |
@@ -1356,11 +1377,10 @@ static uint32_t launch_flags(int remap)
            DRF_DEF(C7B5, _LAUNCH_DMA, _DST_MEMORY_LAYOUT, _PITCH) |
            DRF_DEF(C7B5, _LAUNCH_DMA, _MULTI_LINE_ENABLE, _FALSE) |
            (remap ? DRF_DEF(C7B5, _LAUNCH_DMA, _REMAP_ENABLE, _TRUE) : DRF_DEF(C7B5, _LAUNCH_DMA, _REMAP_ENABLE, _FALSE)) |
-           DRF_DEF(C7B5, _LAUNCH_DMA, _SRC_TYPE, _VIRTUAL) | DRF_DEF(C7B5, _LAUNCH_DMA, _DST_TYPE, _VIRTUAL) |
-           DRF_DEF(C7B5, _LAUNCH_DMA, _DISABLE_PLC, _TRUE);
+           DRF_DEF(C7B5, _LAUNCH_DMA, _SRC_TYPE, _VIRTUAL) | DRF_DEF(C7B5, _LAUNCH_DMA, _DST_TYPE, _VIRTUAL) | plc;
 }
 
-static uint32_t put_copy(volatile uint32_t *p, uint32_t n, uint64_t dst, uint64_t src, uint32_t bytes)
+static uint32_t put_copy(volatile uint32_t *p, uint32_t n, uint64_t dst, uint64_t src, uint32_t bytes, uint32_t plc)
 {
     p[n++] = hdr(NVA06F_SUBCHANNEL_COPY_ENGINE, NVC7B5_OFFSET_IN_UPPER, 4);
     p[n++] = hi32(src);
@@ -1370,11 +1390,11 @@ static uint32_t put_copy(volatile uint32_t *p, uint32_t n, uint64_t dst, uint64_
     p[n++] = hdr(NVA06F_SUBCHANNEL_COPY_ENGINE, NVC7B5_LINE_LENGTH_IN, 1);
     p[n++] = bytes;
     p[n++] = hdr(NVA06F_SUBCHANNEL_COPY_ENGINE, NVC7B5_LAUNCH_DMA, 1);
-    p[n++] = launch_flags(0);
+    p[n++] = launch_flags(0, plc);
     return n;
 }
 
-static uint32_t put_fill(volatile uint32_t *p, uint32_t n, uint64_t dst, uint32_t pixels)
+static uint32_t put_fill(volatile uint32_t *p, uint32_t n, uint64_t dst, uint32_t pixels, uint32_t plc)
 {
     p[n++] = hdr(NVA06F_SUBCHANNEL_COPY_ENGINE, NVC7B5_OFFSET_OUT_UPPER, 2);
     p[n++] = hi32(dst);
@@ -1382,7 +1402,7 @@ static uint32_t put_fill(volatile uint32_t *p, uint32_t n, uint64_t dst, uint32_
     p[n++] = hdr(NVA06F_SUBCHANNEL_COPY_ENGINE, NVC7B5_LINE_LENGTH_IN, 1);
     p[n++] = pixels;
     p[n++] = hdr(NVA06F_SUBCHANNEL_COPY_ENGINE, NVC7B5_LAUNCH_DMA, 1);
-    p[n++] = launch_flags(1);
+    p[n++] = launch_flags(1, plc);
     return n;
 }
 
@@ -1435,12 +1455,12 @@ static uint32_t nvga_ce_blit_u(struct nvga_rm *rm, struct nvga_rm_mem *d, struct
             const uint32_t line = up ? b->lines - 1u - (first + i) : first + i;
             const uint64_t dl = dbase + (uint64_t) line * b->dst_pitch;
             if (!s)
-                n = put_fill(p, n, dl, b->width_bytes / b->bpp);
+                n = put_fill(p, n, dl, b->width_bytes / b->bpp, plc_off(ce));
             else if (via_stage) {
-                n = put_copy(p, n, ce->stage[0].gpu, sbase + (uint64_t) line * b->src_pitch, b->width_bytes);
-                n = put_copy(p, n, dl, ce->stage[0].gpu, b->width_bytes);
+                n = put_copy(p, n, ce->stage[0].gpu, sbase + (uint64_t) line * b->src_pitch, b->width_bytes, plc_off(ce));
+                n = put_copy(p, n, dl, ce->stage[0].gpu, b->width_bytes, plc_off(ce));
             } else
-                n = put_copy(p, n, dl, sbase + (uint64_t) line * b->src_pitch, b->width_bytes);
+                n = put_copy(p, n, dl, sbase + (uint64_t) line * b->src_pitch, b->width_bytes, plc_off(ce));
         }
         if (!push_end(rm, p, n)) {
             st = NV_ERR_INVALID_STATE;

@@ -132,7 +132,19 @@ _Static_assert(sizeof(struct nvg_ctxshare_params)==16,"context share ABI");
 #define NVG_RM_NVDEC 0xcfb0u
 /* the video encoder engine object of the ICD's encode queue (NVENC channel), NV_MSENC_ALLOCATION_PARAMETERS: same 12-byte form */
 #define NVG_RM_NVENC 0xcfb7u
-#define NVG_RM_VIDEO_CLASS(c) ((c)==NVG_RM_NVDEC||(c)==NVG_RM_NVENC)
+/* The constants above are the RTX 50's. Every generation NVIDIA's driver serves (Turing onwards) has its own number for the
+ * same engine: 0xc000 | generation << 8 | engine. The ICD and libcuda ask for the ones the RM lists for the card in this
+ * Mac, and the RM refuses the others, so the adapters go by the engine, not by one generation's numbers. */
+#define NVG_CLASS_IS(c,engine) (((uint32_t)(c)&0xf000u)==0xc000u&&((uint32_t)(c)&0xffu)==(engine))
+#define NVG_IS_GPFIFO(c) NVG_CLASS_IS(c,0x6fu)
+#define NVG_IS_COPY(c) NVG_CLASS_IS(c,0xb5u)
+#define NVG_IS_3D(c) NVG_CLASS_IS(c,0x97u)
+#define NVG_IS_COMPUTE(c) NVG_CLASS_IS(c,0xc0u)
+#define NVG_IS_OFA(c) NVG_CLASS_IS(c,0xfau)
+#define NVG_IS_NVDEC(c) NVG_CLASS_IS(c,0xb0u)
+#define NVG_IS_NVENC(c) NVG_CLASS_IS(c,0xb7u)
+#define NVG_IS_I2M(c) ((c)==0xa140u||(c)==0xcd40u)   /* inline to memory: Turing to Ada, and Blackwell */
+#define NVG_RM_VIDEO_CLASS(c) (NVG_IS_NVDEC(c)||NVG_IS_NVENC(c))
 #define NVG_BSP_PARAMS_BYTES 12u
 #define NVG_RM_USERMODE 0xc461u /* TURING_USERMODE_A; the reference driver's proven fallback */
 #define NVG_USERMODE_BYTES UINT64_C(4096)

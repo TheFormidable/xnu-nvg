@@ -285,13 +285,13 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
     }
     /* Native channel and engine creation use the class-specific ABI, even
      * when Linux's legacy ALLOC64 size field is zero. */
-    if(x.cls==NVG_RM_GPFIFO||x.cls==NVG_RM_GPFIFO_A||x.cls==NVG_RM_COPY||x.cls==NVG_RM_2D||
-       x.cls==NVG_RM_3D||x.cls==NVG_RM_COMPUTE||x.cls==0xdau||x.cls==NVG_RM_CONTEXT_DMA||x.cls==0x9072u||x.cls==0xcd40u||x.cls==NVG_RM_OFA||NVG_RM_VIDEO_CLASS(x.cls)){
+    if(NVG_IS_GPFIFO(x.cls)||NVG_IS_COPY(x.cls)||x.cls==NVG_RM_2D||NVG_IS_3D(x.cls)||NVG_IS_COMPUTE(x.cls)||
+       x.cls==0xdau||x.cls==NVG_RM_CONTEXT_DMA||x.cls==0x9072u||NVG_IS_I2M(x.cls)||NVG_IS_OFA(x.cls)||NVG_RM_VIDEO_CLASS(x.cls)){
         if(x.flags||x.rights||!x.root||!x.parent||!x.object){*nvg_errno_location()=95;return -1;}
         union {struct nvg_channel_params channel;struct nvg_context_dma notifier;uint32_t engine[4];struct {uint32_t memory,max_memory;uint64_t flags;} sem;} p={0};
-        size_t size=x.cls==NVG_RM_GPFIFO||x.cls==NVG_RM_GPFIFO_A?sizeof(p.channel):x.cls==0xdau?sizeof(p.sem):
-            x.cls==NVG_RM_CONTEXT_DMA?sizeof(p.notifier):x.cls==0x9072u?12:x.cls==NVG_RM_OFA?(x.params?12:0):
-            x.params?(x.cls==NVG_RM_COPY?8:NVG_RM_VIDEO_CLASS(x.cls)?NVG_BSP_PARAMS_BYTES:16):0;
+        size_t size=NVG_IS_GPFIFO(x.cls)?sizeof(p.channel):x.cls==0xdau?sizeof(p.sem):
+            x.cls==NVG_RM_CONTEXT_DMA?sizeof(p.notifier):x.cls==0x9072u?12:NVG_IS_OFA(x.cls)?(x.params?12:0):
+            x.params?(NVG_IS_COPY(x.cls)?8:NVG_RM_VIDEO_CLASS(x.cls)?NVG_BSP_PARAMS_BYTES:16):0;
         if((x.size&&x.size!=size)||!!x.params!=!!size){*nvg_errno_location()=95;return -1;}
         if(size){
 #ifdef __APPLE__
@@ -305,7 +305,7 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
             .params=size?(uintptr_t)&p:0,.size=(uint32_t)size,.status=x.status};
         int rc=nvg_guest_root_alloc(fd,&a);
         if(!rc){
-            if(!a.status&&(x.cls==NVG_RM_GPFIFO||x.cls==NVG_RM_GPFIFO_A||((x.cls==NVG_RM_2D||x.cls==NVG_RM_3D||x.cls==NVG_RM_COMPUTE||x.cls==0xcd40u)&&size==16))){
+            if(!a.status&&(NVG_IS_GPFIFO(x.cls)||((x.cls==NVG_RM_2D||NVG_IS_3D(x.cls)||NVG_IS_COMPUTE(x.cls)||NVG_IS_I2M(x.cls))&&size==16))){
 #ifdef __APPLE__
                 if(mach_vm_write(mach_task_self(),x.params,(vm_offset_t)(uintptr_t)&p,(mach_msg_type_number_t)size)!=KERN_SUCCESS){
                     struct nvg_rm_free free_channel={.root=x.root,.parent=x.parent,.object=x.object};

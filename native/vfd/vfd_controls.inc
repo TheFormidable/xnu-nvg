@@ -741,18 +741,18 @@ static void class_list_known(const struct nvg_class_list *c,int *tsg_,int *ctx_,
     for(uint32_t j=0;j<c->count;j++){
         if(c->ids[j]==NVG_RM_TSG)tsg=1;
         if(c->ids[j]==NVG_RM_CTXSHARE)ctx=1;
-        if(c->ids[j]==NVG_RM_GPFIFO)channel|=1;
+        if(NVG_IS_GPFIFO(c->ids[j])&&c->ids[j]!=NVG_RM_GPFIFO_A)channel|=1;
         if(c->ids[j]==NVG_RM_GPFIFO_A)channel|=2;
         if(c->ids[j]==NVG_RM_USERMODE)usermode=1;
-        if(c->ids[j]==NVG_RM_COPY)engine_mask|=1u;
+        if(NVG_IS_COPY(c->ids[j]))engine_mask|=1u;
         if(c->ids[j]==NVG_RM_2D)engine_mask|=2u;
-        if(c->ids[j]==NVG_RM_3D)engine_mask|=4u;
-        if(c->ids[j]==NVG_RM_COMPUTE)engine_mask|=8u;
+        if(NVG_IS_3D(c->ids[j]))engine_mask|=4u;
+        if(NVG_IS_COMPUTE(c->ids[j]))engine_mask|=8u;
         if(c->ids[j]==0x9072u)engine_mask|=16u;
-        if(c->ids[j]==0xcd40u)engine_mask|=32u;
-        if(c->ids[j]==NVG_RM_OFA)engine_mask|=64u;
-        if(c->ids[j]==NVG_RM_NVDEC)engine_mask|=128u;
-        if(c->ids[j]==NVG_RM_NVENC)engine_mask|=256u;
+        if(NVG_IS_I2M(c->ids[j]))engine_mask|=32u;
+        if(NVG_IS_OFA(c->ids[j]))engine_mask|=64u;
+        if(NVG_IS_NVDEC(c->ids[j]))engine_mask|=128u;
+        if(NVG_IS_NVENC(c->ids[j]))engine_mask|=256u;
     }
     *tsg_=tsg;*ctx_=ctx;*channel_=channel;*usermode_=usermode;*engine_mask_=engine_mask;
 }
@@ -1862,7 +1862,7 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
 /* Only one device and one subdevice under this generated root. No shared
  * clients, arbitrary VA settings, caller-selected handles or nested pointers. */
 static int engine_slot(uint32_t cls){
-    switch(cls){case NVG_RM_COPY:return 0;case NVG_RM_2D:return 1;case NVG_RM_3D:return 2;case NVG_RM_COMPUTE:return 3;default:return -1;}
+    return NVG_IS_COPY(cls)?0:cls==NVG_RM_2D?1:NVG_IS_3D(cls)?2:NVG_IS_COMPUTE(cls)?3:-1;
 }
 static int has_engine_objects(const struct object *o){
     return o->engine_objs[0]||o->engine_objs[1]||o->engine_objs[2]||o->engine_objs[3];
@@ -1948,7 +1948,7 @@ static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
         memcpy(&input,(const void*)(uintptr_t)arg->params,sizeof(input));
         notifier.flags=NVG_NOTIFIER_FLAGS;notifier.memory=o->notifier_obj;notifier.limit=o->notifier_size-1;
         if(memcmp(&input,&notifier,sizeof(input)))return 95;
-    }else if(arg->cls==NVG_RM_GPFIFO){
+    }else if(NVG_IS_GPFIFO(arg->cls)&&arg->cls!=NVG_RM_GPFIFO_A){
         if(!dma_map||!o->graphics_known||!o->channel_known)return 95;
         if(o->channel_obj)return 16;
         parent=o->tsg_obj;target=&o->channel_obj;size=sizeof(channel);params=&channel;
@@ -2025,7 +2025,7 @@ static int alloc_child(struct object *o,struct nvg_rm_alloc *arg){
         }else if(arg->cls==NVG_RM_CTXSHARE){
             if(ctx.vaspace!=o->va_obj||ctx.flags||ctx.reserved){NVG_UNCERTAIN(o);return 5;}
             memcpy((void*)(uintptr_t)arg->params,&ctx,sizeof(ctx));
-        }else if(arg->cls==NVG_RM_GPFIFO){
+        }else if(NVG_IS_GPFIFO(arg->cls)&&arg->cls!=NVG_RM_GPFIFO_A){
             o->channel_entries=channel.fifo_entries;
         }else if(requested_size){
             if(mem.size<requested_size||mem.size>NVG_MEM_MAX*2){NVG_UNCERTAIN(o);return 5;}
