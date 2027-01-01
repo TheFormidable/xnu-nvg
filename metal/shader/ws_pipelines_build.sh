@@ -7,7 +7,7 @@ here=$(cd "$(dirname "$0")" && pwd); X=$(cd "$here/../.." && pwd); A2=$X/shader/
 VK=${VULKAN_INCLUDE:-}; [ -n "$VK" ] || { [ "$(uname -s)" = Darwin ] && VK=$X/vendor-local/Vulkan-Headers/include || VK=/usr/include; }
 mkdir -p "$O"
 [ "$(uname -s)" = Darwin ] || LLVM_CONFIG=$LC sh "$A2/build.sh" --lib "$O" 2> "$O/air2nvvm-build.log"
-cf="-std=c11 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -D_GNU_SOURCE -I$VK -I$X/native/inproc -I$X/metal/core -I$X/metal/shader -I$A2"
+cf="-std=c11 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -D_GNU_SOURCE"; [ "$(uname -s)" != Darwin ] || cf="$cf -Wno-macro-redefined"; cf="$cf -I$VK -I$X/native/inproc -I$X/metal/core -I$X/metal/shader -I$A2"
 objs=
 for f in metal/shader/ws_pipelines.c metal/shader/nvg_shader.c metal/shader/nvg_shader_cache.c native/inproc/nvg_s3_pipeline.c \
          native/inproc/nvg_s3_keys.c native/inproc/nvg_s3_keycache.c native/inproc/nvg_s3_twin.c native/inproc/nvg_s3_tess.c native/inproc/nvg_s3_blob.c \
