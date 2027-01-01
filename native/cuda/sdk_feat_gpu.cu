@@ -75,10 +75,28 @@ __global__ void k_redux(const uint32_t *x, uint32_t *y, int n)   // warp reducti
     const uint32_t s = __reduce_add_sync(0xffffffff, v), m = __reduce_max_sync(0xffffffff, v); const int lo = __reduce_min_sync(0xffffffff, (int)v - 40000);
     if (i < n) y[i] = s + 3 * m + (uint32_t)lo;
 }
+// what nvcc gives and clang does not: compat/nvg_cuda_clang_fix.h and nvg_cuda_before.h write it. One bit of y for each thing that is right
+struct alignas(16) feat_pair { uint64_t a, b; };
+__global__ void k_given(feat_pair *p, uint32_t *u, float *f, uint32_t *y)
+{
+    uint32_t ok = 0; int b = 0;
+    auto is = [&](bool v) { ok |= (uint32_t)v << b++; };
+    is(__float_as_uint(nanf("")) == 0x7fc00000u && __double_as_longlong(nan("")) == 0x7ff8000000000000ll);
+    is(__nv_bswap32(u[0]) == 0x04030201u && __nv_bswap16((unsigned short)u[0]) == 0x0403u && __nv_bswap64(0x0102030405060708ull + u[1]) == 0x0807060504030201ull);
+    is(!__isGridConstant(u));
+    void *m = __nv_aligned_device_malloc(64, 256); is(m && !((uint64_t)m & 255)); free(m);
+    int *n = new int[4]; is(n != nullptr); delete[] n;
+    const feat_pair one = { 1, 2 }, two = { 3, 4 }; feat_pair r = atomicCAS(p, one, two); is(r.a == 1 && r.b == 2 && p->a == 3 && p->b == 4);
+    r = atomicCAS(p, one, one); is(r.a == 3 && r.b == 4 && p->a == 3); r = atomicExch(p, one); is(r.a == 3 && r.b == 4 && p->a == 1 && p->b == 2);
+    u[2] = 7; is(atomicAdd(&u[2], 3u) == 7 && atomicInc(&u[2], 10u) == 10 && atomicDec(&u[2], 5u) == 0 && u[2] == 5);
+    is(atomicCAS(&u[2], 5u, 9u) == 5 && atomicMax(&u[2], 12u) == 9 && atomicExch(&u[2], 1u) == 12 && u[2] == 1);
+    f[0] = 1.5f; is(atomicAdd(&f[0], 2.25f) == 1.5f && f[0] == 3.75f);
+    *y = ok;
+}
 static float pick_cpu(int k, float v) { switch (k) { case 0: return v + 1.0f; case 1: return v * 3.0f; case 2: return v - 5.0f; case 3: return v * v; case 4: return -v; case 5: return v + 0.5f; case 6: return v * 0.25f; default: return 0.0f; } }
 static uint32_t perm_cpu(uint32_t a, uint32_t b, uint32_t s) { uint64_t v = ((uint64_t)b << 32) | a; uint32_t r = 0; for (int k = 0; k < 4; k++) r |= (uint32_t)((v >> (8 * ((s >> (4 * k)) & 7))) & 0xff) << (8 * k); return r; }
 
-static const char *names[] = { "base", "args", "shared", "dp4a", "shfl", "half", "wait", "pdl", "switch", "bits", "redux", "trap" };
+static const char *names[] = { "base", "args", "shared", "dp4a", "shfl", "half", "wait", "pdl", "switch", "bits", "redux", "trap", "given" };
 int main(int argc, char **argv)
 {
     const int N = (int)(sizeof names / sizeof names[0]); const int n = 1 << 16; int t = -1, bad = 0;
@@ -113,6 +131,10 @@ int main(int argc, char **argv)
     if (t == 9) { k_bits<<<g, b>>>(da, dc, n); }
     if (t == 10) { k_redux<<<g, b>>>(da, dc, n); }
     if (t == 11) { printf("CUDA_FEAT trap: the kernel executes a trap on purpose; a launch failure and its kernel log lines are the result\n"); k_trap<<<g, b>>>(dx, dy, n, 1); }
+    if (t == 12) {
+        const uint64_t one[2] = { 1, 2 }; const uint32_t u[3] = { 0x01020304u, 0, 0 };
+        RT(cudaMemcpy(da, one, 16, cudaMemcpyHostToDevice)); RT(cudaMemcpy(db, u, 12, cudaMemcpyHostToDevice)); k_given<<<1, 1>>>((feat_pair *)da, db, dy, dc);
+    }
     RT(cudaGetLastError()); RT(cudaDeviceSynchronize());
     RT(cudaMemcpy(r.data(), dy, n * 4, cudaMemcpyDeviceToHost)); RT(cudaMemcpy(ri.data(), dc, n * 4, cudaMemcpyDeviceToHost));
     if (t == 0) for (int i = 0; i < n; i++) bad += r[i] != 2.0f * x[i] + 1.0f;
@@ -131,6 +153,7 @@ int main(int argc, char **argv)
     if (t == 9) for (int i = 0; i < n; i++) bad += ri[i] != perm_cpu(xi[i], xi[i] >> 3, 0x6420) + (uint32_t)__builtin_popcount(xi[i]) + (uint32_t)__builtin_clz(xi[i] | 1);
     if (t == 10) for (int i = 0; i < n; i += 32) { uint32_t sm = 0, mx = 0; int lo = 0x7fffffff; for (int k = 0; k < 32; k++) { const uint32_t v = xi[i + k] & 0xffff; sm += v; mx = v > mx ? v : mx; lo = (int)v - 40000 < lo ? (int)v - 40000 : lo; }
         for (int k = 0; k < 32; k++) bad += ri[i + k] != sm + 3 * mx + (uint32_t)lo; }
+    if (t == 12) for (int k = 0; k < 11; k++) if (!(ri[0] >> k & 1)) { bad++; printf("CUDA_FEAT given: number %d is not as with nvcc\n", k); }
     printf("CUDA_FEAT %s %s: %d wrong\n", bad ? "FAIL" : "PASS", g_name, bad);
     return bad != 0;
 }

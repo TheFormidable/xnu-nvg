@@ -359,7 +359,8 @@ if [ ${#srcs[@]} != 0 ] && [ $cuda = 1 ]; then
   [ $have_list = 1 ] || out+=(-U__CUDA_ARCH_LIST__ "-D__CUDA_ARCH_LIST__=$codes")
   # clang 20 and later would use their new offloading driver, which links device code with nvlink (NVIDIA ships none
   # for macOS) and packs no PTX: this is the pipeline every clang has, with the PTX next to the device code
-  out+=(--no-offload-new-driver -Wno-unknown-cuda-version -Wno-pass-failed -include "$top/nvg-compat/nvg_cuda_clang_fix.h")
+  out+=(--no-offload-new-driver -Wno-unknown-cuda-version -Wno-pass-failed)
+  out+=(-imacros "$top/nvg-compat/nvg_cuda_before.h" -include "$top/nvg-compat/nvg_cuda_clang_fix.h")   # see each
   for x in "${ptxas[@]}"; do out+=(-Xcuda-ptxas "$x"); done
   # The -O of an nvcc command is about the host's code: the device code is optimized with any of them and with none, unless
   # -G asks to debug it. clang has one level for the two, and none (a CMake project with no build type) is -O0

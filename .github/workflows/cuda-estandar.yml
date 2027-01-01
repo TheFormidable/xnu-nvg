@@ -97,6 +97,8 @@ jobs:
           $L nvcc uno.cu -o uno; $L ./uno
           printf '%s\n' '#include <cuda.h>' '#include <stdio.h>' 'int main(void) { int v = 0; cuDriverGetVersion(&v); printf("%d\n", v); return 0; }' > dos.c
           $L cc dos.c -I/usr/local/cuda/include -L/usr/local/cuda/lib -lcuda -o dos; $L ./dos; $L cc dos.c -I/usr/local/cuda/include -L/usr/local/lib -lcuda -o tres; $L ./tres
+          # a link line written for Linux: its names for what a Mac has elsewhere
+          $L nvcc -c uno.cu -o uno.o; $L c++ uno.o -L/usr/local/cuda/lib64 -lcudart -ldl -lrt -lpthread -lstdc++ -o cuatro; $L ./cuatro
           # what CMake does by itself with CUDA in a library, in a plug-in and in a program, before an engine takes half an hour to
           # get there: the library is found where it was built and, installed, next to the program
           mkdir libre; cd libre

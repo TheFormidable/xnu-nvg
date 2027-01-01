@@ -136,7 +136,7 @@ if [ $fmt = macho ] && [ -r "$S/include/cuda_runtime.h" ] && [ -r "$O/libnvfatbi
   [ ! -r "$O/libnvidia-ml.dylib" ] || program nvidia_smi.c nvidia-smi -lnvidia-ml
   printf '{\n  "cuda" : { "name" : "CUDA SDK", "version" : "12.9.79" }\n}\n' > "$S/version.json"
   echo "CUDA Version 12.9.79" > "$S/version.txt"
-  mkdir -p "$S/nvg-compat"; cp compat/math.h compat/nvg_cuda_clang_fix.h "$S/nvg-compat/"   # see the header
+  mkdir -p "$S/nvg-compat"; cp compat/math.h compat/nvg_cuda_before.h compat/nvg_cuda_clang_fix.h "$S/nvg-compat/"   # see each
   cp compat/nvg_cupti_cuda12.h "$S/include/"   # for programs that use CUPTI: see the header
   # the CUDA compiler of the tree (clang with what it needs here), nvcc's name for it, and the CMake toolchain file
   # that makes a CMake project use them: what tools/xnvg-cuda runs
@@ -148,16 +148,14 @@ if [ $fmt = macho ] && [ -r "$S/include/cuda_runtime.h" ] && [ -r "$O/libnvfatbi
   for a in cudadevrt culibos cusolver_lapack_static cusolver_metis_static metis_static nvrtc-builtins_static rt; do
     rm -f "$S/lib/lib$a.a"; ar rcs "$S/lib/lib$a.a" "$O/cuda-gen/empty.o" 2>/dev/null
   done
+  # and the C++ library of Linux (-lstdc++), which on a Mac is libc++
+  cp "$(xcrun --sdk macosx --show-sdk-path)/usr/lib/libc++.tbd" "$S/lib/libstdc++.tbd"
   K=$(printenv NVG_CUDA_CLANG || true)
   [ -n "$K" ] || for k in /usr/local/opt/llvm/bin/clang++ /opt/homebrew/opt/llvm/bin/clang++; do [ -x "$k" ] && { K=$k; break; }; done
   if [ -n "$K" ] && "$K" --print-targets 2>/dev/null | grep -q nvptx64; then
-    sdk=$(xcrun --sdk macosx --show-sdk-path)
-    # --no-offload-new-driver, as the tree's compiler passes it (tools/nvg-cuda-clang++): without it clang 20 and later
-    # pack no PTX, and these two would hold sm_90 code alone, which no newer card runs
-    "$K" -x cuda --cuda-path="$S" --cuda-gpu-arch=sm_90 --no-offload-new-driver -Wno-unknown-cuda-version -D_ALLOW_UNSUPPORTED_LIBCPP -Xclang -target-sdk-version=12.5 -std=c++17 -O2 -arch x86_64 -isysroot "$sdk" sdk_axpy_gpu.cu \
-      -L"$O" -lcudart -Wl,-rpath,"$O" -o "$O/sdk_axpy_gpu" && echo "CUDA_SDK BUILD PASS $S ($("$K" --version | head -1))"
-    "$K" -x cuda --cuda-path="$S" --cuda-gpu-arch=sm_90 --no-offload-new-driver -Wno-unknown-cuda-version -D_ALLOW_UNSUPPORTED_LIBCPP -Xclang -target-sdk-version=12.5 -std=c++17 -O3 -arch x86_64 -isysroot "$sdk" -include "$S/nvg-compat/nvg_cuda_clang_fix.h" sdk_feat_gpu.cu \
-      -L"$O" -lcudart -Wl,-rpath,"$O" -o "$O/sdk_feat_gpu" && echo "CUDA_SDK BUILD PASS sdk_feat_gpu"
+    for p in axpy feat; do   # as anybody compiles a program: what clang needs besides is the tree's nvcc's to say
+      NVG_CUDA_CLANG=$K "$S/bin/nvcc" -arch=sm_90 -std=c++17 -O2 sdk_${p}_gpu.cu -o "$O/sdk_${p}_gpu" && echo "CUDA_SDK BUILD PASS sdk_${p}_gpu ($("$K" --version | head -1))"
+    done
   else echo "CUDA_SDK SKIP compile test: no clang with the NVPTX target (brew install llvm, or NVG_CUDA_CLANG)"; fi
 else [ $fmt = macho ] && echo "CUDA_SDK SKIP: $S/include or the nvfatbin/nvptxcompiler/cudart dylibs are missing (tools/cuda-toolkit.sh DIR sdk)"; fi
 echo "CUDA_DYLIB BUILD PASS $O/$lib"

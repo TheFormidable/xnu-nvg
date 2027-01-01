@@ -41,7 +41,7 @@ git clone --depth 1 --branch claude/nvga-24H241 https://github.com/TheFormidable
 | `nvidia-smi` | En el PATH: la tabla, `-L`, `--query-gpu=…`, `--query-compute-apps=…`, `-l` |
 | CMake | `enable_language(CUDA)`, `find_package(CUDAToolkit)` y sus nombres (`CUDA::cudart`, `CUDA::cublas`, `CUDA::nvml`…), sin decirle nada. También el antiguo `find_package(CUDA)`, que usan OpenCV y otros proyectos con años |
 | ccache y sccache | Guardan también lo compilado con CUDA. llama.cpp los usa él solo si los encuentra |
-| El enlazador | `-lcuda`, `-lcudart`, `-lcublas`… en `/usr/local/cuda/lib` y en `/usr/local/lib` |
+| El enlazador | `-lcuda`, `-lcudart`, `-lcublas`… en `/usr/local/cuda/lib` y en `/usr/local/lib`. Con la primera, también los nombres de Linux que acompañan a CUDA: `-lrt` (en un Mac no hace falta) y `-lstdc++` (es libc++) |
 | Al ejecutarse, lo que se enlazó | Cada librería lleva escrito su sitio (`/usr/local/cuda/lib/libcudart.12.dylib`): sin `rpath` ni `DYLD_LIBRARY_PATH` |
 | Al ejecutarse, con `dlopen` | `/usr/local/cuda/lib/libcuda.dylib`. Es la ruta que ya miran en un Mac, por ejemplo, Blender y Numba |
 | Por su nombre de Linux | `libcuda.so.1` y `libnvidia-ml.so.1`, desde cualquier programa que use CUDA; y con su ruta, todas (`/usr/local/cuda/lib/libcublas.so.12`) |
@@ -211,7 +211,7 @@ Esto no lo puede resolver el driver, porque está en el código de cada motor:
 
 | Qué | Qué hacer |
 | --- | --- |
-| `linux/*.h`, `/proc`, `/sys`, `/dev/nvidia*`, *huge pages*, `-lrt` | Una rama para macOS. Lo que las librerías de NVIDIA piden a Linux por dentro ya lo atiende el driver |
+| `linux/*.h`, `/proc`, `/sys`, `/dev/nvidia*`, *huge pages* | Una rama para macOS. Lo que las librerías de NVIDIA piden a Linux por dentro ya lo atiende el driver |
 | «Mac = Metal»: `if(APPLE)`, `platform == "darwin"` | Que mande la opción de CUDA, o preguntar a `nvidia-smi` |
 | Metal y CUDA a la vez | Los dos pueden estar en un programa, pero son la misma tarjeta: no cuentes dos. En llama.cpp, `-DGGML_METAL=OFF` al compilar |
 | La biblioteca de C++ de macOS (libc++) no es la de GCC | `std::jthread` pide Xcode 26; no hay `std::atomic<std::shared_ptr>`; los números al azar salen en otro orden |
@@ -274,6 +274,7 @@ Cinco motores corren ya con este CUDA en un Mac Intel. Aquí está todo lo que h
 | Nada que se pudiera hacer: no compilaba | Los que usan el `find_package(CUDA)` antiguo de CMake | Nuestro `nvcc` estaba suelto en `/usr/local/bin`, no quitaba las comillas de las opciones y no hacía la lista de archivos como el de NVIDIA | Resuelto (1-ene-2027) |
 | Volver a compilar todo cada vez, aunque hubiera ccache | llama.cpp y cualquiera con ccache | Nuestro `nvcc` no escribía en un archivo el texto que ccache le pide | Resuelto (1-ene-2027) |
 | Apagar Metal porque, con Metal y CUDA en el mismo programa, se cerraba al abrir | llama.cpp | El compilador de NVIDIA se caía con 20 de los núcleos que llama.cpp trae para Metal, tal como se los daba nuestro driver de Metal | Resuelto en el próximo paquete del driver: en la tarjeta, con los dos dentro, abre y va a 54,2 t/s (31-dic-2026) |
+| Nada que se pudiera hacer: un archivo no compilaba (`nanf`) | CTranslate2 | clang no trae 33 de las formas de función que `nvcc` da a la tarjeta | Resuelto (1-ene-2027): están todas menos [una](CUDA-COMPILADOR.md#en-el-código), y una prueba las revisa |
 | Dar la forma del grupo al lanzar, en vez de con `__cluster_dims__` | Basalt | clang no la lleva al código de tarjeta | **Pendiente** |
 | Las llamadas de CUDA 13 con su forma de CUDA 12 (`cudaMemcpyBatchAsync`, `cudaGraphAddNode`) | Basalt | El toolkit es el 12.9 | **Pendiente** |
 | `%%globaltimer` en vez de `%globaltimer`, y variables normales en vez de `constexpr` en un `asm` | Basalt | clang es más estricto que `nvcc` | **Pendiente**. Escrito así vale en los dos |

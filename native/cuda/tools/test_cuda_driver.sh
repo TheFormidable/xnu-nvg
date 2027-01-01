@@ -418,6 +418,7 @@ t "macOS: the SDK's libc++, behind our math.h and clang's CUDA wrappers" seq_ -n
 t "macOS: the SDK" seq_ -isysroot "$SDK"
 t "macOS: CUDA's version, not the SDK's, picks the launch ABI" seq_ -Xclang -target-sdk-version=12.5
 t "macOS: the clang < 21 fix is included" seq_ -include "$S/nvg-compat/nvg_cuda_clang_fix.h"
+t "macOS: and the macros that go before clang's own CUDA header" seq_ -imacros "$S/nvg-compat/nvg_cuda_before.h"
 t "macOS: libc++ is allowed and the toolkit's version is not warned about" eval 'has -D_ALLOW_UNSUPPORTED_LIBCPP && has -Wno-unknown-cuda-version'
 t "a loop the optimizer could not unroll is not a warning, as with nvcc (it would be an error with -Werror)" has -Wno-pass-failed
 t "compiling adds nothing for the linker" no grep -q -- '-Wl,\|^-L' "$T/argv"

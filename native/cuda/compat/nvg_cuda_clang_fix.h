@@ -53,6 +53,8 @@ extern "C" __attribute__((device)) inline __attribute__((always_inline)) float _
  * is a fence and an acquire (a relaxed store), and on a card with no clusters a cluster is the whole device. LLVM's NVPTX
  * backend writes the orders of every one of them in 23; in 20 it does not, so there they stay unknown and do not compile. */
 #if defined(__clang__) && defined(__CUDA__) && __clang_major__ >= 23
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Watomic-alignment"   // said of every 16-byte one: the card has them, from sm_90 on
 enum { __NV_ATOMIC_RELAXED, __NV_ATOMIC_CONSUME, __NV_ATOMIC_ACQUIRE, __NV_ATOMIC_RELEASE, __NV_ATOMIC_ACQ_REL, __NV_ATOMIC_SEQ_CST };   // clang's __ATOMIC_*
 enum { __NV_THREAD_SCOPE_THREAD, __NV_THREAD_SCOPE_BLOCK, __NV_THREAD_SCOPE_CLUSTER, __NV_THREAD_SCOPE_DEVICE, __NV_THREAD_SCOPE_SYSTEM };
 #define NVG_AT_ static __attribute__((host)) __attribute__((device)) inline __attribute__((always_inline))
@@ -113,6 +115,58 @@ template <class T> NVG_AT_ bool __nv_atomic_compare_exchange(T *p, T *e, T *d, b
 #undef NVG_V_
 #undef NVG_S_
 #undef NVG_AT_
+#pragma clang diagnostic pop
+#endif
+
+/* What nvcc gives a kernel and clang does not. tools/test_device_api.py tries every function the toolkit declares. */
+#if defined(__clang__) && defined(__CUDA__) && defined(__CUDA_RUNTIME_H__)
+#include <new>   /* new and delete: nvcc needs no header for them */
+#define NVG_D_ static __attribute__((device)) inline __attribute__((always_inline))
+#define NVG_C_ extern "C" __attribute__((device)) inline __attribute__((always_inline))
+NVG_D_ double nan(const char *) { return __builtin_nan(""); }   /* clang declares these two and never writes them */
+NVG_D_ float nanf(const char *) { return __builtin_nanf(""); }
+NVG_C_ unsigned short __nv_bswap16_impl(unsigned short v) { return __builtin_bswap16(v); }
+NVG_C_ unsigned __nv_bswap32_impl(unsigned v) { return __builtin_bswap32(v); }
+NVG_C_ unsigned long long __nv_bswap64_impl(unsigned long long v) { return __builtin_bswap64(v); }
+NVG_C_ unsigned __nv_isGridConstant_impl(const void *p) {
+  unsigned r = 0;
+  asm("{ .reg .pred q; isspacep.param q, %1; selp.b32 %0, 1, 0, q; }" : "=r"(r) : "l"(p));
+  return r;
+}
+extern "C" __attribute__((device)) void *__cuda_syscall_aligned_malloc(__SIZE_TYPE__ size, __SIZE_TYPE__ align);
+NVG_D_ void *__nv_aligned_device_malloc(__SIZE_TYPE__ size, __SIZE_TYPE__ align) { return __cuda_syscall_aligned_malloc(size, align); }
+
+/* atomicCAS and atomicExch of 16 bytes, from sm_90 on */
+#if __clang_major__ >= 23 && (!defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 900)
+template <class T, bool = sizeof(T) == 16 && __is_trivially_copyable(T)> struct __nvg_16 {};
+template <class T> struct __nvg_16<T, true> { typedef T type; };
+#define NVG_16_(name, scope) \
+  template <class T> NVG_D_ typename __nvg_16<T>::type atomicCAS##name(T *p, T e, T v) { \
+    __nv_atomic_compare_exchange(p, &e, &v, false, __NV_ATOMIC_RELAXED, __NV_ATOMIC_RELAXED, __NV_THREAD_SCOPE_##scope); return e; } \
+  template <class T> NVG_D_ typename __nvg_16<T>::type atomicExch##name(T *p, T v) { \
+    T r; __nv_atomic_exchange(p, &v, &r, __NV_ATOMIC_RELAXED, __NV_THREAD_SCOPE_##scope); return r; }
+NVG_16_(, DEVICE) NVG_16_(_block, BLOCK) NVG_16_(_system, SYSTEM)
+#undef NVG_16_
+#endif
+
+/* two floats in one instruction, from sm_100 on */
+#if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 1000
+#define NVG_F2_(name, op, params, in, ...) NVG_D_ float2 name params { \
+  long long r = 0; \
+  if (__nvvm_reflect("__CUDA_FTZ")) asm(op ".ftz.f32x2 %0, " in ";" : "=l"(r) : __VA_ARGS__); else asm(op ".f32x2 %0, " in ";" : "=l"(r) : __VA_ARGS__); \
+  return __builtin_bit_cast(float2, r); }
+#define NVG_L_(x) "l"(__builtin_bit_cast(long long, x))
+#define NVG_R_(r, ptx) \
+  NVG_F2_(__fadd2_##r, "add." ptx, (float2 a, float2 b), "%1, %2", NVG_L_(a), NVG_L_(b)) \
+  NVG_F2_(__fmul2_##r, "mul." ptx, (float2 a, float2 b), "%1, %2", NVG_L_(a), NVG_L_(b)) \
+  NVG_F2_(__ffma2_##r, "fma." ptx, (float2 a, float2 b, float2 c), "%1, %2, %3", NVG_L_(a), NVG_L_(b), NVG_L_(c))
+NVG_R_(rn, "rn") NVG_R_(rz, "rz") NVG_R_(ru, "rp") NVG_R_(rd, "rm")
+#undef NVG_R_
+#undef NVG_L_
+#undef NVG_F2_
+#endif
+#undef NVG_C_
+#undef NVG_D_
 #endif
 
 /* __cluster_dims__(x, y, z) on a kernel: no clang this toolkit has been used with carries it to the device code.

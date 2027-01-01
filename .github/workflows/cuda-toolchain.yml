@@ -55,6 +55,8 @@ jobs:
         run: bash native/cuda/tools/test_fast_math.sh
       - name: El código de tarjeta, optimizado, y las funciones atómicas de nvcc
         run: bash native/cuda/tools/test_device_code.sh
+      - name: Las funciones que NVIDIA da a la tarjeta, una por una
+        run: native/cuda/tools/test_device_api.py
       - name: El ejemplo sin tarjeta (informativo, debe decir REFUSED y terminar)
         continue-on-error: true
         run: |
