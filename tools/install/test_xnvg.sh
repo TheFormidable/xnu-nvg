@@ -37,12 +37,14 @@ out=$(FAKE_ARCH=arm64 comp); chk "rechaza arm64" "no es x86_64"
 out=$(FAKE_GPUS=82280000 comp); chk "RTX 4060: se admite como no verificada" "RTX 4060 (0x2882): no verificada"
 out=$(FAKE_GPUS=82280000 comp); chk "RTX 4060: y sigue" "^SI$"
 out=$(FAKE_GPUS=84130000 comp); chk "rechaza lo que 620.85.02 no lleva" "0x1384: el driver de NVIDIA 620.85.02 no la admite"
-gpu() { X=$X G=$1 bash -c 'f=$(sed -n "/^gpu_nombre() /p;/^gpu_serie50() /p;/^gpu_arquitectura() /p;/^VOLVER_NEGRO=/p;/^acepta_gpu() {/,/^}/p" "$0"); eval "$f"; nvidia_gpus() { echo $G; }; persona() { echo root; }; aviso() { echo "$*"; }; acepta_gpu && echo SIGUE' "$X/tools/xnvg" </dev/null 2>&1; }
+gpu() { X=$X G=$1 bash -c 'f=$(sed -n "/^gpu_nombre() /p;/^gpu_serie50() /p;/^gpu_arquitectura() /p;/^VOLVER_NEGRO=/p;/^acepta_gpu() {/,/^}/p" "$0"); eval "$f"; nvidia_gpus() { echo "$G"; }; persona() { echo root; }; aviso() { echo "$*"; }; acepta_gpu && echo SIGUE' "$X/tools/xnvg" </dev/null 2>&1; }
 out=$(gpu 2d83); chk "aceptar: la 5050 no pregunta" "^SIGUE$"
 out=$(gpu 2882); chk "aceptar: fuera de la serie 50 sin respuesta no sigue" "sin aceptar"
 out=$(XNVG_SIN_VERIFICAR=si gpu 2882); chk "aceptar: con XNVG_SIN_VERIFICAR=si sigue" "^SIGUE$"
 out=$(FAKE_GPUS= comp); chk "rechaza sin NVIDIA" "no hay ninguna tarjeta"
-out=$(FAKE_GPUS="832d0000 852b0000" comp); chk "rechaza dos GPU" "hay 2 tarjetas"
+out=$(FAKE_GPUS="832d0000 852b0000" comp); chk "dos GPU: avisa" "AVISO hay 2 tarjetas"; chk "dos GPU: y sigue" "^SI$"
+out=$(gpu "2d83
+2b85"); chk "dos GPU: pregunta" "sin aceptar"
 out=$(FAKE_PROTO=SATA comp); chk "OpenCore en disco interno se admite" "^SI$"
 out=$(PATH=$F:/usr/bin:/bin bash -c 'f=$(sed -n "/^marcar_efi() {/,/^}/p" "$0"); eval "$f"; marcar_efi /x; echo "I=${NVG_K1_INTERNO:-no}"' "$X/tools/xnvg"); chk "USB: no marca interno" "^I=no$"
 out=$(FAKE_PROTO=SATA PATH=$F:/usr/bin:/bin bash -c 'f=$(sed -n "/^marcar_efi() {/,/^}/p" "$0"); eval "$f"; marcar_efi /x; echo "I=${NVG_K1_INTERNO:-no}"' "$X/tools/xnvg"); chk "disco: marca interno" "^I=1$"

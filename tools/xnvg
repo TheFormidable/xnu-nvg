@@ -105,9 +105,10 @@ gpu_serie50() { [ $((16#$1)) -ge $((16#2B80)) ] && [ $((16#$1)) -le $((16#2FFF))
 gpu_arquitectura() { case "$1" in 1e*|1f*|21*) echo Turing;; 20*|22*|24*|25*) echo Ampere;; 23*) echo Hopper;; 26*|27*|28*) echo Ada;; *) echo Blackwell;; esac; }
 VOLVER_NEGRO="Si la pantalla queda en negro o se cuelga: arranca sin el driver (F12 y el disco interno; si OpenCore está en el disco interno, tras dos arranques fallidos el driver se aparta solo) y ejecuta: xnvg informe"
 acepta_gpu() { # outside the RTX 50 series: an explicit yes, on a terminal or in a window (the .pkg)
-  local g n; g=$(nvidia_gpus); [ -n "$g" ] && gpu_serie50 "$g" && return 0
+  local g n; g=$(nvidia_gpus); case "$g" in ""|*[!0-9a-f]*) ;; *) ! gpu_serie50 "$g" || return 0;; esac   # none seen or several: asked too
   [ "${XNVG_SIN_VERIFICAR:-}" != si ] || return 0
-  if [ -n "$g" ]; then n="$(gpu_nombre "$g") ($(gpu_arquitectura "$g"))"; else n="La tarjeta NVIDIA, ahora oculta por -wegnoegpu,"; fi
+  if [ "$(printf '%s' "$g" | grep -c .)" -gt 1 ]; then n="Más de una tarjeta NVIDIA: puede fallar al arrancar, ten otra forma de arrancar. La combinación"
+  elif [ -n "$g" ]; then n="$(gpu_nombre "$g") ($(gpu_arquitectura "$g"))"; else n="La tarjeta NVIDIA, ahora oculta por -wegnoegpu,"; fi
   local t; t="$n NO ESTÁ VERIFICADA con xnu-nvg. Puede que no funcione. $VOLVER_NEGRO"
   if [ -t 0 ]; then
     printf '%s\n' "$t"; local r; read -r -p "Escribe probar para instalar igualmente: " r; [ "$r" = probar ] && return 0
@@ -239,7 +240,7 @@ efi_revisar() { # CONFIG: boot-args and OpenCore settings that keep the driver f
   return 0
 }
 compatible() { # [usb]: every reason why this Mac is not supported, one line each; "usb" also checks the OpenCore stick
-  local bad=0 g n b PB=${XNVG_PLISTBUDDY:-/usr/libexec/PlistBuddy}
+  local bad=0 g n b x PB=${XNVG_PLISTBUDDY:-/usr/libexec/PlistBuddy}
   no() { echo "${R}NO COMPATIBLE${N} $*"; bad=1; }
   [ "$(uname -m)" = x86_64 ] || no "este Mac no es x86_64"
   b=$(sw_vers -buildVersion); # any macOS 15 or 26 may be tried: at boot the driver compares the system's real class layout and stays out if it differs
@@ -248,7 +249,9 @@ compatible() { # [usb]: every reason why this Mac is not supported, one line eac
   g=$(nvidia_gpus); n=$(printf '%s' "$g" | grep -c .)
   if [ "$n" = 0 ] && sysctl -n kern.bootargs 2>/dev/null | grep -q -- '-wegnoegpu'; then echo "${A}AVISO${N} tarjeta oculta por -wegnoegpu en este arranque: la instalación lo quita"
   elif [ "$n" = 0 ]; then no "no hay ninguna tarjeta NVIDIA"
-  elif [ "$n" != 1 ]; then no "hay $n tarjetas NVIDIA: solo está probado con una"
+  elif [ "$n" != 1 ]; then
+    for x in $g; do [ -n "$(gpu_nombre "$x")" ] || no "GPU NVIDIA 0x$x: el driver de NVIDIA 620.85.02 no la admite"; done
+    echo "${A}AVISO${N} hay $n tarjetas NVIDIA: no está probado con más de una y puede fallar al arrancar. Ten otra forma de arrancar. $VOLVER_NEGRO"
   elif [ -z "$(gpu_nombre "$g")" ]; then no "GPU NVIDIA 0x$g: el driver de NVIDIA 620.85.02 no la admite"
   elif [ "$g" != 2d83 ]; then echo "${A}AVISO${N} $(gpu_nombre "$g") (0x$g): no verificada (probado en RTX 5050). $VOLVER_NEGRO"
   fi
