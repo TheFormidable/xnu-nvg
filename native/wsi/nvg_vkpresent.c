@@ -13,6 +13,7 @@
 #include <pthread.h>
 #include <stdio.h>
 #include <string.h>
+#include "../nvg_note.h"   /* this runs inside a game: what fails goes to the system's log, not to the game's output */
 
 #define EXPORT __attribute__((visibility("default")))
 static PFN_vkGetInstanceProcAddr nv_gipa;
@@ -31,14 +32,14 @@ static void load(void)
     /* the same file nvg_vkapps opens, so both share one runtime */
     void *h = path[0] ? dlopen(path, RTLD_NOW | RTLD_LOCAL) : NULL;
     if (!h) h = dlopen("/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/libnvg_vulkan.dylib", RTLD_NOW | RTLD_LOCAL);
-    if (!h) { fprintf(stderr, "NVG_VKPRESENT: no libnvg_vulkan.dylib: %s\n", dlerror()); return; }
+    if (!h) { fprintf(stderr, "NVG_VKPRESENT_FAILED: no libnvg_vulkan.dylib: %s\n", dlerror()); return; }
     void *(*open_)(const char *) = (void *(*)(const char *))dlsym(h, "nvg_backend_guest_dlopen_v1");
     void *(*sym)(void *, const char *) = (void *(*)(void *, const char *))dlsym(h, "nvg_backend_guest_dlsym_v1");
     const char *(*err)(void) = (const char *(*)(void))dlsym(h, "nvg_backend_guest_dlerror_v1");
     void *m = open_ && sym ? open_("libnvidia-present.so." NVG_DRIVER) : NULL;
     if (!m) {
         const char *e = err ? err() : NULL;
-        fprintf(stderr, "NVG_VKPRESENT: libnvidia-present.so." NVG_DRIVER " not loaded: %s\n", e ? e : "no runtime support");
+        fprintf(stderr, "NVG_VKPRESENT_FAILED: libnvidia-present.so." NVG_DRIVER " not loaded: %s\n", e ? e : "no runtime support");
         return;
     }
     nv_gipa = (PFN_vkGetInstanceProcAddr)sym(m, "vk_nvpGetInstanceProcAddr");
