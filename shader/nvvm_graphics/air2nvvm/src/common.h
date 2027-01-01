@@ -646,6 +646,8 @@ void cvtHalf(Ctx &X, Function *F);
 void scalarizeReductions(Function *F);
 void expandRounding(Function &F);
 void gepAggregateAllocas(Function *F);
+void indexFromOwnType(Function *F);
+void oneStepAddresses(Function *F);
 Constant *insertAt(Constant *agg, uint64_t off, Constant *v, const DataLayout &DL);
 void retarget(Value *old, Value *nw);
 void retypePayload(GlobalVariable *g);

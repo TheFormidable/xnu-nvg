@@ -115,6 +115,84 @@ void gepAggregateAllocas(Function *F) {
   }
 }
 
+// How many zeros lead from aggregate t down to its first member of type s, one per level; 0 when t does not begin with an s.
+static unsigned zerosToFirst(Type *t, Type *s) {
+  for (unsigned n = 1; t && t->isAggregateType(); ++n) {
+    if (auto *st = dyn_cast<StructType>(t)) t = st->getNumElements() ? st->getElementType(0) : nullptr;
+    else t = t->getArrayElementType();
+    if (t == s) return n;
+  }
+  return 0;
+}
+
+// The same optimizer faults too (gpucomp+0x176d25c in r620) on a variable index written from a struct that is not what
+// its pointer points to, only what that begins with. Inlining a function that takes `thread T &` over `T a[n]` leaves
+// exactly that, `getelementptr %T, ptr %a, 0, 0, %i` on `alloca [n x %T]`, and constant tables have it too. 20 of the
+// kernels llama.cpp ships for Metal; reduced in fixtures/metal-src/address_forms.ll (constantTable, localArray). The same
+// address written from the type its pointer has compiles, so that is how it is written; as bytes where that type does not
+// begin with the struct.
+void indexFromOwnType(Function *F) {
+  for (Instruction &I : make_early_inc_range(instructions(F))) {
+    auto *g = dyn_cast<GetElementPtrInst>(&I);
+    if (!g || !g->getSourceElementType()->isStructTy() || g->hasAllConstantIndices()) continue;
+    auto *first = dyn_cast<ConstantInt>(g->getOperand(1));
+    if (!first || !first->isZero()) continue;
+    Value *p = g->getPointerOperand();   // behind the ones that do not move it: the optimizer looks through them
+    for (auto *z = dyn_cast<GEPOperator>(p); z && z->hasAllZeroIndices(); z = dyn_cast<GEPOperator>(p)) p = z->getPointerOperand();
+    const Value *root = getUnderlyingObject(p);
+    if (!isa<AllocaInst>(root) && !isa<GlobalVariable>(root)) continue;
+    Type *t = nullptr;
+    if (auto *a = dyn_cast<AllocaInst>(p)) t = a->getAllocatedType();
+    else if (auto *v = dyn_cast<GlobalVariable>(p)) t = v->getValueType();
+    else if (auto *q = dyn_cast<GEPOperator>(p)) t = q->getResultElementType();
+    if (!t || t == g->getSourceElementType()) continue;
+    IRBuilder<> B(g);
+    Value *r;
+    if (unsigned n = zerosToFirst(t, g->getSourceElementType())) {
+      SmallVector<Value *, 8> idx(n + 1, B.getInt32(0));
+      idx.append(g->idx_begin() + 1, g->idx_end());
+      r = B.CreateGEP(t, p, idx, "", g->isInBounds());
+    } else r = B.CreateGEP(B.getInt8Ty(), p, emitGEPOffset(&B, F->getParent()->getDataLayout(), g), "", g->isInBounds());
+    r->takeName(g);
+    g->replaceAllUsesWith(r);
+    g->eraseFromParent();
+  }
+}
+
+// And it never ends (r620, seen past 170 s) on an address taken in two steps with a variable index in each, `%p = &b->q[i]`
+// then `p + j` with i and j the sign and zero extension of one counter, in a loop that carries what it loads
+// (kernel_mul_mv_ext_q2_K_f32 in llama.cpp; fixtures/metal-src/address_forms.ll, twoIndices). The same address in one step
+// compiles at once, so an access whose way to it has more than one variable index gets it in bytes from the start.
+void oneStepAddresses(Function *F) {
+  const DataLayout &DL = F->getParent()->getDataLayout();
+  std::vector<GetElementPtrInst *> all;
+  for (Instruction &I : instructions(F)) if (auto *g = dyn_cast<GetElementPtrInst>(&I)) all.push_back(g);
+  for (GetElementPtrInst *g : all) {
+    if (g->hasAllConstantIndices() || g->getType()->isVectorTy()) continue;
+    SmallVector<GEPOperator *, 4> way;   // from g back to where the address starts
+    unsigned variable = 0;
+    bool inBounds = true;
+    Value *p = g;
+    for (auto *q = dyn_cast<GEPOperator>(p); q; q = dyn_cast<GEPOperator>(p)) {
+      way.push_back(q);
+      variable += !q->hasAllConstantIndices();
+      inBounds &= q->isInBounds();
+      p = q->getPointerOperand();
+    }
+    if (variable < 2) continue;
+    IRBuilder<> B(g);
+    Value *off = nullptr;
+    for (GEPOperator *q : reverse(way)) {
+      Value *o = emitGEPOffset(&B, DL, q);
+      off = off ? B.CreateAdd(off, o) : o;
+    }
+    Value *r = B.CreateGEP(B.getInt8Ty(), p, off, "", inBounds);
+    r->takeName(g);
+    g->replaceAllUsesWith(r);
+  }
+  for (GetElementPtrInst *g : reverse(all)) if (g->use_empty()) g->eraseFromParent();
+}
+
 // agg with v written at byte offset off (a static initializer storing one field of a struct global); NULL when v does
 // not land on one element exactly
 Constant *insertAt(Constant *agg, uint64_t off, Constant *v, const DataLayout &DL) {

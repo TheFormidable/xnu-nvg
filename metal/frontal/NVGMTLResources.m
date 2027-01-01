@@ -548,8 +548,11 @@ static void NVGMTLPretranslate(NVGMTLLibrary *lib, NVGMTLDevice *device);
  * it is in the library (no function constants, no stage-in, no threadgroup lengths), 32x1x1 threads (make()). The stage
  * lands in the pipeline cache; when the app asks for the same pipeline it waits for the compile lock and finds it there
  * (a kernel being compiled in the background is never compiled twice). The app's own compiles go first: after each kernel
- * the lock is left free for a moment. A kernel the translator or the compiler refuses is skipped in silence (it may need
- * function constants; the app's pipeline says why). Off with /Users/Shared/xnu-nvg/live/NVG_PRETRANSLATE=0. */
+ * the lock is left free for a moment. A kernel the translator or the compiler refuses is skipped in silence. A kernel
+ * that reads function constants is not made at all: without their values it is not what the app will run, and some of
+ * those variants take NVIDIA's compiler down with the app, which never asked for them (llama.cpp's ggml kernels, 1-ene:
+ * SIGSEGV in libnvidia-gpucomp while its libraries were still loading). Off with
+ * /Users/Shared/xnu-nvg/live/NVG_PRETRANSLATE=0. */
 static void NVGMTLPretranslate(NVGMTLLibrary *lib, NVGMTLDevice *device)
 {
     static struct nvg_live live;
@@ -573,10 +576,11 @@ static void NVGMTLPretranslate(NVGMTLLibrary *lib, NVGMTLDevice *device)
         struct nvg_mtlb m;
         const char *why = NULL;
         if (nvg_mtlb_parse(data.bytes, data.length, &m, &why)) return;
-        unsigned done = 0;
+        unsigned done = 0, skipped = 0;
         for (NSString *name in kernels) {
             const struct nvg_mtlb_function *f = nvg_mtlb_find(&m, name.UTF8String);
             if (!f) continue;
+            if (air2nvvm_function_constant_count(f->air, f->air_size) != 0) { skipped++; continue; }   /* or unreadable */
             struct nvg_shader_fn fn = { f->air, f->air_size, f->name, { 32, 1, 1 }, 0, NULL };
             struct nvg_shader_stage k;
             memset(&k, 0, sizeof k);
@@ -588,8 +592,8 @@ static void NVGMTLPretranslate(NVGMTLLibrary *lib, NVGMTLDevice *device)
             usleep(1000);
         }
         nvg_mtlb_free(&m);
-        NVGMTLLog("pretranslate: %u of %lu kernels of a new library ready in %.0f ms", done, (unsigned long)kernels.count,
-                  (double)(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - t0) / 1e6);
+        NVGMTLLog("pretranslate: %u of %lu kernels of a new library ready (%u with function constants left to the app) in %.0f ms",
+                  done, (unsigned long)kernels.count, skipped, (double)(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - t0) / 1e6);
         (void)keep;
     });
 }

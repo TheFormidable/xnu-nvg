@@ -252,6 +252,27 @@ extern "C" char *air2nvvm_visible_reflection(const void *air, size_t air_len, co
   }
 }
 
+// the function constants the AIR reads (air2nvvm_api.h): those of air.function_constants with a load
+extern "C" int air2nvvm_function_constant_count(const void *air, size_t air_len) {
+  if (!air || !air_len) return -1;
+  try {
+    LLVMContext C;
+    Io io; io.data = (const char *)air; io.len = air_len;
+    std::unique_ptr<Module> M = loadModule("air", "function constants", C, &io);
+    int n = 0;
+    if (NamedMDNode *fcs = M->getNamedMetadata("air.function_constants"))
+      for (MDNode *e : fcs->operands()) {
+        auto *vm = e && e->getNumOperands() ? dyn_cast_or_null<ValueAsMetadata>(e->getOperand(0)) : nullptr;
+        auto *g = vm ? dyn_cast<GlobalVariable>(vm->getValue()) : nullptr;
+        if (!g) continue;
+        for (User *u : g->users()) if (isa<LoadInst>(u)) { n++; break; }
+      }
+    return n;
+  } catch (Fail &) {
+    return -1;
+  }
+}
+
 // MTLFunction vertexAttributes / stageInputAttributes (air2nvvm_api.h): the [[attribute(n)]] inputs of the function's
 // entry in !air.vertex / !air.kernel, in declaration order
 extern "C" char *air2nvvm_vertex_attributes(const void *air, size_t air_len, const char *name) {

@@ -145,6 +145,8 @@ void Translation::lowerMemory() {
   }
 
   gepAggregateAllocas(entry);
+  indexFromOwnType(entry);
+  oneStepAddresses(entry);
   scalarizeReductions(entry);
   cvtHalf(X, entry);
 }

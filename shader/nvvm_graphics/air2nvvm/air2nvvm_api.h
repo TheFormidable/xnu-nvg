@@ -84,6 +84,10 @@ char *air2nvvm_visible_reflection(const void *air, size_t air_len, const char *n
  * control point field (isPatchControlPointData). Other functions, or no such inputs: []. */
 char *air2nvvm_vertex_attributes(const void *air, size_t air_len, const char *name);
 
+/* How many function constants (air.function_constants) the AIR declares and reads: what a pipeline of it needs
+ * values for before it is what the app will run. 0 when none; -1 when the AIR cannot be read. */
+int air2nvvm_function_constant_count(const void *air, size_t air_len);
+
 /* MTLLinkedFunctions' functions / privateFunctions: the definitions in mods[0..n) (each a function's AIR, any form
  * air2nvvm_translate reads) that the module defining `entry` calls are linked into it (LLVM Linker, only what is
  * needed; their stage metadata is dropped). *out: the linked module as bitcode, malloc'd (the caller frees it), to
