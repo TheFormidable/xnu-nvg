@@ -370,7 +370,10 @@ informe() { # one file for a bug report, without serial numbers, user name, mach
     sec instalado; cat "$ST"
     local f; f=$(ls -t "$S"/instalar-*.log 2>/dev/null | head -1); [ -z "$f" ] || { sec "ultima instalacion"; tail -n 80 "$f"; }
     sec "audio HDMI"; tail -n 20 /Library/Logs/xnvg-audio.log
-    sec "registro del driver (30 min)"; log show --last 30m --style compact --predicate 'eventMessage CONTAINS "NVRM" OR eventMessage CONTAINS "xnvg" OR eventMessage CONTAINS "NVGMetal"' | tail -n 400
+    local p='eventMessage CONTAINS "NVRM" OR eventMessage CONTAINS "xnvg" OR eventMessage CONTAINS "NVGMetal" OR eventMessage CONTAINS "NVGA"'
+    sec "disposicion de la familia (NVGA)"; ioreg -rw0 -d 1 -c IOPCIDevice | grep nvga-layout
+    sec "registro del driver desde el arranque"; log show --last boot --style compact --predicate "$p" | awk 'NR <= 300 { print; next } { t[NR % 400] = $0 } END { s = NR - 399; if (s < 301) s = 301; for (i = s; i <= NR; i++) print t[i % 400] }'
+    sec "registro del driver (30 min)"; log show --last 30m --style compact --predicate "$p" | tail -n 400
     sec "caidas y panicos (7 dias)"
     find /Library/Logs/DiagnosticReports "$UH/Library/Logs/DiagnosticReports" -maxdepth 1 -type f -mtime -7 \( -name '*.panic' -o -name 'WindowServer*' -o -name 'Kernel*' \) 2>/dev/null |
       head -n 4 | while IFS= read -r f; do sec "$(basename "$f")"; head -n 150 "$f"; done
