@@ -450,16 +450,16 @@ IOReturn XnuNvgRM::setPowerState(unsigned long ordinal, IOService *)
 
 /* D-K43, as the reference driver's NVRM boot hold: the service stays busy from start until the worker ends, so WindowServer's
  * IOKitWaitQuiet returns only once the RM has the GPU (BAR1 moved and settled, RM initialised) and never builds its
- * GPU while the card is being moved underneath it. A cap (xnvgholdcap=<s>, 20..600, default 60) lets go of a stuck
+ * GPU while the card is being moved underneath it. A cap (xnvgholdcap=<s>, 20..600, default 70: Turing settles for 10 s) lets go of a stuck
  * worker; xnvghold=0 turns the hold off. Released once, whichever comes first. */
 void XnuNvgRM::holdBoot()
 {
     int off = 1;
     if (PE_parse_boot_argn("xnvghold", &off, sizeof off) && off == 0)
         return;
-    unsigned cap = 60;
+    unsigned cap = 70;
     if (PE_parse_boot_argn("xnvgholdcap", &cap, sizeof cap) && (cap < 20 || cap > 600))
-        cap = 60;
+        cap = 70;
     holdCap = thread_call_allocate(&XnuNvgRM::holdCapFired, this);
     if (holdCap == nullptr)
         return;

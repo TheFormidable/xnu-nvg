@@ -283,7 +283,7 @@ static volatile uint32_t g_desk_once;
 // 0.6.9, as the reference driver's NVRM boot hold (adjustBusy until the display is armed, released by a capped timer otherwise):
 // the accelerator stays busy from the first publication until the arm ends, so WindowServer's IOKitWaitQuiet returns
 // only then and WindowServer never builds its GPU while the kernel arms it underneath. Released once, by whichever
-// comes first: the arm's end on every path, or the cap (nvgaholdcap=<s>, 40..600, default 75: the 60 s wait for
+// comes first: the arm's end on every path, or the cap (nvgaholdcap=<s>, 40..600, default 85: the 60 s wait for
 // NVGFramebuffer plus the arm).
 static volatile uint32_t g_hold;          // 1 while busy
 static NVGAccelerator *g_hold_a;          // retained while held
@@ -405,9 +405,9 @@ static void fr_desk_maybe(void)
             a->retain();
         IOLockUnlock(g_fr.lock);
         if (a) {
-            uint32_t cap = 75;
+            uint32_t cap = 85;   // covers the 10 s a Turing card settles for
             if (PE_parse_boot_argn("nvgaholdcap", &cap, sizeof cap) && (cap < 40 || cap > 600))
-                cap = 75;
+                cap = 85;
             if (thread_call_t capc = thread_call_allocate(fr_hold_cap, nullptr)) {
                 g_hold_a = a;
                 a->adjustBusy(1);

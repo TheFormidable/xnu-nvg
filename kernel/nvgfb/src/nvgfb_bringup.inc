@@ -165,6 +165,7 @@ IOReturn NVGFramebuffer::lightMode(NvU32 di, NvU32 mi)
         }
         return kIOReturnError;
     }
+    mi = fD->mode;   /* a first light that was refused may have taken another timing of the same raster */
     const struct nvgfb_mode *m = &fD->disp[di].modes[mi];
     fEverLit = true;
     FBLOG("lit: dpy %u head %u %ux%u @ %u.%03u Hz, pitch %u, %llu bytes",

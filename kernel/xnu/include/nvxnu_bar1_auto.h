@@ -105,6 +105,34 @@ static inline int nvxnu_bar1_pick_slot(const struct nvxnu_win *w, uint64_t size,
     return 0;
 }
 
+/* The size BAR1 is to have once placed, or 0 to leave it where the firmware put it. cur: its size now (0: macOS gave
+ * it no address); mask: the sizes the card offers (bit k: 2^k MiB); console_inside: the boot screen sits in it.
+ *  - never above 8 GiB, the size proven on hardware: a larger one is brought down to it when the card offers it;
+ *  - smaller than the largest offered: it grows (8 GiB on a card with Resizable BAR, 256 MiB on a Turing one);
+ *  - already at the largest offered and under 4 GiB with the boot screen inside (GTX 16, RTX 20, or a card whose
+ *    firmware offers no more): it moves at its own size, so video memory stops sharing addresses with the console. */
+static inline uint64_t nvxnu_bar1_target(uint64_t cur, uint32_t mask, int console_inside)
+{
+    const uint64_t cap = (uint64_t)8 << 30;
+    uint64_t best = 0;
+    unsigned k;
+
+    for (k = 0; k <= 13u; k++)
+        if (mask & (1u << k)) best = (uint64_t)1 << (20 + k);
+    if (best == 0) return 0;
+    if (cur > cap) return best == cap ? cap : 0;
+    if (best > cur) return best;
+    return best == cur && cur < ((uint64_t)4 << 30) && console_inside ? cur : 0;
+}
+
+/* Turing needs about ten seconds after its BAR1 moves before the display is brought up (behaviour seen by the
+ * reference driver on a GTX 1660 SUPER and an RTX 2070 SUPER); the later generations half a second. PCI device ids:
+ * 1e00-1fff and 2180-21ff are all the Turing boards of NVIDIA's supported-gpus.json. */
+static inline int nvxnu_bar1_settle_ms(uint16_t dev)
+{
+    return (dev >= 0x1e00u && dev <= 0x1fffu) || (dev >= 0x2180u && dev <= 0x21ffu) ? 10000 : 500;
+}
+
 /* Where the boot console may sit while BAR1 moves. Normally the BAR1 macOS has (old, old_size). With Resizable BAR on
  * in the firmware, IOPCIFamily leaves the 8 GiB BAR1 without an address (size 0) while the console still points where
  * the firmware had it, which is where BAR1 goes (base): then the 8 GiB there. */

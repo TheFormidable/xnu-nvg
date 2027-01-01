@@ -109,6 +109,21 @@ int main(void)
     nvxnu_bar1_console_range(0, 0, 0x7c00000000ull, &base, &len);
     CHECK(base == 0x7c00000000ull && len == S8);
 
+    /* the size: grow to the largest offered up to 8 GiB, shrink above it, move a full-size small one off the console */
+    CHECK(nvxnu_bar1_target(64ull << 20, 0x3fc0u, 1) == S8);                       /* RTX 5050, firmware at 64 MiB */
+    CHECK(nvxnu_bar1_target(0, 0x3fc0u, 0) == S8);                                 /* no address from macOS */
+    CHECK(nvxnu_bar1_target(S8, 0x3fc0u, 1) == 0);                                 /* already there */
+    CHECK(nvxnu_bar1_target(16 * G, 0x7fc0u, 0) == S8 && nvxnu_bar1_target(32 * G, 0xffc0u, 1) == S8);
+    CHECK(nvxnu_bar1_target(256ull << 20, 0xffc0u, 0) == S8);                      /* 24 GiB card, ReBAR off */
+    CHECK(nvxnu_bar1_target(16 * G, 0x4000u, 1) == 0);                             /* 8 GiB not offered */
+    CHECK(nvxnu_bar1_target(64ull << 20, 0x1c0u, 0) == 256ull << 20);              /* Turing at 64 MiB */
+    CHECK(nvxnu_bar1_target(256ull << 20, 0x1c0u, 1) == 256ull << 20);             /* Turing over the console: moves */
+    CHECK(nvxnu_bar1_target(256ull << 20, 0x1c0u, 0) == 0);                        /* not over it: stays */
+    CHECK(nvxnu_bar1_target(4 * G, 0x1fc0u, 1) == 0 && nvxnu_bar1_target(64ull << 20, 0, 1) == 0);
+    CHECK(nvxnu_bar1_settle_ms(0x2184) == 10000 && nvxnu_bar1_settle_ms(0x1e84) == 10000 && nvxnu_bar1_settle_ms(0x1f82) == 10000);
+    CHECK(nvxnu_bar1_settle_ms(0x2504) == 500 && nvxnu_bar1_settle_ms(0x2882) == 500 && nvxnu_bar1_settle_ms(0x2d83) == 500 &&
+          nvxnu_bar1_settle_ms(0x2080) == 500);
+
     printf("test_bar1_auto: %d/%d checks\n", checks - fails, checks);
     return fails != 0;
 }

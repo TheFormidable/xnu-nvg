@@ -651,6 +651,28 @@ int main(void)
                   "undo: bridge window back at its old range");
             CHECK((G32(gpu, 0x04) & 0x6u) == 0x2u, "undo: decoding as it was, bus mastering off");
             CHECK(nvxnu_pci_bar1_undo(gpu) == 0 && (G32(gpu, 0x04) & 0x4u) == 0, "undo once: mastering off only");
+
+            /* Turing / GTX 16: 256 MiB is all it offers; it stays unless the boot screen is inside, then it moves as is */
+            P32(gpu, 0x138, 0x1c0u << 4); P32(gpu, 0x13c, 1u | (1u << 5) | (8u << 8));
+            P32(gpu, 0x14, 0xc000000cu); P32(gpu, 0x18, 0u); P32(gpu, 0x1c, 0xd000000cu); P32(gpu, 0x20, 0u);
+            P32(br, 0x24, 0xd1f1c001u); P32(br, 0x28, 0u); P32(br, 0x2c, 0u);
+            bi.bar[1].phys = 0xc0000000ull; bi.bar[1].size = 256ull << 20; bi.bar[3].phys = 0xd0000000ull;
+            nvxnu_host_console_phys = 0xe0000001ull;
+            CHECK(nvxnu_pci_place_bar1(gpu, br, &bi, 0x7c00000000ull, 48) == 0 && G32(gpu, 0x14) == 0xc000000cu,
+                  "256 MiB, console elsewhere: left alone");
+            nvxnu_host_console_phys = 0xc0000001ull;
+            CHECK(nvxnu_pci_place_bar1(gpu, br, &bi, 0x7c00000000ull, 48) == 1 && ((G32(gpu, 0x13c) >> 8) & 0x3fu) == 8u &&
+                  G32(gpu, 0x18) == 0x7cu && bi.bar[1].phys == 0x7c00000000ull && bi.bar[1].size == 256ull << 20 &&
+                  bi.bar[3].phys == 0x7c10000000ull, "256 MiB over the console: moved at its own size");
+            CHECK(nvxnu_pci_bar1_undo(gpu) == 1 && G32(gpu, 0x14) == 0xc000000cu && G32(br, 0x24) == 0xd1f1c001u, "and put back");
+            /* 16 GiB from the firmware: down to 8 GiB */
+            P32(gpu, 0x138, 0x7fc0u << 4); P32(gpu, 0x13c, 1u | (1u << 5) | (14u << 8));
+            P32(gpu, 0x14, 0xcu); P32(gpu, 0x18, 0x70u);
+            bi.bar[1].phys = 0x7000000000ull; bi.bar[1].size = 16ull << 30;
+            nvxnu_host_console_phys = 0;
+            CHECK(nvxnu_pci_place_bar1(gpu, br, &bi, 0x7c00000000ull, 48) == 1 && ((G32(gpu, 0x13c) >> 8) & 0x3fu) == 13u &&
+                  bi.bar[1].size == (8ull << 30), "16 GiB: brought down to 8 GiB");
+            CHECK(nvxnu_pci_bar1_undo(gpu) == 1 && ((G32(gpu, 0x13c) >> 8) & 0x3fu) == 14u, "and the firmware's 16 GiB back");
 #undef G32
 #undef P32
         }

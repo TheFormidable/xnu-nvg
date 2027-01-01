@@ -917,6 +917,39 @@ static int color_decorate(const struct nvgfb_dev *d, struct NvKmsKapiHeadRequest
     return d->color_bpc || d->color_format || d->vibrance;
 }
 
+/* The first mode set was refused (the reference driver saw it on an RTX 3060: black screen at login). The firmware may hold this
+ * display on another head, so the same mode goes again with every other head switched off in the same commit; then the
+ * display's other timings of the same raster, which the buffer already fits. *mi: the mode that was taken. */
+static enum nvgfb_status first_light_retry(struct nvgfb_dev *d, const struct nvgfb_display *p, NvU32 head, NvU32 *mi,
+                                           const struct nvgfb_buffer *b, NvU32 dw, NvU32 dh)
+{
+    struct NvKmsKapiRequestedModeSetConfig *cfg = &d->cfg;
+    const NvU32 want = *mi;
+    enum nvgfb_status s = NVGFB_ERR_VALIDATE;
+    NvU32 k, h;
+
+    for (k = 0; k <= p->nmodes; k++) {
+        const NvU32 i = k ? k - 1 : want;   /* the asked one first, then the list's order */
+        const struct nvgfb_mode *m = &p->modes[i];
+        if (k && (i == want || m->width != p->modes[want].width || m->height != p->modes[want].height)) continue;
+        nvgfb_build_modeset(cfg, head, p->handle, &m->kmode, b->surf, dw, dh, NV_TRUE);
+        nvgfb_gc_decorate(d, &cfg->headRequestedConfig[head]);
+        for (h = 0; h < d->caps.num_heads && h < NVKMS_KAPI_MAX_HEADS; h++) {
+            struct NvKmsKapiHeadRequestedConfig *o = &cfg->headRequestedConfig[h];
+            if (h == head) continue;
+            cfg->headsMask |= 1u << h;
+            o->modeSetConfig.bActive = NV_FALSE;
+            o->modeSetConfig.numDisplays = 0;
+            o->modeSetConfig.olutFpNormScale = NVKMS_OLUT_FP_NORM_SCALE_DEFAULT;
+            o->flags.activeChanged = NV_TRUE;
+            o->flags.displaysChanged = NV_TRUE;
+        }
+        s = nvgfb_apply(d, cfg, 0);
+        if (s == NVGFB_OK) { *mi = i; return s; }
+    }
+    return s;
+}
+
 enum nvgfb_status nvgfb_light(struct nvgfb_dev *d, NvU32 di, NvU32 mi)
 {
     struct nvgfb_display *p;
@@ -960,6 +993,8 @@ enum nvgfb_status nvgfb_light(struct nvgfb_dev *d, NvU32 di, NvU32 mi)
         nvgfb_gc_decorate(d, &cfg->headRequestedConfig[head]);
         s = nvgfb_apply(d, cfg, 0);
     }
+    if (s != NVGFB_OK && !d->head_on)   /* nothing of ours is lit: a refusal here is a black screen at login */
+        s = first_light_retry(d, p, head, &mi, next, dw, dh);
     if (s != NVGFB_OK) {
         if (replace) nvgfb_buffer_free(d, &candidate);
         return s;

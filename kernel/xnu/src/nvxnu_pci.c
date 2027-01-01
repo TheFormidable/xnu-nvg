@@ -387,7 +387,6 @@ NvBool nvxnu_pci_rebar(void *h, NvU32 bar, NvU32 *sizes, NvU32 *current_log2_mb)
  * prefetchable BAR of the GPU right after it, and the upstream bridge's prefetchable window around them. Refused,
  * with nothing written, when a range is not free (any other PCI device's memory in the new window, or in the bridge's
  * old prefetchable window), when the CPU cannot address it or when the configuration is not what this expects. */
-#define BAR1_MAX_LOG2_MB 13u  /* 8 GiB: the size proven on this hardware */
 
 static struct {
     void  *dev;
@@ -426,9 +425,21 @@ static NvU64 bar_read64(void *h, NvU32 bar)
     return ((NvU64)cfg32(h, 0x14u + 4u * bar) << 32) | (cfg32(h, 0x10u + 4u * bar) & ~0xfu);
 }
 
+/* What nvxnu_bar1_target decides for this card: the size, 0 to leave BAR1 alone */
+static NvU64 bar1_target(const struct nvxnu_pci_info *pi, NvU32 sizes)
+{
+    unsigned long long con = 0;
+    unsigned int cw, ch, cd, cp;
+    int inside = nvxnu_kpi_boot_console(&con, &cw, &ch, &cd, &cp) != 0;
+
+    con &= ~3ull;  /* flag bits of the console's address */
+    inside = inside && con >= pi->bar[1].phys && con - pi->bar[1].phys < pi->bar[1].size;
+    return nvxnu_bar1_target(pi->bar[1].size, sizes, inside);
+}
+
 int nvxnu_pci_place_bar1(void *dev, void *bridge, struct nvxnu_pci_info *pi, NvU64 base, NvU32 cpu_phys_bits)
 {
-    NvU32 ctrl_off, sizes, cur, t, k, cmd, bcmd, w, i;
+    NvU32 ctrl_off, sizes, cur, t, cmd, bcmd, w, i;
     NvU64 size, next, end, old_base, old_limit, plan[6] = { 0 };
     NvBool move[6] = { NV_FALSE };
 
@@ -443,15 +454,14 @@ int nvxnu_pci_place_bar1(void *dev, void *bridge, struct nvxnu_pci_info *pi, NvU
         nv_printf(NV_DBG_ERRORS, "NVRM: BAR1 placement: BAR1 is not a resizable 64-bit prefetchable BAR; left alone\n");
         return -1;
     }
-    for (t = 0, k = 0; k <= BAR1_MAX_LOG2_MB; k++)
-        if (sizes & (1u << k))
-            t = k;
-    size = (NvU64)1 << (20 + t);
-    if (!(sizes & (1u << t)) || size <= pi->bar[1].size) {
-        nv_printf(NV_DBG_ERRORS, "NVRM: BAR1 placement: BAR1 is %llu MiB and the card offers nothing larger up to "
-                  "8 GiB (mask 0x%x); left alone\n", pi->bar[1].size >> 20, sizes);
+    size = bar1_target(pi, sizes);
+    if (size == 0) {
+        nv_printf(NV_DBG_ERRORS, "NVRM: BAR1 placement: BAR1 is %llu MiB and needs no change (mask 0x%x); left alone\n",
+                  pi->bar[1].size >> 20, sizes);
         return 0;
     }
+    for (t = 0; ((NvU64)1 << (20 + t)) < size; t++)
+        ;
     /* the plan: BAR1 at base, then each other prefetchable memory BAR, each aligned to its own size */
     if ((base & (size - 1)) != 0 || base < ((NvU64)1 << 32)) {
         nv_printf(NV_DBG_ERRORS, "NVRM: BAR1 placement: base 0x%llx is not a %llu MiB-aligned address above 4 GiB\n",
@@ -583,18 +593,15 @@ unsigned long long nvxnu_pci_bar1_auto_base(void *dev, const struct nvxnu_pci_in
                                             unsigned int len, unsigned int cpu_phys_bits)
 {
     struct nvxnu_win ws[16], w;
-    NvU32 ctrl_off, sizes, cur, k, t, i, n;
+    NvU32 ctrl_off, sizes, cur, i, n;
     NvU64 size, next;
     uint64_t base = 0;
 
     if (dev == NULL || pi == NULL || !rebar_entry(dev, 1, &ctrl_off, &sizes, &cur))
         return 0;
-    for (t = 0, k = 0; k <= BAR1_MAX_LOG2_MB; k++)
-        if (sizes & (1u << k))
-            t = k;
-    size = (NvU64)1 << (20 + t);
-    if (!(sizes & (1u << t)) || size <= pi->bar[1].size)
-        return 0;  /* nothing larger to give it: where the firmware put it is where it stays */
+    size = bar1_target(pi, sizes);
+    if (size == 0)
+        return 0;  /* where the firmware put it is where it stays */
     for (next = size, i = 0; i < 6; i++) {
         const struct nvxnu_pci_bar *b = &pi->bar[i];
 

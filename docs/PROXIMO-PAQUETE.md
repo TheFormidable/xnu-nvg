@@ -6,6 +6,8 @@ Base instalada: `cand15.2` (`ed5c3a66`, macOS 26.7.5), arrancado sano el 1-ene a
 
 - **Pantalla negra en la RTX 4060** (`7cba849d`, `1990aefc`): el objeto de timbre (`USERMODE`) y los atributos de imagen de las RTX 20 a 40 se rechazaban y Metal no arrancaba. Probado solo con un RM simulado. En la RTX 5050, repetir las tandas de cálculo y dibujo: los atributos que antes se rechazaban aquí los decide ahora el RM.
 - **Shaders de Metal en las RTX 20 a 40** (`27e19ec`): se rechazaban todos fuera de la RTX 50. Con el compilador de NVIDIA, sin tarjeta, pasan 114 de 115 por generación, igual que en la RTX 50. Si la 4060 dibuja mal o da Xid, mirar primero el bloque de estado de 748 bytes.
+- **Ventana de memoria (BAR1) por tarjeta**: la que solo ofrece 256 MB (GTX 16 y RTX 20) se aparta de la pantalla de arranque a su mismo tamaño, y la de más de 8 GB baja a 8 GB. Las GTX 16 y RTX 20 esperan 10 s tras moverla. En la RTX 5050 no cambia nada: de 64 MB a 8 GB y 500 ms. Probado solo con una tarjeta simulada.
+- **Primer encendido rechazado**: si NVKMS no acepta el primer modo, se repite con las demás cabezas apagadas y luego con otra frecuencia de la misma resolución. Solo actúa cuando hay rechazo. Probado solo con un NVKMS simulado.
 - **Instalador en segundo plano** (`a3051a06`): macOS corta un `.pkg` a los 600 s; lo que falta (CUDA o una descarga lenta) se termina después. Probado en los Mac de GitHub.
 - **Cargador de CUDA y Vulkan más rápido** (`e8f43a52`): cambia cómo los abren todas las apps. Tras instalarlo, abrir una app de Vulkan y otra de CUDA.
 - **Sonda de tile**: la función se reescribió (`f96746e8`); pasarla en la tarjeta.

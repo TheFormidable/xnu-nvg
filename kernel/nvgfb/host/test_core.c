@@ -28,6 +28,7 @@ static struct {
     int applies, commits, last_commit_flag;
     struct NvKmsKapiRequestedModeSetConfig last_cfg;
     int refuse_commit;
+    NvU32 need_heads; NvU32 need_hz;   /* first light: refuse any commit whose headsMask (or refresh, mHz) is another */
     int edid_alt;       /* display 0 answers another monitor's EDID (vendor, product, serial) on the same port */
     int edid_real;      /* display 0: 1 a valid 2-block EDID, 2 the same with a bad base-block checksum */
     int mem_live, surf_live, maps_live;
@@ -124,6 +125,8 @@ static NvBool f_apply(struct NvKmsKapiDevice *d, const struct NvKmsKapiRequested
                       struct NvKmsKapiModeSetReplyConfig *r, const NvBool commit)
 {
     (void)d; F.applies++; F.last_commit_flag = commit; F.last_cfg = *c;
+    if ((F.need_heads && c->headsMask != F.need_heads) ||
+        (F.need_hz && c->headRequestedConfig[0].modeSetConfig.mode.timings.refreshRate != F.need_hz)) return NV_FALSE;
     if (commit) { F.commits++; if (F.refuse_commit) { r->flipResult = NV_KMS_FLIP_RESULT_IN_PROGRESS; return NV_FALSE; } }
     r->flipResult = NV_KMS_FLIP_RESULT_SUCCESS;
     return NV_TRUE;
@@ -465,6 +468,28 @@ int main(void)
             F.refuse_commit = 1;
             CHECK(nvgfb_light(&D, di, nat) != NVGFB_OK && !D.color_bpc && !D.color_format && !D.vibrance);
             F.refuse_commit = 0;
+            CHECK(nvgfb_light(&D, di, nat) == NVGFB_OK);
+            /* a refused first light: again with the firmware's other heads off; never when something is already lit */
+            F.need_heads = 0xfu;
+            CHECK(nvgfb_light(&D, di, nat) == NVGFB_ERR_VALIDATE && F.last_cfg.headsMask == 1u);
+            D.head_on = 0;
+            CHECK(nvgfb_light(&D, di, nat) == NVGFB_OK && D.mode == nat && D.head_on);
+            CHECK(F.last_cfg.headRequestedConfig[0].modeSetConfig.bActive && !F.last_cfg.headRequestedConfig[2].modeSetConfig.bActive &&
+                  F.last_cfg.headRequestedConfig[2].flags.activeChanged && F.last_cfg.headRequestedConfig[2].modeSetConfig.numDisplays == 0);
+            F.need_heads = 0;
+            /* then another timing of the same raster */
+            for (NvU32 i = 0; i < D.disp[di].nmodes; i++) {
+                const struct nvgfb_mode *o = &D.disp[di].modes[i], *w0 = &D.disp[di].modes[nat];
+                if (i == nat || o->width != w0->width || o->height != w0->height) continue;
+                F.need_hz = o->kmode.timings.refreshRate;
+                D.head_on = 0;
+                CHECK(nvgfb_light(&D, di, nat) == NVGFB_OK && D.disp[di].modes[D.mode].kmode.timings.refreshRate == F.need_hz);
+                printf("first light: fell back to mode %u\n", D.mode);
+                break;
+            }
+            F.need_hz = 999999u; D.head_on = 0;   /* nothing accepted: the error comes back, nothing is lit */
+            CHECK(nvgfb_light(&D, di, nat) != NVGFB_OK && !D.head_on);
+            F.need_hz = 0;
             CHECK(nvgfb_light(&D, di, nat) == NVGFB_OK);
         }
     }
