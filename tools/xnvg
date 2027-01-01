@@ -317,14 +317,14 @@ cuda() {   # the CUDA libraries and compiler, in the same folder the engine pack
 }
 con_clt() { xcode-select -p >/dev/null 2>&1 && xcrun --sdk macosx --show-sdk-path >/dev/null 2>&1; }   # xcode-select first: asks nothing
 cuda_hecha() { # no Command Line Tools: the libraries come compiled in the package; only NVIDIA's files are fetched
-  local H=$X/cuda W h f n nv run z tmp skip
+  local K=$X/cuda W h f n nv run z tmp skip
   W=$S/descargas/cuda-hecha; [ "$(id -u)" = 0 ] || W=$(eval echo "~$CU")/Library/Caches/xnu-nvg/cuda-hecha
-  nv=$(sed -n '1s|.*vendor-local/\([0-9.]*\)/.*|\1|p' "$H/NVIDIA.sha256"); [ -n "$nv" ] || { echo "CUDA: el paquete no dice qué necesita de NVIDIA"; return 1; }
+  nv=$(sed -n '1s|.*vendor-local/\([0-9.]*\)/.*|\1|p' "$K/NVIDIA.sha256"); [ -n "$nv" ] || { echo "CUDA: el paquete no dice qué necesita de NVIDIA"; return 1; }
   mkdir -p "$W/vendor-local/$nv" || return 1
   echo "CUDA ya compilada: bajando las bibliotecas de NVIDIA..."
   bash "$X/tools/cuda-toolkit.sh" "$W/vendor-local/$nv" sdk || return 1
   rm -rf "$W/vendor-local/cuda-sdk"   # headers: only for compiling
-  falta() { while read -r h f; do [ -f "$W/$f" ] && [ "$(shasum -a 256 "$W/$f" | awk '{print $1}')" = "$h" ] || echo "$h $f"; done < "$H/NVIDIA.sha256"; }
+  falta() { while read -r h f; do [ -f "$W/$f" ] && [ "$(shasum -a 256 "$W/$f" | awk '{print $1}')" = "$h" ] || echo "$h $f"; done < "$K/NVIDIA.sha256"; }
   local m; m=$(falta)
   if [ -n "$m" ]; then   # the driver's own, from NVIDIA's .run (already downloaded for the driver)
     for f in "$S/descargas/NVIDIA-Linux-x86_64-$nv.run" "$(eval echo "~$CU")/Downloads/NVIDIA-Linux-x86_64-$nv.run"; do [ -f "$f" ] && { run=$f; break; }; done
@@ -343,8 +343,8 @@ cuda_hecha() { # no Command Line Tools: the libraries come compiled in the packa
     rm -rf "$tmp" "$tmp.idx"
     m=$(falta); [ -z "$m" ] || { echo "CUDA: faltan archivos de NVIDIA:"; echo "$m" | awk '{print "  " $2}' | head; return 1; }
   fi
-  while read -r f n; do [ -z "$f" ] || ln -sfn "$n" "$W/$f" || return 1; done < "$H/NVIDIA.links"
-  "$X/tools/cuda-sistema.sh" poner-hecho "$H" "$W"
+  while read -r f n; do [ -z "$f" ] || ln -sfn "$n" "$W/$f" || return 1; done < "$K/NVIDIA.links"
+  "$X/tools/cuda-sistema.sh" poner-hecho "$K" "$W"
 }
 cuda_fuera() { "$X/tools/cuda-sistema.sh" "$1"; }   # volver|quitar: what it put in the system
 donde_y_sip() { # where OpenCore is (compatible usb found it) and how protected this boot is
