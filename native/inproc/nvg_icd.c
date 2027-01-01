@@ -123,7 +123,7 @@ EXPORT int nvg_backend_optional_v1(char *out, size_t cap) {
  * module (NVML, NGX) exactly as a vendor module would: same namespace, same deferred loading, same
  * manifests. Nothing is resolved outside the guest link registry. */
 EXPORT void *nvg_backend_guest_dlopen_v1(const char *name) {
-    if (!name || nvg_inproc_load()) return NULL;
+    if (!name || nvg_inproc_load_for(name)) return NULL;
     void *(*dl)(const char *, int) = (void *(*)(const char *, int))nvg_inproc_abi_symbol("nvg_dlopen");
     return dl ? dl(name, 2) : NULL;
 }

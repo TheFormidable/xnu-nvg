@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 int nvg_inproc_load(void);
+int nvg_inproc_load_for(const char *soname);   /* the same, for a program that is going to open this library at once */
 void *nvg_inproc_gipa(void);
 uint32_t nvg_inproc_icd_version(void);
 const char *nvg_inproc_error(void);

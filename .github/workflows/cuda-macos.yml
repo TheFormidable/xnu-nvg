@@ -46,6 +46,10 @@ jobs:
           nm -gU build/libcupti.dylib | grep -c ' _cupti' ; nm -gU build/libcupti.dylib | grep -q ' _cuptiSubscribe_v2$'
       - name: Pruebas de host del runtime
         run: native/tests/test_abi_runtime.sh
+      # the loader: its modules at once, which of them run from their file, and how much it reads of each manifest
+      - name: Pasos del cargador
+        if: always()
+        run: native/tests/test_loader_modules.sh
       # the step of build_inproc.sh that tests the NVML module, with this Mac's compiler and with ones whose ASan fails
       - name: Prueba de NVML con y sin ASan
         if: always()

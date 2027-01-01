@@ -23,6 +23,7 @@
 #include <limits.h>
 #include <pthread.h>
 #include <stdarg.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -50,7 +51,7 @@ struct module {
     unsigned ndep, dep[8]; char depsha[8][65];   /* optional modules this one's DT_NEEDED names (manifest line N), mapped first */
     unsigned char phdr[56 * 32];
     unsigned nload; struct { uint64_t va, memsz, off, filesz; unsigned flags; } load[MAXLOAD];
-    unsigned nprot; struct { uint64_t off, size; unsigned prot; } prot[MAXPROT];
+    unsigned nprot; struct { uint64_t off, size; unsigned prot, written; } prot[MAXPROT];   /* written: a relocation falls in it */
     struct reloc *rel; size_t nrel, caprel;
     uint64_t count, relative;
     struct expo *exp; size_t nexp, capexp;
@@ -58,7 +59,8 @@ struct module {
     unsigned char *base;
     /* B2: the module's ELF inside a signed Mach-O (<name>.nvgx, tools/nvg_elfsign.sh): its executable ranges are then
      * mapped from that file, whose pages the kernel checks against the signature, instead of anonymous memory made
-     * executable (refused with AMFI on in hardened and platform processes). wfd -1: plain ELF. */
+     * executable (refused with AMFI on in hardened and platform processes). A plain ELF that may run from its own file
+     * (runs_from_file) goes the same way, with woff 0. wfd -1: a copy in anonymous memory. */
     int wfd; uint64_t woff; const unsigned char *wraw; size_t wlen;
 };
 struct provider { unsigned slot; char name[32]; struct prov_entry *e; size_t n, cap; };
@@ -97,16 +99,18 @@ static const struct { unsigned id; const char *stem; } OSPEC[NOPT] = { { 32u, "l
                                                                         { 89u, "cuvid" }, { 90u, "nvenc" }, { 91u, "opticalflow" },   /* NVDEC, NVENC, NvOF */
                                                                         { 92u, "opencl" }, { 93u, "ocl" }, { 94u, "nvvm" } };   /* NVIDIA's OpenCL ICD and its ICD loader */   /* NVIDIA's libnvidia-ml.so.1; replaces our own NVML (id 37) unless NVG_NVML=own */  /* libcudart.so.12 (CUDA toolkit runtime; it dlopen()s libcuda) */
 static struct module OPTM[NOPT];
-static struct { int state; char manifest[PATH_MAX], sha[65], error[512]; double load_ms; unsigned triggers; } OS[NOPT];   /* 0 absent 1 deferred 2 loaded 3 refused 4 disabled */
+static struct { int state, read; char manifest[PATH_MAX], sha[65], error[512]; double load_ms; unsigned triggers; } OS[NOPT];   /* 0 absent 1 deferred 2 loaded 3 refused 4 disabled; read: the whole manifest, not its head only */
+static const char *_Atomic g_want;   /* the library the program asked for first (nvg_inproc_load_for) */
 /* Stage 149: xnu-nvg's own NVML (native/nvml/libnvg_nvml.dylib), a host module with no ELF image. The guest sees it as
  * libnvidia-ml.so.1 (link id 37) from its first dlopen of that name: the dylib is loaded then, its RM backend gets the
  * guest RM entry points of libnvg_abi, and its exports are published under id 37. Same states as the ELF slots. */
 #define NVML_ID 37u
 static struct { int state; char path[PATH_MAX], sha[65], error[512]; double load_ms; unsigned triggers; void *dl; } NV;
 static char g_error[512];
+static _Thread_local char *t_error;   /* where this thread's refusal is written, when not in g_error */
 static char g_dir[PATH_MAX], g_manifest[PATH_MAX];
 static void set_error(const char *fmt, ...) {
-    va_list ap; va_start(ap, fmt); vsnprintf(g_error, sizeof g_error, fmt, ap); va_end(ap);
+    va_list ap; va_start(ap, fmt); vsnprintf(t_error ? t_error : g_error, sizeof g_error, fmt, ap); va_end(ap);
 }
 const char *nvg_inproc_error(void) { return g_error; }
 const char *nvg_inproc_driver_dir(void)
@@ -139,7 +143,7 @@ static struct module *module_by_id(unsigned id) {
 static int cmp_rel(const void *a, const void *b) {
     const struct reloc *x = a, *y = b; return x->dst < y->dst ? -1 : x->dst > y->dst;
 }
-static int parse_manifest(const char *path, int slot) {   /* slot < 0: the base manifest */
+static int parse_manifest(const char *path, int slot, int head) {   /* slot < 0: the base manifest. head: no more than an optional one's NVGO and M lines */
     int optional = slot >= 0; unsigned want = optional ? OSPEC[slot].id : 0;
     FILE *f = fopen(path, "r");
     if (!f) REFUSE("manifest %s: %s", path, strerror(errno));
@@ -172,6 +176,7 @@ static int parse_manifest(const char *path, int slot) {   /* slot < 0: the base 
                            (unsigned long long *)&m->tls_align) != 12) goto bad;
                 if (m->id != want || !m->span || m->span % PAGE || m->span > (2048ull << 20) || m->phnum > 32 ||   /* cuBLAS's libcublasLt spans 750 MiB */
                     (m->tls_memsz && (m->tls_va + m->tls_filesz > m->span || !m->tls_align || (m->tls_align & (m->tls_align - 1))))) goto bad;
+                if (head) { fclose(f); free(line); return 0; }
                 continue;
             }
             if (OPTM[slot].id != want) goto bad;
@@ -262,8 +267,9 @@ static int parse_manifest(const char *path, int slot) {   /* slot < 0: the base 
         } else goto bad;
         continue;
     bad:
+        set_error("manifest line %d refused: %.120s", lineno, line);
         fclose(f); free(line);
-        REFUSE("manifest line %d refused: %.120s", lineno, line);
+        return -1;
     }
     fclose(f); free(line);
     if (optional) {
@@ -278,14 +284,25 @@ static int parse_manifest(const char *path, int slot) {   /* slot < 0: the base 
 }
 
 /* ---------- mapping ---------- */
-static int file_sha256(const char *path, char out[65], unsigned char **data, size_t *len) {
+/* Whether a file without a signature may be mapped and run, as an ELF loader does, instead of a copy of it. Only when root
+ * alone can write it: its bytes are checked once, and read again from it whenever a page of them is needed. And not in a
+ * process whose pages of code the kernel checks (hardened runtime, library validation, Apple's own): there as always. */
+static int runs_from_file(const struct stat *st) {
+    uint32_t cs = 0;
+    return st->st_uid == 0 && !(st->st_mode & (S_IWGRP | S_IWOTH)) && !csops(getpid(), 0 /* CS_OPS_STATUS */, &cs, sizeof cs) &&
+           !(cs & 0x13310u /* CS_FORCED_LV, CS_HARD, CS_KILL, CS_ENFORCEMENT, CS_REQUIRE_LV, CS_RUNTIME */);
+}
+/* keep: where the descriptor of a file that runs_from_file() is left open; -1 for any other */
+static int file_sha256(const char *path, char out[65], unsigned char **data, size_t *len, int *keep) {
     int fd = open(path, O_RDONLY | O_CLOEXEC);
     if (fd < 0) REFUSE("open %s: %s", path, strerror(errno));
     struct stat st;
     if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size <= 0 || st.st_size > (2048ll << 20)) { close(fd); REFUSE("stat %s", path); }
     void *p = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
-    close(fd);
-    if (p == MAP_FAILED) REFUSE("map %s: %s", path, strerror(errno));
+    int e = errno;
+    if (keep) *keep = p != MAP_FAILED && runs_from_file(&st) ? fd : -1;
+    if (!keep || *keep < 0) close(fd);
+    if (p == MAP_FAILED) REFUSE("map %s: %s", path, strerror(e));
     unsigned char d[32]; nvg_sha256(p, (size_t)st.st_size, d);
     for (int i = 0; i < 32; i++) snprintf(out + 2 * i, 3, "%02x", d[i]);
     if (data) { *data = p; *len = (size_t)st.st_size; } else munmap(p, (size_t)st.st_size);
@@ -294,12 +311,12 @@ static int file_sha256(const char *path, char out[65], unsigned char **data, siz
 /* B2: <name>.nvgx, a Mach-O whose __TEXT,__nvg_elf section is the module's ELF byte for byte (page aligned), signed
  * (codesign). 0 with the ELF's bytes in *elf and *elfn and the signature registered with the kernel (F_ADDFILESIGS_RETURN);
  * 1 when there is no wrapper; -1 when there is one that cannot be used (its reason noted: the plain ELF is used). */
-static int wrapper_open(struct module *m, const char *dir, const unsigned char **elf, size_t *elfn) {
+static int wrapper_open(struct module *m, const unsigned char **elf, size_t *elfn) {
     char path[PATH_MAX];
     const char *off = getenv("NVG_ELF_SIGNED");
     m->wfd = -1;
     if (off && !strcmp(off, "0")) return 1;
-    if (snprintf(path, sizeof path, "%s/%s.nvgx", dir, m->name) >= (int)sizeof path) return 1;
+    if (snprintf(path, sizeof path, "%s/%s.nvgx", g_dir, m->name) >= (int)sizeof path) return 1;
     int fd = open(path, O_RDONLY | O_CLOEXEC);
     if (fd < 0) return 1;
     struct stat st;
@@ -343,40 +360,35 @@ static void wrapper_close(struct module *m) {
     if (m->wfd >= 0) close(m->wfd);
     m->wraw = NULL; m->wfd = -1;
 }
-/* the module's final protections: an executable range from its signed wrapper when the relocated bytes there are the
- * file's own (no relocation wrote into code), else mprotect as before */
+/* the module's final protections: an executable range from the module's file when its bytes are the file's own (no
+ * relocation wrote into code), else mprotect */
 static int protect_module(struct module *m) {
     unsigned from_file = 0;
     for (unsigned k = 0; k < m->nprot; k++) {
         int prot = (m->prot[k].prot & 1 ? PROT_READ : 0) | (m->prot[k].prot & 2 ? PROT_WRITE : 0) | (m->prot[k].prot & 4 ? PROT_EXEC : 0);
-        uint64_t o = m->prot[k].off, n = m->prot[k].size, fo = UINT64_MAX, cmp = 0;
+        uint64_t o = m->prot[k].off, n = m->prot[k].size, fo = UINT64_MAX;
         /* a code segment without bss whose file offset and address agree in the page: the tail of its last page shows
          * the file's next bytes, as an ELF loader's own file mapping does */
-        if (m->wfd >= 0 && prot == (PROT_READ | PROT_EXEC) && !(o % 4096) && !(n % 4096))
+        if (m->wfd >= 0 && prot == (PROT_READ | PROT_EXEC) && !m->prot[k].written && !(o % 4096) && !(n % 4096))
             for (unsigned i = 0; i < m->nload; i++) {
                 uint64_t va = m->load[i].va, end = va + m->load[i].filesz;
                 if (o >= va && o < end && o + n <= ((end + 4095) & ~4095ull) && m->load[i].memsz == m->load[i].filesz &&
-                    (m->load[i].off - va) % 4096 == 0) {
-                    fo = m->woff + m->load[i].off + (o - va);
-                    cmp = (o + n < end ? o + n : end) - o;
-                }
+                    (m->load[i].off - va) % 4096 == 0) fo = m->woff + m->load[i].off + (o - va);
             }
-        if (fo != UINT64_MAX && fo + n <= m->wlen && !memcmp(m->base + o, m->wraw + fo, cmp)) {
-            void *at = mmap(m->base + o, n, PROT_READ | PROT_EXEC, MAP_PRIVATE | MAP_FIXED, m->wfd, (off_t)fo);
-            if (at == MAP_FAILED) REFUSE("map %s code from its signed wrapper: %s", m->name, strerror(errno));
-            from_file++;
-            continue;
+        if (fo != UINT64_MAX && fo + n <= m->wlen) {
+            if (mmap(m->base + o, n, PROT_READ | PROT_EXEC, MAP_PRIVATE | MAP_FIXED, m->wfd, (off_t)fo) != MAP_FAILED) { from_file++; continue; }
+            if (m->woff) REFUSE("map %s code from its signed wrapper: %s", m->name, strerror(errno));
         }
         if (mprotect(m->base + o, n, prot)) REFUSE("mprotect %s: %s", m->name, strerror(errno));
     }
-    if (m->wfd >= 0) note("%s: %u executable ranges from the signed wrapper", m->name, from_file);
+    if (m->wfd >= 0) note("%s: %u executable ranges from %s", m->name, from_file, m->woff ? "the signed wrapper" : "its file");
     wrapper_close(m);
     return 0;
 }
-/* A PT_LOAD from the signed wrapper, mapped private where it lands instead of copied: untouched pages stay file-backed
- * (not charged to the process), relocations copy only the pages they write. These are the bytes whose SHA-256 was just
- * checked, the same file object protect_module() already takes the code from. 1: cannot be mapped (the caller copies);
- * -1: refused. prev_end: the first page no earlier segment uses. */
+/* A PT_LOAD from the module's file (its signed wrapper, or itself), mapped private where it lands instead of copied:
+ * untouched pages stay file-backed (not charged to the process), relocations copy only the pages they write. These are the
+ * bytes whose SHA-256 was just checked, the same file object protect_module() already takes the code from. 1: cannot be
+ * mapped (the caller copies); -1: refused. prev_end: the first page no earlier segment uses. */
 static int map_load(struct module *m, unsigned i, uint64_t prev_end) {
     uint64_t va = m->load[i].va, fs = m->load[i].filesz, off = m->load[i].off;
     uint64_t start = va & ~(uint64_t)(PAGE - 1), end = (va + fs + PAGE - 1) & ~(uint64_t)(PAGE - 1);
@@ -385,45 +397,45 @@ static int map_load(struct module *m, unsigned i, uint64_t prev_end) {
     uint64_t fo = m->woff + off - (va - start);
     if (fo + (va - start) + fs > m->wlen) return 1;
     if (mmap(m->base + start, end - start, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_FIXED, m->wfd, (off_t)fo) == MAP_FAILED)
-        REFUSE("%s: map load %u from its signed wrapper: %s", m->name, i, strerror(errno));
+        REFUSE("%s: map load %u from its file: %s", m->name, i, strerror(errno));
     /* as in the anonymous image: zero outside the file's range (bss tail, the gap before an unaligned start) */
     if (va > start) memset(m->base + start, 0, va - start);
     if (end > va + fs) memset(m->base + va + fs, 0, end - (va + fs));
     return 0;
 }
-static int map_module(struct module *m, const char *dir) {
+static int map_module(struct module *m) {
     char path[PATH_MAX], sha[65]; unsigned char *raw; size_t len;
-    if (snprintf(path, sizeof path, "%s/%s", dir, m->name) >= (int)sizeof path) REFUSE("path too long");
+#define UNDO() do { if (m->wfd >= 0) wrapper_close(m); else munmap(raw, len); if (m->base) munmap(m->base, m->span); m->base = NULL; } while (0)
+    if (snprintf(path, sizeof path, "%s/%s", g_dir, m->name) >= (int)sizeof path) REFUSE("path too long");
     const unsigned char *welf = NULL; size_t welfn = 0;
-    if (!wrapper_open(m, dir, &welf, &welfn)) {
+    if (!wrapper_open(m, &welf, &welfn)) {
         unsigned char d[32]; nvg_sha256(welf, welfn, d);
         for (int i = 0; i < 32; i++) snprintf(sha + 2 * i, 3, "%02x", d[i]);
         if (strcmp(sha, m->sha)) { wrapper_close(m); REFUSE("%s.nvgx: SHA-256 %s, manifest %s", m->name, sha, m->sha); }
         raw = (unsigned char *)welf; len = welfn;   /* read-only; wrapper_close() unmaps it */
     } else {
-        if (file_sha256(path, sha, &raw, &len)) return -1;
-        if (strcmp(sha, m->sha)) { munmap(raw, len); REFUSE("%s: SHA-256 %s, manifest %s", m->name, sha, m->sha); }
+        if (file_sha256(path, sha, &raw, &len, &m->wfd)) return -1;
+        if (m->wfd >= 0) { m->woff = 0; m->wraw = raw; m->wlen = len; }
+        if (strcmp(sha, m->sha)) { UNDO(); REFUSE("%s: SHA-256 %s, manifest %s", m->name, sha, m->sha); }
     }
-    const int plain = m->wfd < 0;   /* raw is our own mapping */
-#define DROP_RAW() do { if (plain) munmap(raw, len); } while (0)
-    if (len < 64 || memcmp(raw, "\177ELF\2\1\1", 7)) { DROP_RAW(); REFUSE("%s: not ELF64", m->name); }
+    if (len < 64 || memcmp(raw, "\177ELF\2\1\1", 7)) { UNDO(); REFUSE("%s: not ELF64", m->name); }
     uint64_t phoff; uint16_t phnum; memcpy(&phoff, raw + 32, 8); memcpy(&phnum, raw + 56, 2);
-    if (phnum != m->phnum || phoff + phnum * 56ull > len || memcmp(raw + phoff, m->phdr, phnum * 56ull)) { DROP_RAW(); REFUSE("%s: program headers differ", m->name); }
+    if (phnum != m->phnum || phoff + phnum * 56ull > len || memcmp(raw + phoff, m->phdr, phnum * 56ull)) { UNDO(); REFUSE("%s: program headers differ", m->name); }
     void *b = mmap(NULL, m->span, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
-    if (b == MAP_FAILED) { DROP_RAW(); REFUSE("%s: anon map %llu: %s", m->name, (unsigned long long)m->span, strerror(errno)); }
+    if (b == MAP_FAILED) { UNDO(); REFUSE("%s: anon map %llu: %s", m->name, (unsigned long long)m->span, strerror(errno)); }
     m->base = b;
     uint64_t prev_end = 0;
     for (unsigned i = 0; i < m->nload; i++) {
-        if (m->load[i].off + m->load[i].filesz > len) { DROP_RAW(); REFUSE("%s: load outside file", m->name); }
+        if (m->load[i].off + m->load[i].filesz > len) { UNDO(); REFUSE("%s: load outside file", m->name); }
         int r = map_load(m, i, prev_end);
-        if (r < 0) { DROP_RAW(); return -1; }
+        if (r < 0) { UNDO(); return -1; }
         if (r) memcpy(m->base + m->load[i].va, raw + m->load[i].off, m->load[i].filesz);
         uint64_t end = (m->load[i].va + m->load[i].memsz + PAGE - 1) & ~(uint64_t)(PAGE - 1);
         if (end > prev_end) prev_end = end;
     }
-    DROP_RAW();
+    if (m->wfd < 0) munmap(raw, len);   /* else protect_module takes the code from it */
     return 0;
-#undef DROP_RAW
+#undef UNDO
 }
 
 /* ---------- relocation ---------- */
@@ -503,11 +515,49 @@ static int relocate(struct module *m) {
             matched++;
         }
         memcpy(m->base + dst, &value, 8);
+        for (unsigned k = 0; k < m->nprot; k++)
+            if ((m->prot[k].prot & 4) && dst + 8 > m->prot[k].off && dst < m->prot[k].off + m->prot[k].size) m->prot[k].written = 1;
     }
     if (seen != m->count || relative != m->relative || matched != m->nrel)
         REFUSE("%s: relocation census %llu/%llu relative %llu/%llu manifest %llu/%zu", m->name, (unsigned long long)seen, (unsigned long long)m->count,
                (unsigned long long)relative, (unsigned long long)m->relative, (unsigned long long)matched, m->nrel);
     return 0;
+}
+
+/* The whole manifest of an optional module, its digest checked, when the module is going to be mapped. */
+static int optional_read(unsigned k) {
+    struct module *m = &OPTM[k];
+    if (OS[k].read) return 0;
+    free(m->rel); free(m->exp); memset(m, 0, sizeof *m);
+    if (parse_manifest(OS[k].manifest, (int)k, 0)) return -1;
+    OS[k].read = 1;
+    return 0;
+}
+static int read_ahead(struct module *m) { return optional_read((unsigned)(m - OPTM)) || map_module(m); }
+
+/* A step of the load on every base module at once, each on a thread of its own: in these steps a module writes its own
+ * image and struct only. Most of the load is reading some 280 MB of driver in every process that uses it, and so it takes
+ * what the largest module takes. The refusal is that of the first module in order, as one by one.
+ * ahead: an optional module to read and map meanwhile. Its failure is its own: optional_load() tries again and tells it. */
+struct step { int (*fn)(struct module *); struct module *m; pthread_t thread; int on, rc; char error[sizeof g_error]; };
+static void *step_run(void *p) {
+    struct step *s = p;
+    t_error = s->error; s->rc = s->fn(s->m); t_error = NULL;
+    return NULL;
+}
+static int each_module(int (*fn)(struct module *), struct module *ahead) {
+    struct step s[MAXMOD + 1]; int rc = 0;
+    const unsigned n = M.nmod + (ahead != NULL);
+    for (unsigned i = 0; i < n; i++) {
+        s[i].fn = i < M.nmod ? fn : read_ahead; s[i].m = i < M.nmod ? &M.mod[i] : ahead; s[i].error[0] = 0;
+        s[i].on = i + 1 < n && !pthread_create(&s[i].thread, NULL, step_run, &s[i]);   /* the last one, and any without a thread, here */
+    }
+    for (unsigned i = 0; i < n; i++) if (!s[i].on) step_run(&s[i]);
+    for (unsigned i = 0; i < n; i++) {
+        if (s[i].on) pthread_join(s[i].thread, NULL);
+        if (s[i].rc && !rc && i < M.nmod) { rc = -1; snprintf(g_error, sizeof g_error, "%s", s[i].error); }
+    }
+    return rc;
 }
 
 /* ---------- optional export interposer (NVG_LINK_INTERPOSE, research only) ----------
@@ -527,7 +577,7 @@ static int interpose_open(void) {
     if (prog && !strcmp(prog, "WindowServer")) REFUSE("NVG_LINK_INTERPOSE refused in WindowServer");
     if (p[0] != '/') REFUSE("NVG_LINK_INTERPOSE must be an absolute path");
     unsigned char *raw; size_t len;
-    if (file_sha256(p, g_ip.sha, &raw, &len)) return -1;
+    if (file_sha256(p, g_ip.sha, &raw, &len, NULL)) return -1;
     munmap(raw, len);
     void *h = dlopen(p, RTLD_NOW | RTLD_LOCAL);
     if (!h) REFUSE("NVG_LINK_INTERPOSE %s: %s", p, dlerror());
@@ -566,7 +616,7 @@ static int nvml_load(void) {
     optional_trace();
     note("optional libnvidia-ml.so.1 requested by the vendor closure: loading xnu-nvg NVML %s sha256=%.16s", NV.path, NV.sha);
     char sha[65];
-    if (file_sha256(NV.path, sha, NULL, NULL) || strcmp(sha, NV.sha)) return nvml_fail("libnvg_nvml.dylib changed since the closure was prepared");
+    if (file_sha256(NV.path, sha, NULL, NULL, NULL) || strcmp(sha, NV.sha)) return nvml_fail("libnvg_nvml.dylib changed since the closure was prepared");
     if (!(NV.dl = dlopen(NV.path, RTLD_NOW | RTLD_LOCAL))) return nvml_fail(dlerror());
     int (*module)(const struct nvg_nvml_host_v1 *, const struct nvg_nvml_symbol_v1 **, unsigned *) = dlsym(NV.dl, "nvg_nvml_module_v1");
     static struct nvg_nvml_host_v1 host;
@@ -599,6 +649,7 @@ static int optional_load(unsigned id) {
         return optional_fail(k);
     }
     note("optional %s requested by the vendor closure: mapping", m->soname);
+    if (optional_read(k)) return optional_fail(k);
     for (unsigned j = 0; j < m->ndep; j++) {   /* its DT_NEEDED optional modules first, the exact files the manifest was built against */
         unsigned kd = 0; while (kd < NOPT && OSPEC[kd].id != m->dep[j]) kd++;
         if (kd < NOPT && OS[kd].state == 1 && optional_load(m->dep[j])) { set_error("needed module %s: %s", OPTM[kd].name, OS[kd].error); return optional_fail(k); }
@@ -650,7 +701,7 @@ static int optional_load(unsigned id) {
         int er = envdef ? envdef("__NGX_DISABLE_UPDATER", "1") : -1;
         note("guest __NGX_DISABLE_UPDATER %s", getenv("__NGX_DISABLE_UPDATER") ? "kept from the host environment" : er == 0 || er == 17 ? "=1 for the NGX guest only" : "default refused");
     }
-    if (map_module(m, g_dir) || relocate(m)) return optional_fail(k);
+    if ((!m->base && map_module(m)) || relocate(m)) return optional_fail(k);
     for (size_t i = 0; i < m->nrel; i++) if (!strcmp(m->rel[i].sym, "__stack_chk_fail")) {
         /* built with the stack protector: its guard reads (%fs:0x28) fault on Darwin and are served by native/fs_guard.c */
         int (*guard)(uintptr_t, size_t) = dlsym(M.abi, "nvg_fsguard_register");
@@ -732,9 +783,6 @@ static int optional_load(unsigned id) {
     note("optional %s loaded in %.1f ms", m->name, OS[k].load_ms);
     return 0;
 }
-/* Before the freeze: parse the optional manifest (a few hundred KB of text; the 100 MB library is not
- * read) and reserve its soname. A missing, disabled or refused manifest leaves the base closure exactly
- * as it was: the vendor's dlopen of the name then fails as before. */
 /* Stage 149: NGX's signed-snippet copy. NGX core (nvLoadSignedLibraryW) verifies a snippet's ".nvsig" signature, copies
  * the file into an unlinked mkstemp file, zeroes the 0x180 signature bytes after the section's 8-byte header in that copy
  * (fwrite at nvsig+8, libnvidia-ngx.so.620.70.06 VA 0xc4f2c) and dlopen()s "/proc/self/fd/N". The section is not
@@ -790,7 +838,7 @@ static int optional_fd_resolve(int gfd, char *name, size_t cap) {
             if (OS[k].state != 1 && OS[k].state != 2) continue;
             char path[PATH_MAX], psha[65]; unsigned char *raw; size_t len; struct stat ps;
             if (snprintf(path, sizeof path, "%s/%s", g_dir, OPTM[k].name) >= (int)sizeof path || stat(path, &ps) || (size_t)ps.st_size != n) continue;
-            if (file_sha256(path, psha, &raw, &len)) continue;
+            if (file_sha256(path, psha, &raw, &len, NULL)) continue;
             if (len == n && !strcmp(psha, OPTM[k].sha)) {
                 uint64_t lo, hi;
                 if (!memcmp(img, raw, n)) { hit = OPTM[k].name; how = "identical to the pinned file"; }
@@ -808,7 +856,9 @@ static int optional_fd_resolve(int gfd, char *name, size_t cap) {
     note("dlopen /proc/self/fd/%d: %zu bytes sha256=%.16s -> %s%s%s%s", gfd, n, sha[0] ? sha : "-", rc ? "refused (not the image of an optional module of this closure)" : hit, rc ? "" : " (", how, rc ? "" : ")");
     return rc;
 }
-static void optional_prepare(void) {
+/* At every start, the head of each optional manifest: its module's name and the base it was made for. There are over fifty,
+ * some 3.6 MB of text, and a program uses a few: optional_read() does the rest of one when it is asked for. */
+static void optional_heads(void) {
     const char *e = getenv("NVG_OPTIONAL_CUDA");
     const char *prog = getprogname();
     int off = e && !strcmp(e, "0"), ws = prog && !strcmp(prog, "WindowServer");
@@ -817,28 +867,43 @@ static void optional_prepare(void) {
         NV.state = 4;
         note("optional modules disabled %s", off ? "(NVG_OPTIONAL_CUDA=0)" : "in WindowServer"); return;
     }
-    int (*defer)(unsigned, const char *, const char *, int (*)(unsigned)) = dlsym(M.abi, "nvg_link_defer");
-    int (*fdres)(int (*)(int, char *, size_t)) = dlsym(M.abi, "nvg_link_fd_resolver");
-    if (!fdres || fdres(optional_fd_resolve)) note("FAILED dlopen(/proc/self/fd/N) resolver not installed");
     for (unsigned k = 0; k < NOPT; k++) {
         if (access(OS[k].manifest, R_OK)) { OS[k].state = 0; continue; }
         /* NVIDIA's NVML serves by default (ox35-ox37: device, memory, temperature, power and NGX on the RTX 5050);
          * NVG_NVML=own keeps xnu-nvg's NVML instead */
         if (OSPEC[k].id == 48u && getenv("NVG_NVML") && !strcmp(getenv("NVG_NVML"), "own")) { OS[k].state = 4; note("NVIDIA's libnvidia-ml.so.1 not offered (NVG_NVML=own); xnu-nvg's NVML serves"); continue; }
-        char saved[sizeof g_error]; memcpy(saved, g_error, sizeof saved);
-        if (parse_manifest(OS[k].manifest, (int)k)) { snprintf(OS[k].error, sizeof OS[k].error, "%s", g_error); memcpy(g_error, saved, sizeof saved); OS[k].state = 3; note("optional manifest refused: %s", OS[k].error); continue; }
+        t_error = OS[k].error;
+        OS[k].state = parse_manifest(OS[k].manifest, (int)k, 1) ? 3 : 1;
+        t_error = NULL;
+        if (OS[k].state == 3) note("optional manifest refused: %s", OS[k].error);
+    }
+}
+/* the library the program is going to open as soon as the base is up (libcuda, NVRTC...), when it is one of them */
+static struct module *wanted(void) {
+    const char *soname = g_want;
+    for (unsigned k = 0; soname && k < NOPT; k++) if (OS[k].state == 1 && !strcmp(OPTM[k].soname, soname)) return &OPTM[k];
+    return NULL;
+}
+/* Before the freeze: reserve their sonames. A missing, disabled or refused manifest leaves the base closure exactly as it
+ * was: the vendor's dlopen of the name then fails as before. */
+static void optional_prepare(void) {
+    if (NV.state == 4) return;   /* disabled */
+    int (*defer)(unsigned, const char *, const char *, int (*)(unsigned)) = dlsym(M.abi, "nvg_link_defer");
+    int (*fdres)(int (*)(int, char *, size_t)) = dlsym(M.abi, "nvg_link_fd_resolver");
+    if (!fdres || fdres(optional_fd_resolve)) note("FAILED dlopen(/proc/self/fd/N) resolver not installed");
+    for (unsigned k = 0; k < NOPT; k++) {
+        if (OS[k].state != 1) continue;
         if (!defer || defer(OPTM[k].id, OPTM[k].name, OPTM[k].soname, optional_load)) { snprintf(OS[k].error, sizeof OS[k].error, "link defer refused"); OS[k].state = 3; continue; }
-        OS[k].state = 1;
-        note("optional %s (%s) deferred until the vendor closure dlopen()s it, manifest=%.16s", OPTM[k].soname, OPTM[k].name, OS[k].sha);
+        note("optional %s (%s) deferred until the vendor closure dlopen()s it", OPTM[k].soname, OPTM[k].name);
     }
     for (unsigned k = 0; k < NOPT; k++) if (OSPEC[k].id == 48u && OS[k].state == 1) {   /* the vendor's NVML answers for libnvidia-ml.so.1 */
         NV.state = 4; note("xnu-nvg NVML not offered: NVIDIA's %s serves libnvidia-ml.so.1", OPTM[k].name); return;
     }
     if (access(NV.path, R_OK)) { NV.state = 0; return; }
-    char saved[sizeof g_error]; memcpy(saved, g_error, sizeof saved);
-    int hashed = file_sha256(NV.path, NV.sha, NULL, NULL);
-    memcpy(g_error, saved, sizeof saved);
-    if (hashed) { snprintf(NV.error, sizeof NV.error, "cannot hash %s", NV.path); NV.state = 3; return; }
+    t_error = NV.error;
+    int hashed = file_sha256(NV.path, NV.sha, NULL, NULL, NULL);
+    t_error = NULL;
+    if (hashed) { NV.state = 3; return; }
     if (!defer || defer(NVML_ID, "libnvg-nvml.so.1", "libnvidia-ml.so.1", optional_load)) { snprintf(NV.error, sizeof NV.error, "link defer refused"); NV.state = 3; return; }
     NV.state = 1;
     note("optional libnvidia-ml.so.1 (xnu-nvg NVML %s) deferred until the vendor closure dlopen()s it, sha256=%.16s", NV.path, NV.sha);
@@ -1125,7 +1190,7 @@ static int load(void) {
     if (nvg_root_refused() || (getuid() == 0 && geteuid() != 0 && !windowserver_dropped()))
         REFUSE("refusing to host the vendor closure as root (only Apple's platform processes and the fan helper may)");
     if (sysconf(_SC_PAGESIZE) != PAGE) REFUSE("page size");
-    if (parse_manifest(g_manifest, -1)) return -1;
+    if (parse_manifest(g_manifest, -1, 0)) return -1;
     char here[PATH_MAX]; Dl_info info;
     if (!dladdr((const void *)load, &info) || !info.dli_fname) REFUSE("dladdr self");
     snprintf(here, sizeof here, "%s", info.dli_fname); char *s = strrchr(here, '/'); if (s) *s = 0;
@@ -1141,8 +1206,8 @@ static int load(void) {
     }
     driver_cache_default();
     if (stdio_start()) return -1;
-    for (unsigned i = 0; i < M.nmod; i++) if (map_module(&M.mod[i], g_dir)) return -1;
-    for (unsigned i = 0; i < M.nmod; i++) if (relocate(&M.mod[i])) return -1;
+    optional_heads();
+    if (each_module(map_module, wanted()) || each_module(relocate, NULL)) return -1;   /* an import needs every base: two steps */
     int (*treg)(unsigned, const void *, size_t, size_t, size_t) = dlsym(M.tls, "nvg_tls_register");
     int (*tfreeze)(void) = dlsym(M.tls, "nvg_tls_freeze");
     if (!treg || !tfreeze) REFUSE("TLS runtime missing");
@@ -1155,9 +1220,9 @@ static int load(void) {
     if (tfreeze()) REFUSE("TLS freeze");
     if (interpose_open()) return -1;
     if (link_registry()) return -1;
+    if (each_module(protect_module, NULL)) return -1;
     for (unsigned i = 0; i < M.nmod; i++) {
         struct module *m = &M.mod[i];
-        if (protect_module(m)) return -1;
         note("mapped %s base=%p span=0x%llx sha256=%.16s relocations=%llu", m->name, (void *)m->base, (unsigned long long)m->span, m->sha, (unsigned long long)m->count);
     }
     /* NVG_OFFLINE_COMPILE=1 (metal/shader/ws_pipelines on the Mac): the vendor modules are mapped and initialized for
@@ -1200,6 +1265,7 @@ static void io_trace_on(void) {
 }
 static void once(void) { g_state = load() ? -1 : 1; if (g_state < 0) note("REFUSED %s", g_error); else io_trace_on(); }
 int nvg_inproc_load(void) { pthread_once(&g_once, once); return g_state > 0 ? 0 : -1; }
+int nvg_inproc_load_for(const char *soname) { g_want = soname; return nvg_inproc_load(); }   /* read during the load only, which every caller waits for */
 void *nvg_inproc_gipa(void) { return nvg_inproc_load() ? NULL : (void *)g_gipa; }
 uint32_t nvg_inproc_icd_version(void) { return g_icd_version; }
 void *nvg_inproc_abi_symbol(const char *name) { return M.abi ? dlsym(M.abi, name) : NULL; }
