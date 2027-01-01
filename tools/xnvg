@@ -430,7 +430,8 @@ preflight() { # DIR: everything checked before anything changes
   local d=$1 p; [ -d "$d" ] || die "no hay paquete que instalar ($d). Compila primero o descarga la versión publicada"
   local usb=""; [ -d "$d/nvgrm" ] && usb=usb
   compatible $usb || die "este equipo no es compatible; no se ha cambiado nada"
-  [ "$(csrutil status 2>/dev/null | grep -c enabled)" = 0 ] || echo "AVISO: SIP parece activo; el USB de OpenCore lo ajusta al arrancar"
+  # a custom OpenCore config lists some protections as "enabled": only warn when SIP is whole or kext signing is on
+  csrutil status 2>/dev/null | grep -qE 'status: enabled|Kext Signing: enabled' && echo "AVISO: SIP está activo en este arranque; OpenCore lo ajusta al arrancar desde él"
   if [ -f "$d/SHA256SUMS" ]; then (cd "$d" && shasum -a 256 -c --quiet SHA256SUMS) || die "las sumas de $d no cuadran: paquete dañado"; fi
   for p in nvga nvgfb nvgmetal nvgrm; do [ -d "$d/$p" ] || echo "AVISO: el paquete no trae $p (se queda lo instalado)"; done
 }
