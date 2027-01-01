@@ -15,7 +15,8 @@ Comparado el núcleo de 27.3 (KDK 26C60, el mismo xnu que 26C62) con el de 26.7.
 | Testigos de desplazamientos que exige la guardia de NVGA | 31 de 31 |
 | Vtables de IOFramebuffer, IOService, IOUserClient, AGDC y IOAudio | iguales |
 | IOPCIDevice, IOPCIBridge | mismas ranuras; en 27 `getWorkLoop` tiene versión propia |
-| Símbolos que desaparecen en las familias | 9, internos de IOPCIFamily e IOSurface |
+| Símbolos que desaparecen en las familias | 9, internos de IOPCIFamily e IOSurface; los kexts de `cand15.2` no usan ninguno |
+| Frameworks privados enlazados | ninguno. NVGMetal hereda de `MTLIOAccelDevice` (clase privada de Metal) y conoce las rutas de `GPUCompiler` y `AppleMetalOpenGLRenderer`: por ver en 27 |
 
 El hardware también: Anathema tiene pruebas en un Ryzen 5 5500 con 12 hilos (con otra placa y una GTX 1650), y allí un driver NVIDIA de terceros mostró el escritorio, solo pantalla, en un arranque.
 
@@ -26,10 +27,10 @@ Se repite solo: `kernel/accel/tools/kdk_fetch.sh 26C60 DIR`, `check_witness.py`,
 | Hoy (OpenCore) | Con Anathema | Trabajo |
 |---|---|---|
 | OpenCore inyecta unos kexts y la colección auxiliar lleva el resto | no carga kexts del disco: todo va enlazado en un solo `xkc.bin` | enlazar los nuestros ahí |
-| Sin tope práctico de tamaño | la colección se carga en 0x2000000 y el cargador guarda su registro en 0x6000000: 64 MiB para todo | medir los nuestros |
+| Sin tope práctico de tamaño | la colección se carga en 0x2000000 y el cargador guarda su registro en 0x6000000: 64 MiB para todo | los nuestros ocupan 21,2 MB (XnuNvgRM 18,5) y 21,9 con VoodooHDA; una colección suya con NVClean acababa en 0x44ee040, así que quedarían unos 27 MiB: cabe, por confirmar al enlazar |
 | `boot-args` en `config.plist` | `xargs.txt` en la partición EFI | otro escritor en el instalador |
 | Vuelta atrás con la USB | `xkc-try.bin` y `xargs-try.txt` valen para un solo arranque; el siguiente vuelve solo | usarlo siempre para probar |
-| AMFI real con AMFIAnchor | AMFI sustituido por el suyo | AMFIAnchor fuera; ver cómo trata los gemelos firmados |
+| AMFI real con AMFIAnchor | AMFI sustituido por el suyo, sin Lilu | AMFIAnchor y AnchorInjector fuera (piden Lilu); ver cómo trata los gemelos firmados |
 | WindowServer usa nuestra tubería de pantalla | la imagen normal apaga IOPresentment (`fix39`, `fix40`) y dibuja por procesador | imagen sin esos dos parches (su opción `--gpu`) |
 | Su controlador NVIDIA no existe | NVClean pide la misma tarjeta con más prioridad (61000 frente a 3000) | dejarlo fuera de la colección |
 | Resizable BAR | su cargador reduce BAR1 a 256 MiB | comprobar BAR1 con nuestro RM |
