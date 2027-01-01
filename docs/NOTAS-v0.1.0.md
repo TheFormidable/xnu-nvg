@@ -50,7 +50,7 @@ Este instalador aún no se ha probado en el Mac.
 
 | Componente | Qué hace | Estado | Sin terminal / después |
 |---|---|---|---|
-| CUDA | Compilador y bibliotecas en `~/xnu-nvg-motores` (~5 GB de descarga, ~13 GB). Pide las Command Line Tools de Apple | Validado en la RTX 5050 | De serie; repetir: `xnvg cuda` |
+| CUDA | Compilador y bibliotecas en `~/xnu-nvg-motores` (~4 GB de descarga, ~7 GB). Pide las Command Line Tools de Apple | Validado en la RTX 5050 | De serie; repetir: `xnvg cuda` |
 | HiDPI | `boot-args` de la USB; solo si el monitor lo admite | **Sin validar** | `XNVG_HIDPI=si` |
 | HDR10 | `boot-args` de la USB y ajuste del monitor | Validado en la RTX 5050 (reinicio34) | De serie; apagar: `XNVG_HDR=no` |
 

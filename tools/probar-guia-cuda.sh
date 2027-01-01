@@ -1,58 +1,174 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-only
-# probar-guia-cuda.sh [gpu]: repite docs/OTROS-MOTORES.md de principio a fin en este Mac, en una carpeta propia
-# (~/xnu-nvg-work/guia-motores, o GUIA_DIR): clona xnu-nvg, `xnvg-cuda setup`, el ejemplo y llama.cpp sin modificar.
-# Con "gpu" sigue con las tres órdenes de «Probar en GPU»: el ejemplo, llama.cpp contra la CPU y un modelo (MODELO=ruta
-# de un .gguf; sin él, el primero de ~/Downloads). Sin sudo, y nada fuera de esa carpeta. Cada paso deja su salida en
-# resultado/NOMBRE.txt y una línea en resultado/estado.txt, que acaba en "FIN todo", en "FIN compilado (sin tarjeta)" o
-# en "FIN" y lo que falló. Antes de cada orden en la tarjeta apunta cuánta memoria le queda libre: con otro programa que
-# tenga un modelo cargado, fallan por falta de memoria.
-# Tarda más de una hora. Para dejarlo corriendo:  nohup tools/probar-guia-cuda.sh gpu > /dev/null 2>&1 &
+# probar-guia-cuda.sh: comprueba en este Mac lo que docs/OTROS-MOTORES.md promete a quien hace un motor. Con CUDA instalada,
+# el código de su autor, sin tocar, compila con la orden de su documentación y su opción de CUDA, y lo que sale arranca.
+# Todo corre como en una Terminal recién abierta: sin una variable de este proyecto, y en el PATH solo lo del sistema, nvcc,
+# cmake y go.
+#   probar-guia-cuda.sh [gpu] [ultima] [MOTOR...]
+#     MOTOR    muestra (los archivos de ejemplo de la guía, sacados de ella), llama.cpp, ollama, strata o polystrata.
+#              Si no se dice ninguno, la muestra y llama.cpp
+#     ultima   la última versión que haya publicado el autor de cada motor, en vez de la fijada aquí
+#     gpu      después, en la tarjeta: la muestra, las tarjetas que ve llama.cpp, y un modelo en llama.cpp y en Ollama
+#              (MODELO=archivo.gguf; si no, el primero de ~/Downloads). Empieza con la tarjeta por debajo de 55 °C, corta a
+#              los 70 y, si la tarjeta da un error (Xid), no le manda nada más
+# Todo queda en ~/xnu-nvg-work/guia-cuda (o GUIA_DIR), que se puede borrar entera. Cada paso deja su salida en
+# resultado/NOMBRE.txt y una línea en resultado/estado.txt, que acaba en "FIN todo" o en "FIN" y lo que falló.
+# NVG_CUDA_PREFIX: si CUDA no está instalada en /usr/local.
+# Strata y PolyStrata llevan un cambio en un archivo, el de su rama de Mac: engine/src/core/pinned.cu usa linux/mman.h, que
+# macOS no tiene. Es del motor: no hay CUDA que lo arregle.
 set -u
-W=${GUIA_DIR:-$HOME/xnu-nvg-work/guia-motores}; X=$W/xnu-nvg; L=$W/llama.cpp; R=$W/resultado; mkdir -p "$R"
-M=${MODELO:-$(ls "$HOME"/Downloads/*.gguf 2>/dev/null | head -1)}
-export NVG_GPU_OWNER="${NVG_GPU_OWNER:-probar-guia-cuda}"
-export NVG_VENDOR_ROOT="$X/vendor-local"   # todo en esta carpeta, haya lo que haya en el Mac o en el entorno
-fin() { echo "FIN $2" >> "$R/estado.txt"; echo "FIN $2 (detalle en $R)"; exit "$1"; }
-ejecuta() {  # ejecuta NOMBRE ORDEN...: guarda su salida y apunta cómo acabó y cuánto tardó
-  local n=$1 t0 rc; shift; t0=$(date +%s); echo "$(date '+%H:%M:%S') empieza $n" >> "$R/estado.txt"
-  "$@" > "$R/$n.txt" 2>&1; rc=$?
-  echo "$(date '+%H:%M:%S') $n rc=$rc $(( $(date +%s) - t0 )) s" >> "$R/estado.txt"; return $rc
+yo=$(cd "$(dirname "$0")" && pwd -P)/$(basename "$0"); H=$(dirname "$yo"); G=$H/../docs/OTROS-MOTORES.md
+P=${NVG_CUDA_PREFIX:-/usr/local}; W=${GUIA_DIR:-$HOME/xnu-nvg-work/guia-cuda}; R=$W/resultado; L=$W/limpio
+PREGUNTA="Explain in two sentences what a GPU does."
+
+if [ "${1:-}" = --ollama ]; then   # --ollama MODELO, dentro del turno de la tarjeta: su servidor, el modelo y dos preguntas
+  cd "$W/ollama" || exit 1; puerto=127.0.0.1:11999   # no el suyo: puede haber otro Ollama abierto
+  o() { "$L" env OLLAMA_HOST=$puerto ./ollama "$@"; }
+  "$L" env OLLAMA_HOST=$puerto ./ollama serve > "$R/gpu-ollama-servidor.txt" 2>&1 & s=$!
+  trap 'o rm prueba > /dev/null 2>&1; kill $s 2> /dev/null; wait $s 2> /dev/null' EXIT; n=0
+  until curl -s -o /dev/null http://$puerto/api/version; do n=$((n + 1)); [ $n -lt 60 ] && kill -0 $s 2> /dev/null || exit 1; sleep 1; done
+  printf 'FROM %s\n' "$2" > "$W/Modelfile"
+  o create prueba -f "$W/Modelfile" && o run prueba --verbose "$PREGUNTA" && o run prueba --verbose "$PREGUNTA"; exit $?
+fi
+
+gpu=; ultima=; motores=; mal=
+for a; do case $a in
+  gpu) gpu=1 ;; ultima) ultima=1 ;; muestra|llama.cpp|ollama|strata|polystrata) motores="$motores $a" ;;
+  *) sed -n '3,20p' "$yo" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac; done
+motores=${motores:- muestra llama.cpp}; J=${NVG_JOBS:-$(getconf _NPROCESSORS_ONLN)}
+mkdir -p "$R" "$W/casa" || exit 1
+di() { echo "$(date '+%H:%M:%S') $*" | tee -a "$R/estado.txt"; }
+fin() { di "FIN $2"; exit "$1"; }
+paso() {   # paso NOMBRE ORDEN...: su salida, a un archivo. Si falla, enseña sus errores y acaba
+  local n=$1 s=$SECONDS rc=0; shift
+  "$@" > "$R/$n.txt" 2>&1 || rc=$?
+  di "$n rc=$rc $((SECONDS - s)) s"
+  [ $rc = 0 ] || { grep -n 'error[: ]\|Error ' "$R/$n.txt" | head -10 | cut -c1-300; tail -15 "$R/$n.txt" | cut -c1-300; fin 1 "falló $n"; }
 }
-paso() { ejecuta "$@" || fin 1 "falló $1"; }   # al compilar, lo que falla acaba ahí
-mal=
-vram() {  # MiB libres en la tarjeta, como los publica el driver (NVGAccelerator); nada si no lo dice
-  local b; b=$(ioreg -r -c NVGAccelerator -d 1 -w0 2>/dev/null | sed -n 's/.*"vramFreeBytes"=\([0-9][0-9]*\).*/\1/p' | head -1)
-  [ -z "$b" ] || echo "$((b / 1048576)) MiB"
+arranca() {   # arranca NOMBRE TEXTO ORDEN...: abre, encuentra sus librerías y escribe TEXTO. Sin usar la tarjeta: se le esconde
+  local n=$1 q=$2; shift 2
+  paso "$n" perl -e 'alarm shift; exec @ARGV' 120 "$L" env CUDA_VISIBLE_DEVICES=-1 "$@"
+  dice "$n" "$q"
 }
-tarjeta() {  # en la tarjeta, lo que falla deja probar lo demás, salvo que la tarjeta diera un error (Xid: 99)
-  local rc=0 v; v=$(vram); echo "memoria libre en la tarjeta: ${v:-no se sabe}" >> "$R/estado.txt"
-  ejecuta "$@" || rc=$?
-  [ $rc != 99 ] || fin 1 "la tarjeta dio un error (Xid) en $1: no se le manda nada más"
-  [ $rc = 0 ] || mal="$mal $1"
+dice() { grep -Eq "$2" "$R/$1.txt" || { tail -5 "$R/$1.txt" | cut -c1-300; fin 1 "$1 no dice «$2»"; }; }
+
+di "== macOS $(sw_vers -productVersion 2> /dev/null):$motores${gpu:+, en la tarjeta}"
+A=$(cd "$P/cuda" 2> /dev/null && pwd -P) && [ -x "$P/bin/nvcc" ] || fin 1 "CUDA no está instalada en $P: tools/xnvg-cuda setup y tools/xnvg-cuda instalar"
+# el entorno de quien abre Terminal. cmake y go son los de este Mac; si no tiene cmake, el que bajó setup
+camino=$P/bin:/usr/bin:/bin:/usr/sbin:/sbin
+for o in cmake go; do
+  b=$(command -v $o || ls "${A%/cuda-sdk}"/cuda-build/$o-*/CMake.app/Contents/bin/$o 2> /dev/null | head -1)
+  [ -z "$b" ] || camino=$camino:$(dirname "$b")
+done
+printf '#!/bin/bash\nexec env -i HOME="%s" USER="$USER" TMPDIR="${TMPDIR:-/tmp}" TERM=dumb PATH="%s" "$@"\n' "$W/casa" "$camino" > "$L" && chmod +x "$L"
+# para qué tarjeta: la de este Mac, que es lo que piden las órdenes de los motores; si no tiene, hay que nombrar una
+arq=120; ! "$L" nvidia-smi -L 2> /dev/null | grep -q '^GPU 0' || arq=native
+di "$("$L" nvcc --version | tail -1), para: $arq"
+
+muestra() {
+  local f; rm -rf "$W/muestra"; mkdir "$W/muestra"; cd "$W/muestra" || exit 1
+  for f in CMakeLists.txt suma.cu main.cpp Makefile hay_cuda.c; do   # en la guía, **`NOMBRE`** y debajo su contenido
+    awk -v n="**\`$f\`**" '$0 == n { f = 1; next } f == 1 && /^```/ { f = 2; next } f == 2 && /^```/ { exit } f == 2' "$G" | sed "s,/usr/local/cuda,$P/cuda," > "$f"
+    [ -s "$f" ] || fin 1 "la guía no trae $f"
+  done
+  paso muestra-cmake "$L" sh -c 'cmake -B build -DMI_MOTOR_CUDA=ON && cmake --build build'
+  paso muestra-sin-cuda "$L" sh -c 'cmake -B sin && cmake --build sin'
+  paso muestra-make "$L" make
+  paso muestra-dlopen "$L" cc hay_cuda.c -o hay_cuda
+  arranca muestra-1 ': 3$' build/mi_motor; arranca muestra-2 ': 3$' sin/mi_motor; arranca muestra-3 ': 3$' ./mi_motor
+  arranca muestra-4 '^0 tarjetas, error 100$' ./hay_cuda
 }
-echo "== $(date) macOS $(sw_vers -productVersion 2>/dev/null) ${1:-sin tarjeta}" >> "$R/estado.txt"
-libre=$(df -g "$HOME" | awk 'NR==2{print $4}'); echo "libre en disco: ${libre:-?} GB" >> "$R/estado.txt"
-[ "${libre:-0}" -ge 30 ] || fin 1 "sin sitio en disco: hacen falta 30 GB libres"
-# los dos primeros pasos de la guía
-[ -d "$X/.git" ] || paso 1-clon git clone --branch "${XNVG_REF:-claude/nvga-24H241}" "${XNVG_REPO:-https://github.com/TheFormidable/xnu-nvg.git}" "$X"
-echo "xnu-nvg $(git -C "$X" rev-parse --short HEAD)" >> "$R/estado.txt"
-paso 2-setup nice -n 10 "$X/tools/xnvg-cuda" setup
-paso 3-ejemplo nice -n 10 "$X/tools/xnvg-cuda" test
-# llama.cpp sin modificar, en el commit probado, con las órdenes de la guía
-c=$(sed -n 's/^LLAMA_COMMIT=//p' "$X/tools/cuda-llama.sh")
-[ -d "$L/.git" ] || { git init -q "$L" && git -C "$L" fetch -q --depth 1 "${LLAMA_REPO:-https://github.com/ggml-org/llama.cpp}" "$c" && git -C "$L" checkout -q FETCH_HEAD; } || fin 1 "llama.cpp no se descargó"
-paso 4-llama-cmake nice -n 10 "$X/tools/xnvg-cuda" cmake -S "$L" -B "$L/build" -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF -DLLAMA_BUILD_SERVER=OFF
-paso 5-llama-compilar nice -n 10 "$X/tools/xnvg-cuda" cmake --build "$L/build" --target llama-completion test-backend-ops -j "${NVG_JOBS:-$(sysctl -n hw.physicalcpu 2>/dev/null || echo 4)}"
-[ "${1:-}" = gpu ] || fin 0 "compilado (sin tarjeta)"
-# la tarjeta: las tres órdenes de «Probar en GPU»; cada una espera su turno, tiene límite de tiempo y mira si hubo Xid
-ioreg -r -c XnuNvgRM -d 1 -w0 | grep -q '"xnvg-uvm" = "ready"' || fin 1 "compilado, pero el driver no está cargado (o sin UVM): la tarjeta no se prueba"
-tarjeta 6-gpu-ejemplo "$X/tools/xnvg-cuda" test gpu
-tarjeta 7-gpu-ops "$X/tools/xnvg-cuda" gpu -t 1800 "$L/build/bin/test-backend-ops" test -b CUDA0
-if [ -f "$M" ]; then
-  echo "modelo: $M" >> "$R/estado.txt"
-  tarjeta 8-gpu-modelo "$X/tools/xnvg-cuda" gpu -t 900 "$L/build/bin/llama-completion" -m "$M" -v -c 2048 -n 96 --seed 1 --temp 0 -no-cnv --no-warmup -p "Explain in two sentences what a GPU does."
-elif [ -n "$M" ]; then mal="$mal 8-gpu-modelo (no está $M)"
-else mal="$mal 8-gpu-modelo (sin modelo: MODELO=ruta.gguf)"; fi
+trae() { git -C "$S" fetch -q --depth 1 "$@"; }
+codigo() {   # codigo URL VERSIÓN ETIQUETAS: el de su autor, en $S
+  local v=$2
+  [ -z "$ultima" ] || v=$(git ls-remote --tags --refs --sort=-v:refname "$1" | sed 's,.*refs/tags/,,' | grep -E "$3" | head -1)
+  [ -n "$v" ] || fin 1 "no se sabe qué versión de $1"
+  [ -d "$S/.git" ] || git init -q "$S"
+  [ "$(git -C "$S" rev-parse -q --verify HEAD)" = "$v" ] || { trae "$1" "$v" && git -C "$S" checkout -qf FETCH_HEAD; } || fin 1 "no se pudo bajar $1 $v"
+  di "$1 $v"
+}
+para_mac() {   # para_mac URL BASE URL_DE_LA_RAMA COMMIT ARCHIVO: el cambio de la rama de Mac en ese archivo, y solo en él
+  toca=$5; git -C "$S" diff --quiet -- "$5" || return 0
+  { trae "$1" "$2" && trae "$3" "$4" && git -C "$S" diff "$2" "$4" -- "$5" | git -C "$S" apply; } || fin 1 "el cambio de $5 no entra"
+}
+motor() {   # motor NOMBRE: su código, la orden de su documentación y lo que sale
+  local S=$W/$1 toca= b t=strata arr=()
+  case $1 in
+  llama.cpp) codigo https://github.com/ggml-org/llama.cpp "$(sed -n 's/^LLAMA_COMMIT=//p' "$H/cuda-llama.sh")" '^b[0-9]+$'; cd "$S" || exit 1
+    [ $arq = native ] || arr=(-DCMAKE_CUDA_ARCHITECTURES=$arq)   # con tarjeta no se dice nada: la busca llama.cpp
+    paso $1-configurar "$L" cmake -B build -DGGML_CUDA=ON -DGGML_METAL=OFF ${arr[@]+"${arr[@]}"}
+    paso $1-compilar "$L" cmake --build build --config Release -j "$J"; b=build/bin/libggml-cuda.dylib ;;
+  ollama) codigo https://github.com/ollama/ollama 8a71c43b48a2f3adc89651b62d0ee95060f08cea '^v[0-9.]+$'; cd "$S" || exit 1   # v0.40.25
+    paso $1-configurar "$L" cmake -S llama/server --preset darwin -DGGML_CUDA=ON -DGGML_METAL=OFF -DCMAKE_CUDA_ARCHITECTURES=$arq
+    paso $1-compilar "$L" cmake --build build/llama-server-darwin --target llama-server --parallel "$J"
+    paso $1-go "$L" go build -trimpath .; b=build/llama-server-darwin/bin/llama-server ;;
+  *)
+    if [ $1 = strata ]; then set -- $1 https://github.com/Niko1221/Strata 64056e7d70b1a39ab2a69bb5bb33896e881a7bfd https://github.com/TheFormidable/Strata 6477d69f1d3a74f5fec5a1cedcae877f38bee5c8
+    else t=strata-poly; set -- $1 https://github.com/simplexai-labs/PolyStrata 739e18e914e553b53e9042810c6def0e7904d006 https://github.com/TheFormidable/PolyStrata 4f1980e6e305b727b77d2a6c73d2c819ff701162; fi
+    codigo $2 $3 '^v[0-9.]+$'; para_mac $2 $3 $4 $5 engine/src/core/pinned.cu; cd "$S" || exit 1
+    paso $1-configurar "$L" cmake -S engine -B build -DCMAKE_BUILD_TYPE=Release -DSTRATA_ENABLE_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=$arq
+    paso $1-compilar "$L" cmake --build build --target $t "-j$J"; b=$(find build -name $t -type f | head -1) ;;
+  esac
+  [ "$(git status --porcelain --untracked-files=no | cut -c4-)" = "$toca" ] || { git status --short --untracked-files=no; fin 1 "$1: al compilar cambió su código"; }
+  [ -e "$b" ] || fin 1 "$1 compiló sin su parte de CUDA"
+  otool -L "$b" | grep -q "$P/cuda/lib/libcudart\.12\.dylib" || { otool -L "$b"; fin 1 "$1 no busca CUDA donde está instalada"; }
+  ! otool -l "$b" | grep -A2 LC_RPATH | grep -q "$(dirname "$H")/" || fin 1 "$1 lleva dentro la carpeta de este repositorio"
+  t=$(strings -a "$b" | sed -n 's/^\.target \(sm_[0-9a-f]*\).*/\1/p' | sort -u | tr '\n' ' '); t=${t% }
+  [ -n "$t" ] || fin 1 "$1 no lleva código de tarjeta"
+  if [ -n "$toca" ]; then toca="con el cambio de ${toca##*/}"; else toca="sin tocar"; fi
+  di "$1: compilado para $t; su código, $toca"
+  case $1 in
+  llama.cpp) arranca $1-arranca . build/bin/llama-bench --list-devices ;;
+  ollama) arranca $1-arranca version ./ollama --version; arranca $1-servidor . "$b" --list-devices ;;
+  *) arranca $1-arranca . "$b" --help ;;
+  esac
+}
+for m in $motores; do if [ $m = muestra ]; then muestra; else motor $m; fi; done
+[ -n "$gpu" ] || fin 0 "todo (sin usar la tarjeta)"
+
+# --- en la tarjeta. xnvg-cuda gpu espera el turno, pone el límite de tiempo y mira si la tarjeta dio un error; aquí, los grados
+[ $arq = native ] || fin 1 "compilado, pero este Mac no tiene tarjeta o su driver no está cargado"
+export NVG_GPU_OWNER="probar-guia-cuda.sh $$"; T=$R/grados.txt
+"$L" nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader,nounits -l 2 > "$T" 2> /dev/null & termometro=$!
+trap 'kill $termometro 2> /dev/null' EXIT; trap 'exit 130' INT TERM
+grados() { tail -1 "$T" | tr -cd 0-9; }
+en_tarjeta() {   # en_tarjeta SEGUNDOS NOMBRE ORDEN...: lo que falla deja probar lo demás, salvo un error de la tarjeta o el calor
+  local s=$1 n=$2 p c rc=0 m=0 corte= i=0 t; shift 2
+  until c=$(grados); [ -n "$c" ] && [ "$c" -lt 55 ]; do i=$((i + 1)); [ $i -lt 300 ] || fin 1 "la tarjeta sigue a ${c:-no se sabe cuántos} °C"; sleep 1; done
+  t=$SECONDS; perl -e 'setpgrp(0, 0); exec @ARGV' "$H/xnvg-cuda" gpu -t "$s" "$@" > "$R/$n.txt" 2>&1 & p=$!
+  while kill -0 $p 2> /dev/null; do
+    c=$(grados); [ "${c:-0}" -le $m ] || m=$c
+    if [ "${c:-0}" -ge 70 ]; then corte=", cortada por calor"; kill -TERM -$p 2> /dev/null; sleep 2; break; fi
+    sleep 0.5
+  done
+  [ -z "$corte" ] || kill -KILL -$p 2> /dev/null
+  wait $p 2> /dev/null || rc=$?; kill -KILL -$p 2> /dev/null   # y que no quede nada suyo en la tarjeta
+  c=${NVG_GPU_LOCK:-$HOME/xnu-nvg-work/.gpu-lock}; ! grep -qs "^$NVG_GPU_OWNER:" "$c/owner" || rm -rf "$c"
+  di "$n rc=$rc $((SECONDS - t)) s, hasta $m °C$corte"
+  [ $rc != 99 ] || fin 1 "la tarjeta dio un error (Xid) en $n: no se le manda nada más"
+  [ -z "$corte" ] || fin 1 "$n llegó a $m °C"
+  [ $rc = 0 ] || { tail -5 "$R/$n.txt" | cut -c1-300; mal="$mal $n"; }
+  return $rc
+}
+M=${MODELO:-$(ls "$HOME"/Downloads/*.gguf 2> /dev/null | head -1)}
+modelo() { [ -f "$M" ] || { mal="$mal $1 (sin modelo: MODELO=archivo.gguf)"; return 1; }; di "modelo: ${M##*/}"; }
+for m in $motores; do case $m in
+muestra)
+  ! en_tarjeta 60 gpu-muestra "$L" "$W/muestra/build/mi_motor" || dice gpu-muestra '^en la tarjeta: 3$'
+  ! en_tarjeta 60 gpu-muestra-make "$L" "$W/muestra/mi_motor" || dice gpu-muestra-make '^en la tarjeta: 3$'
+  ! en_tarjeta 60 gpu-dlopen "$L" "$W/muestra/hay_cuda" || dice gpu-dlopen '^[1-9][0-9]* tarjetas, error 0$' ;;
+llama.cpp)
+  ! en_tarjeta 120 gpu-llama-lista "$L" "$W/llama.cpp/build/bin/llama-bench" --list-devices || { dice gpu-llama-lista 'CUDA0'; grep -E '^ *[A-Za-z]+[0-9]*: ' "$R/gpu-llama-lista.txt" | cut -c1-160; }
+  if modelo gpu-llama; then
+    ! en_tarjeta 300 gpu-llama "$L" "$W/llama.cpp/build/bin/llama-completion" -m "$M" --device CUDA0 -ngl 99 -fit off -ub 256 -c 2048 -n 200 --seed 1 --temp 0 -no-cnv -v -p "$PREGUNTA" \
+      || { dice gpu-llama 'offloaded [1-9]'; grep -E 'offloaded|CUDA0 model buffer|eval time' "$R/gpu-llama.txt" | cut -c1-160; }
+  fi ;;
+ollama)
+  if modelo gpu-ollama; then
+    ! en_tarjeta 600 gpu-ollama "$yo" --ollama "$M" || { grep -E '^eval rate' "$R/gpu-ollama.txt"; dice gpu-ollama-servidor 'offloaded [1-9]'; grep -oE 'offloaded [0-9/]+ layers' "$R/gpu-ollama-servidor.txt" | tail -1; }
+  fi ;;
+*) di "$m: en la tarjeta pide un modelo preparado para él; aquí solo se comprueba que compila y arranca" ;;
+esac; done
 [ -z "$mal" ] || fin 1 "en la tarjeta falló:$mal"
 fin 0 "todo"

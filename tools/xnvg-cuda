@@ -3,10 +3,10 @@
 # xnvg-cuda: el toolkit de CUDA en este Mac (Intel, con una NVIDIA bajo xnu-nvg), para compilar programas CUDA sin cambiar
 # su código. NVIDIA no publica CUDA para macOS. Aquí el compilador (nvcc) es clang (LLVM) contra un árbol de toolkit propio:
 # las cabeceras de CUDA 12.9 y, detrás de nuestros .dylib, las librerías de NVIDIA para Linux sin modificar.
-# docs/OTROS-MOTORES.md cuenta cómo se compila un programa y qué hace cada pieza.
+# docs/OTROS-MOTORES.md cuenta cómo se compila un programa; docs/CUDA-COMPILADOR.md, qué hace cada pieza.
 #   xnvg-cuda setup           lo prepara todo, una vez (sin sudo y sin GPU): clang 23.1.7, CMake 3.31.8, el driver y el
 #                             toolkit CUDA 12.9 de NVIDIA (cada uno con su SHA-256) y el árbol. En un Mac sin nada
-#                             descarga unos 4 GB y ocupa unos 14 GB. Repetirlo solo trae y compila lo que falte o haya
+#                             descarga unos 3,8 GB y ocupa unos 7,2 GB. Repetirlo solo trae y compila lo que falte o haya
 #                             cambiado
 #   xnvg-cuda instalar        lo pone donde cualquier programa o compilación lo busca: /usr/local/cuda, nvcc y nvidia-smi
 #                             en el PATH y las librerías en /usr/local/lib (tools/cuda-sistema.sh). Desde entonces un
@@ -24,8 +24,8 @@
 #                             CUDA_PATH y CMAKE_TOOLCHAIN_FILE
 # NVG_VENDOR_ROOT: dónde se guarda todo. Por defecto, vendor-local de este clon, y nunca el de otro clon. Si se nombra
 # otra carpeta, setup deja vendor-local como enlace a ella: ahí busca el driver de NVIDIA lo que se compile.
-# NVG_TOOLKIT_NO_EXTRAS=1 en setup: sin cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG, CUPTI ni cuDNN (unos 3 GB de
-# descarga y 13 GB en disco). Para añadirlas después, setup otra vez sin la variable.
+# NVG_TOOLKIT_NO_EXTRAS=1 en setup: sin cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG, CUPTI ni cuDNN (unos 2 GB de
+# descarga y 2,7 GB en disco). Para añadirlas después, setup otra vez sin la variable.
 # CUPTI: setup deja la 13.0.85, validada en la RTX 5050; un programa la usa con <nvg_cupti_cuda12.h> en vez de <cupti.h>
 # (docs/CUDA-UVM.md). NVG_TOOLKIT_CUPTI=12 en setup: la 12.9.79, que no conoce el chip de esa tarjeta (GB207).
 # NVG_CUDA_REBUILD=1 en setup: compila otra vez nuestro cargador aunque sus fuentes no hayan cambiado.

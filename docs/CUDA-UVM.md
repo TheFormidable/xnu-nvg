@@ -80,9 +80,9 @@ NVIDIA no publica `nvcc` para macOS. Como hace el driver de referencia, el códi
 - `bin/ptxas` y `bin/fatbinary`: programas nuestros que llaman al compilador de PTX (libnvidia-ptxjitcompiler) y a libnvfatbin de NVIDIA a través de sus dylib;
 - `lib/`: las dylib de trampolines (libcuda, libcudart, libcublas, libcublasLt, libnvrtc, libnvidia-ml, libnvfatbin).
 
-Por defecto el programa lleva un cubin sm_90 y su PTX, y libcuda compila ese PTX para sm_120 la primera vez (en llama.cpp, unos 3,5 min; después va a la caché). Con clang 20.1.7 o 23.1.7 se puede llevar código sm_120 propio.
+Sin nombrar arquitectura, el programa lleva PTX de sm_75 y libcuda lo compila para la tarjeta la primera vez (en llama.cpp, más de un minuto; después va a la caché). Con `native` o `120` lleva su código propio.
 
-La forma de usarlo es `tools/xnvg-cuda`, que pone todos los ajustes que clang necesita, sin parchear nada de NVIDIA ni de LLVM. Cuáles son y por qué cada uno: [OTROS-MOTORES.md](OTROS-MOTORES.md#qué-hace-por-dentro). `tools/cuda-llama.sh deps|build|run|ops` es la ruta manual anterior, solo para llama.cpp: pone esos ajustes a mano y sigue traduciendo `-use_fast_math` como `-ffast-math`; su `ops [OP]` ejecuta `test-backend-ops`, que compara cada operación en la tarjeta con la CPU. `native/cuda/sdk_feat_gpu.cu` prueba en la tarjeta, una por proceso, las funciones de dispositivo que usa un programa real.
+Se usa como en Linux una vez instalado (`tools/xnvg-cuda instalar`): su `nvcc` pone todos los ajustes que clang necesita, sin parchear nada de NVIDIA ni de LLVM. Cuáles son y por qué cada uno: [CUDA-COMPILADOR.md](CUDA-COMPILADOR.md#qué-hace-por-dentro). `tools/cuda-llama.sh deps|build|run|ops` es la ruta manual anterior, solo para llama.cpp: pone esos ajustes a mano y sigue traduciendo `-use_fast_math` como `-ffast-math`; su `ops [OP]` ejecuta `test-backend-ops`, que compara cada operación en la tarjeta con la CPU. `native/cuda/sdk_feat_gpu.cu` prueba en la tarjeta, una por proceso, las funciones de dispositivo que usa un programa real.
 
 ### CUPTI y la RTX 5050
 

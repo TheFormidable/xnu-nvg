@@ -20,7 +20,8 @@ Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se 
 | [NVIDIA-620-85.02.md](NVIDIA-620-85.02.md) | migración de versión, extracción de firmware y límites de validación. |
 | [Basalt en macOS Intel](https://github.com/TheFormidable/basalt/tree/macos-intel) | puerto experimental, en su propio repositorio |
 | [CUDA-UVM.md](CUDA-UVM.md) | CUDA sobre `/dev/nvidia-uvm`: estado, pruebas, `libcuda.dylib`, compilar CUDA en macOS y llama.cpp |
-| [OTROS-MOTORES.md](OTROS-MOTORES.md) | Guía para autores de motores de inferencia: compilar con nuestro CUDA sin cambiar el proyecto (`tools/xnvg-cuda`), cómo se portaron llama.cpp, Ollama, Strata, PolyStrata y Basalt (experimental), y qué está validado |
+| [OTROS-MOTORES.md](OTROS-MOTORES.md) | Guía para quien hace un motor o una app: usar CUDA en un Mac Intel con solo su opción de CUDA, una muestra completa, qué hubo que ajustar en llama.cpp, Ollama, Strata, PolyStrata y Basalt y de quién era, y qué está validado |
+| [CUDA-COMPILADOR.md](CUDA-COMPILADOR.md) | El compilador de CUDA por dentro: diferencias con `nvcc`, arquitecturas, coma flotante y sus pruebas |
 | [BASALT.md](BASALT.md) | El caso Basalt completo: cómo se adaptó, qué falló, cómo se midió, coma flotante y lo que queda abierto |
 | [B1-B4-INTERNO.md](B1-B4-INTERNO.md) | arranque desde el disco interno con guardia de arranque (arranque verificado por Isaac, 25-dic) |
 | [B2-AMFI.md](B2-AMFI.md) | AMFI encendido: CA propia con AMFIAnchor y gemelos Mach-O firmados del cierre ELF (en uso desde reinicio3) |

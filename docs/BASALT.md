@@ -13,7 +13,7 @@
 | --- | --- |
 | ¿Compila? | Sí, entero, con clang 23.1.7 y nuestro CUDA 12.9: los modelos `qwen4exp` y `gemma4`. La rama cambia o añade 51 archivos (650 líneas añadidas, contando su página de documentación) |
 | ¿Genera? | Sí. Qwen4-35B-A3B en NVFP4, un archivo de 34,4 GB, en una tarjeta de 8 GB: 82, 157 y 82 tokens por segundo en conversación, JSON y prosa |
-| ¿Y frente a otros motores? | Más rápido que Strata y PolyStrata con el mismo modelo, gastando más RAM: [tabla y límites](OTROS-MOTORES.md#basalt-strata-y-polystrata-con-el-mismo-modelo) |
+| ¿Y frente a otros motores? | Más rápido que Strata y PolyStrata con el mismo modelo, gastando más RAM: [tabla y límites](#basalt-strata-y-polystrata-con-el-mismo-modelo) |
 | ¿Pasa sus pruebas? | Las 8 de su capa de macOS, sí. De 9 pruebas de núcleos lanzadas, 6 dan el resultado exacto; con una opción de compilación, 7 |
 | ¿Errores de tarjeta? | Un Xid 13, por los grupos de bloques, ya arreglado. Ninguno desde entonces |
 | ¿Qué hubo que arreglar en xnu-nvg? | Un cuelgue del escritorio al fijar mucha RAM (driver) y, en la herramienta de compilar, el código para sm_120, el aviso de `__cluster_dims__` y la traducción de `-use_fast_math` |
@@ -67,7 +67,7 @@ xnu-nvg/tools/xnvg-cuda cmake --build basalt/build -j 4 --target basalt basalt-b
 En el Mac tardó unos 32 minutos con 4 trabajos. Dos avisos:
 
 - `-DNVG_CUDA_CLUSTER_DIMS_AT_LAUNCH` es una promesa: le dice a la herramienta que la forma de cada grupo de bloques se da al lanzar el núcleo. En esta rama es verdad para los modelos `qwen4exp` y `gemma4`. **No** lo es para `mistral5`, `inkling2` ni `deepseek41`: sus núcleos con grupos no están arreglados y leerían fuera de su memoria. No los compiles con esa opción.
-- Lo que se ejecutó en el Mac fue este mismo código antes de ordenarlo en los seis commits de la rama, y con la herramienta en el commit `526102af` de xnu-nvg, anterior al aviso de `__cluster_dims__` y al cambio de [coma flotante](OTROS-MOTORES.md#coma-flotante). La rama, tal como está publicada y con la herramienta de hoy, **no está validada físicamente**: en la nube (Linux, clang 23.1.7) se compilaron así los tres archivos que tienen grupos.
+- Lo que se ejecutó en el Mac fue este mismo código antes de ordenarlo en los seis commits de la rama, y con la herramienta en el commit `526102af` de xnu-nvg, anterior al aviso de `__cluster_dims__` y al cambio de [coma flotante](CUDA-COMPILADOR.md#coma-flotante). La rama, tal como está publicada y con la herramienta de hoy, **no está validada físicamente**: en la nube (Linux, clang 23.1.7) se compilaron así los tres archivos que tienen grupos.
 
 Para ejecutarlo, desde la carpeta `basalt`, con un Python 3.12 que tenga los paquetes de su `pyproject.toml`:
 
@@ -92,7 +92,7 @@ Se hizo en tres tandas: primero compilar en la nube (Linux, con el mismo clang y
 | 4 | `__nv_atomic_fetch_add` no existe | Los `__nv_atomic_*` son funciones internas de `nvcc` | La misma operación atómica, escrita en PTX: `atom.acq_rel.gpu.global.add.s32` |
 | 5 | `atomic_ref.h: error: cannot initialize a parameter of type 'unsigned int *' with an lvalue of type 'const unsigned int *'` | La biblioteca de C++ de macOS (libc++) no admite `std::atomic_ref` sobre un dato `const`; la de GCC, sí | `const_cast` en los tres sitios que solo leen |
 | 6 | `error: no matching function for call to 'cudaGraphAddNode'` | Basalt está escrito para CUDA 13; en CUDA 12 esa función no lleva el argumento de datos de arista. Lo mismo con `cudaMemcpyBatchAsync` | Las dos formas, tras `#if CUDART_VERSION >= 13000`. De CUDA 13 no hizo falta nada más: al arrancar dice `CUDA driver 13.5 / runtime 12.9` |
-| 7 | Con clang 20.1.7 no compila `gdn_window.cu` | Usa grupos de bloques (`cooperative_groups::this_cluster`), que para clang 20 no existen | clang 23.1.7. Hubo que enseñar a `xnvg-cuda` a montar su árbol con ese clang y a compilar para sm_120 ([guía](OTROS-MOTORES.md#código-propio-para-la-serie-rtx-50-sm_120)) |
+| 7 | Con clang 20.1.7 no compila `gdn_window.cu` | Usa grupos de bloques (`cooperative_groups::this_cluster`), que para clang 20 no existen | clang 23.1.7. Hubo que enseñar a `xnvg-cuda` a montar su árbol con ese clang y a compilar para sm_120 ([guía](CUDA-COMPILADOR.md#lo-medido-con-código-propio-para-la-serie-rtx-50)) |
 | 8 | CMake: pide el runtime estático de CUDA, comprueba `nvcc --version` y una prueba usa `--wrap`, del enlazador de GNU | Nuestro árbol solo trae el runtime compartido, el compilador es clang y el enlazador es el de Apple | `CUDA::cudart` en macOS, sin esa comprobación, la ruta de cuBLAS por `rpath` y esa prueba fuera |
 
 ### 2. Compilar en el Mac
@@ -195,17 +195,42 @@ Primera medida, con `basalt-bench` y dos repeticiones (23-dic, 20:00):
 | JSON con estructura (`struct`) | 159 ± 6 | 93,2 % |
 | Prosa (`prose`) | 68 ± 2 | 50,0 % |
 
-Por el servidor, con el método de la comparación (20:45): **82,5, 157 y 81,7** tokens por segundo, con 31 s de carga del modelo, 5,2 GiB de tarjeta y la RAM libre bajando de 20,3 a 4,5 GiB. La tabla con Strata y PolyStrata, y todo lo que la limita, está en la [guía](OTROS-MOTORES.md#basalt-strata-y-polystrata-con-el-mismo-modelo).
+Por el servidor, con el método de la comparación (20:45): **82,5, 157 y 81,7** tokens por segundo, con 31 s de carga del modelo, 5,2 GiB de tarjeta y la RAM libre bajando de 20,3 a 4,5 GiB. La tabla con Strata y PolyStrata, y todo lo que la limita, está [abajo](#basalt-strata-y-polystrata-con-el-mismo-modelo).
 
 Las dos medidas no se contradicen. Las preguntas son las mismas, pero `basalt-bench` responde a la conversación y a la prosa con temperatura 0,6 y 1200 tokens, usa otro contexto y cuenta de otra forma. Y entre corridas iguales hay dispersión: una repetición posterior de la prosa dio 69,5 en vez de 82.
 
 Ningún Xid en ninguna de estas corridas.
 
+## Basalt, Strata y PolyStrata con el mismo modelo
+
+El 23-dic-2026 se midieron los tres motores en la RTX 5050 (driver 620.85.02, 32 GB de RAM) con el mismo modelo, Qwen4-35B-A3B, y las mismas tres preguntas: una de conversación, una que pide JSON con estructura y una de prosa. Cada respuesta, de 512 tokens, con temperatura 0 y contexto de 8192 tokens. Cada motor se arrancó con su propio servidor, y los tres recibieron las mismas peticiones (hablan la misma API). Cada cifra es la mediana de tres corridas, tras una de calentamiento, en tokens por segundo contados desde el primer token:
+
+| Motor | Conversación | JSON | Prosa | Carga del modelo | RAM libre al empezar y en el peor momento |
+| --- | --- | --- | --- | --- | --- |
+| Basalt, con su borrador (`dflash2`) | 82,5 | 157 | 81,7 | 31 s | 20,3 y 4,5 GiB |
+| Strata, con su modelo de borrador (MTP) | 59,6 | 68,6 | 59,6 | 21 s | 16,0 y 8,1 GiB |
+| PolyStrata, sin modelo de borrador | 64,6 | 51,6 | 65,7 | 26 s | 19,2 y 12,9 GiB |
+| Strata, sin modelo de borrador | 48,9 | 62,5 | 54,7 | 18 s | 16,4 y 7,8 GiB |
+
+Ningún Xid. Los cuatro usaron entre 5,2 y 5,5 GiB de la tarjeta. La tabla es la del informe de la prueba, contrastada con las corridas de los registros de cada motor en lo que estos enseñan. El método, con las tres preguntas y la forma de contar, está en [BASALT.md](#cómo-se-midió).
+
+No es una comparación limpia. Hay que leerla con estos límites:
+
+- **No es el mismo archivo de modelo.** Basalt usa el suyo en NVFP4 (34,4 GB). Strata y PolyStrata usan uno más comprimido, IQ2_XXS (archivos de 11 a 12 GB). Comprimir menos suele dar mejores respuestas y pide más memoria; aquí no se ha medido la calidad de las respuestas.
+- **La memoria.** Basalt fue el que menos RAM libre dejó: 4,5 GiB. Al cargar avisó de que lo que necesita (19,8 GiB) no cabía entre la tarjeta y la RAM libres (19,6 GiB), y dejó 26 piezas del modelo (sus «expertos») para leerlas del disco. Además cada motor empezó con una cantidad distinta de RAM libre.
+- **«Sin modelo de borrador» no es «sin adelantar».** Strata y PolyStrata adelantan tokens por su cuenta cuando el texto se repite, aunque no tengan cargado un modelo de borrador: en la pregunta de JSON acertaron 624 de 1030 y 719 de 1785. A Basalt no se le puede apagar el suyo con este modelo, y PolyStrata no tenía ninguno descargado.
+- **Cómo se cuenta.** El tiempo hasta el primer token queda fuera de esas cifras: de 0,2 a 0,4 s en todos, salvo 0,9 s en Basalt con JSON. Contándolo, como hace Basalt en su propio registro, su JSON sale a unos 123 tokens por segundo, no a 157.
+- **Ajustes distintos.** Basalt deja libres 700 MiB de la tarjeta y los otros 512 MiB; PolyStrata guarda el contexto en otro formato (`q8_0`; los demás, `int8`).
+- **Dispersión.** PolyStrata con JSON dio 64, 51 y 52 en sus tres corridas.
+- **No son las cifras de `basalt-bench`** de [más arriba](#resultados) (60, 159 y 68). Las preguntas son las mismas, pero `basalt-bench` responde a la conversación y a la prosa con temperatura 0,6 y 1200 tokens, usa otro contexto y cuenta de otra forma.
+- **Las respuestas no se repiten.** Las tres respuestas a la pregunta de JSON salieron iguales en los cuatro casos; las de conversación y prosa, distintas en los cuatro, aun con temperatura 0 ([por qué](#la-misma-pregunta-da-textos-distintos)). Cada velocidad es, pues, de tres textos que no son idénticos.
+- Los tres motores se compilaron antes del cambio de [coma flotante](CUDA-COMPILADOR.md#coma-flotante) de la herramienta.
+
 ## Coma flotante: lo que enseñó Basalt
 
 Tres de las nueve pruebas de núcleos (`dec_gdn_parity`, `gqa_attn_parity` y `gdn_seg_split_parity`) no daban el resultado exacto. Comparan **bit a bit**: un núcleo nuevo contra el núcleo al que sustituye, o contra unas huellas guardadas. Las diferencias eran de redondeo (como mucho 1,3 × 10⁻⁷ del valor mayor en `gdn_seg_split`), pero para esas pruebas un bit distinto es un fallo.
 
-Para buscar la causa se comparó, en Linux y núcleo a núcleo, el código de tarjeta que escribe el compilador de NVIDIA con el que escribe clang. Salieron tres diferencias, que valen para cualquier motor y están contadas en la [guía](OTROS-MOTORES.md#coma-flotante). Dos se arreglaron en la herramienta. La tercera es la que toca a estas pruebas: **cuándo se juntan una multiplicación y una suma en una sola operación (FMA)**, que redondea una vez en lugar de dos.
+Para buscar la causa se comparó, en Linux y núcleo a núcleo, el código de tarjeta que escribe el compilador de NVIDIA con el que escribe clang. Salieron tres diferencias, que valen para cualquier motor y están contadas en la [guía](CUDA-COMPILADOR.md#coma-flotante). Dos se arreglaron en la herramienta. La tercera es la que toca a estas pruebas: **cuándo se juntan una multiplicación y una suma en una sola operación (FMA)**, que redondea una vez en lugar de dos.
 
 | Lo que está escrito | `nvcc` | clang, por defecto | clang con `-ffp-contract=on` | La herramienta desde el 24-dic |
 | --- | --- | --- | --- | --- |
@@ -217,7 +242,7 @@ Para buscar la causa se comparó, en Linux y núcleo a núcleo, el código de ta
 
 (La tabla es el código máquina final, leído el 24-dic con el desensamblador de NVIDIA en lo que compilan `nvcc` 12.9.86 y clang. La primera versión, del 23-dic, miraba solo lo que escribe el compilador de NVIDIA y decía que `nvcc` no junta las restas. Su compilador no las junta, pero las deja sin fijar el redondeo y su ensamblador las junta después.)
 
-Consecuencia: **hasta el 23-dic ningún modo de clang juntaba en los mismos sitios que `nvcc`.** Desde el 24-dic la herramienta le pide a clang la regla que sigue el compilador de NVIDIA y, sin opción ninguna, escribe lo mismo que `nvcc` en los núcleos de prueba ([guía](OTROS-MOTORES.md#las-fusiones-medidas)).
+Consecuencia: **hasta el 23-dic ningún modo de clang juntaba en los mismos sitios que `nvcc`.** Desde el 24-dic la herramienta le pide a clang la regla que sigue el compilador de NVIDIA y, sin opción ninguna, escribe lo mismo que `nvcc` en los núcleos de prueba ([guía](CUDA-COMPILADOR.md#las-fusiones-medidas)).
 
 Con Basalt la comparación se hizo con el `nvcc` de verdad, sin tarjeta, sobre sus archivos de GDN y de atención (161 núcleos, para sm_120): escriben exactamente las mismas operaciones que con `nvcc` 53 núcleos (antes 15), se acercan 114 y no se aleja ninguno. Los que no llegan a iguales es por la forma del código, no por la regla: `nvcc` despliega más los bucles, y cada compilador deja distinto número de operaciones. De los 35 núcleos de atención solo 2 salen iguales, antes y ahora. **Falta repetir las tres pruebas en la tarjeta con Basalt recompilado así.**
 
@@ -279,14 +304,14 @@ Para quien mida: una diferencia entre dos textos no dice nada de un cambio en el
 | Fijar mucha RAM ya no bloquea el escritorio (mapeo DMA) | `8e806771` | Sí: cargas de 15 GiB sin ningún informe de WindowServer |
 | `xnvg-cuda` compila para sm_120 y sm_120a, con clang 20.1.7 o 23.1.7 | `526102af` | Sí, con el 23.1.7 (llama.cpp y Basalt). Con el 20.1.7, no |
 | Un núcleo con `__cluster_dims__` ya no compila en silencio | `36daf970` | En parte: el arreglo se vio funcionar en dos núcleos de Basalt, antes de existir el aviso |
-| `-use_fast_math` se traduce como lo que hace NVIDIA, la raíz cuadrada exacta por defecto y `--fmad=false` | `3d7ddc9f`, `996d7bfa` | Sí, con una sonda propia: antes y después del arreglo, con dos compiladores ([guía](OTROS-MOTORES.md#coma-flotante)). Ni llama.cpp ni Basalt se han ejecutado todavía recompilados con ello |
-| Con `-use_fast_math`, las once funciones rápidas de NVIDIA y no solo cinco (24-dic) | `3eaf112f` | Sí, con la sonda propia (24-dic, clang 19.1.7 y 23.1.7): las seis nuevas no se apartan de la función más de 7,8e-6 ([guía](OTROS-MOTORES.md#coma-flotante)). Basalt no se ha ejecutado recompilado con ello |
-| Multiplicar y sumar se juntan donde las junta `nvcc` (24-dic) | `c9586f01` | Sí, con la sonda propia (24-dic, clang 19.1.7 y 23.1.7): la suma y la resta salen juntas y el producto que además se guarda, no. Comparado también con el `nvcc` de verdad núcleo a núcleo, sin tarjeta ([guía](OTROS-MOTORES.md#las-fusiones-medidas)). Las tres pruebas de núcleos de Basalt compiladas así se lanzaron en la tarjeta el 24-dic: dos pasan sin ninguna diferencia ([arriba](#coma-flotante-lo-que-enseñó-basalt)). Basalt entero no se ha ejecutado recompilado con ello |
+| `-use_fast_math` se traduce como lo que hace NVIDIA, la raíz cuadrada exacta por defecto y `--fmad=false` | `3d7ddc9f`, `996d7bfa` | Sí, con una sonda propia: antes y después del arreglo, con dos compiladores ([guía](CUDA-COMPILADOR.md#coma-flotante)). Ni llama.cpp ni Basalt se han ejecutado todavía recompilados con ello |
+| Con `-use_fast_math`, las once funciones rápidas de NVIDIA y no solo cinco (24-dic) | `3eaf112f` | Sí, con la sonda propia (24-dic, clang 19.1.7 y 23.1.7): las seis nuevas no se apartan de la función más de 7,8e-6 ([guía](CUDA-COMPILADOR.md#coma-flotante)). Basalt no se ha ejecutado recompilado con ello |
+| Multiplicar y sumar se juntan donde las junta `nvcc` (24-dic) | `c9586f01` | Sí, con la sonda propia (24-dic, clang 19.1.7 y 23.1.7): la suma y la resta salen juntas y el producto que además se guarda, no. Comparado también con el `nvcc` de verdad núcleo a núcleo, sin tarjeta ([guía](CUDA-COMPILADOR.md#las-fusiones-medidas)). Las tres pruebas de núcleos de Basalt compiladas así se lanzaron en la tarjeta el 24-dic: dos pasan sin ninguna diferencia ([arriba](#coma-flotante-lo-que-enseñó-basalt)). Basalt entero no se ha ejecutado recompilado con ello |
 
 ## Lo que queda abierto
 
 - **Repetir las respuestas con la colocación fijada** (`--adapt-swaps 0 --peer-adapt-swaps 0 --expert-cache N`), para confirmar [por qué la misma pregunta da textos distintos](#la-misma-pregunta-da-textos-distintos). Tampoco se ha mirado si en Linux, con el mismo equipo, pasa lo mismo.
-- **Basalt entero compilado con la herramienta del 24-dic** (junta multiplicaciones y sumas donde `nvcc`, y con `-use_fast_math` usa las funciones rápidas de NVIDIA en `expf`, `powf`, `tanhf` y otras tres: [guía](OTROS-MOTORES.md#coma-flotante)): la versión `354283a`, compilada así, generó en la tarjeta el 25-dic ([arriba](#puesto-al-día-el-24-dic-la-versión-354283a)), en una sola corrida y sin repetir la comparación con los otros motores. La primera versión, la de este documento, no se ha vuelto a ejecutar compilada así. Tampoco se ha ejecutado ninguna compilada con `--fmad=false`.
+- **Basalt entero compilado con la herramienta del 24-dic** (junta multiplicaciones y sumas donde `nvcc`, y con `-use_fast_math` usa las funciones rápidas de NVIDIA en `expf`, `powf`, `tanhf` y otras tres: [guía](CUDA-COMPILADOR.md#coma-flotante)): la versión `354283a`, compilada así, generó en la tarjeta el 25-dic ([arriba](#puesto-al-día-el-24-dic-la-versión-354283a)), en una sola corrida y sin repetir la comparación con los otros motores. La primera versión, la de este documento, no se ha vuelto a ejecutar compilada así. Tampoco se ha ejecutado ninguna compilada con `--fmad=false`.
 - **Sin validar físicamente:** la rama `macos-intel` tal como está publicada (la `macos-intel-354283a` sí corrió tal cual), `gemma4` (solo compila), y cualquier tarjeta que no sea la RTX 5050.
 - **Sin probar:** el servidor con la API de OpenAI desde otros programas, los demás modelos (los de `mistral5`, `inkling2` y `deepseek41` tienen núcleos con grupos sin arreglar) y la comparación con el mismo equipo arrancado en Linux.
 - **La calidad de las respuestas** no se ha medido: solo se ha leído que tienen sentido.
