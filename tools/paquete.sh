@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # paquete.sh: turn a validated tanda (build/reinicioN-usb, as tools/tanda_final.sh installs it) into what a user downloads.
 #   tools/paquete.sh DIR [VERSION]   (on the Mac, no sudo) -> build/paquete/
-#     xnu-nvg-VERSION.tar.gz   tar -xzf ... && cd xnu-nvg-VERSION && sudo ./instalar.command
-#     xnu-nvg-VERSION.pkg      double click (Installer.app); its postinstall runs "xnvg instalar" on the payload
+#     xnu-nvg-VERSION-lite.tar.gz   tar -xzf ... && cd xnu-nvg-VERSION && sudo ./instalar.command
+#     xnu-nvg-VERSION-lite.pkg or -full.pkg (XNVG_CON_NVIDIA=1)   double click (Installer.app); its postinstall runs "xnvg instalar" on the payload
 #   Inside: payload/ (DIR without NVIDIA's libraries and firmware: tools/nvidia.sh puts them back at install), the install scripts of the repository at their usual paths, the Vulkan for
 #   apps libraries of build/, and SHA256SUMS over everything. Nothing is installed here.
 set -eu
@@ -13,6 +13,8 @@ VER=${2:-$(git -C "$X" describe --tags --always 2>/dev/null || date +%Y%m%d)}
 # VERSION ends up in folder names that are erased and in a script that Installer runs as root: nothing but these
 [[ $VER =~ ^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$ && $VER != *..* ]] || { echo "PAQUETE FAIL versión no válida: $VER" >&2; exit 1; }
 O=$X/build/paquete; P=$O/xnu-nvg-$VER
+TIPO=lite; [ "${XNVG_CON_NVIDIA:-0}" != 1 ] || TIPO=full   # full: everything of NVIDIA inside. lite: the user's Mac downloads it from NVIDIA
+N=$O/xnu-nvg-$VER-$TIPO
 if [ "${XNVG_CON_NVIDIA:-0}" = 1 ]; then   # complete package: CUDA's toolkit goes once, in cuda/, not inside NVGMetal too
   mkdir -p "$O"; T=$O/tanda-$VER; rm -rf "$T"; cp -cRp "$D" "$T" 2>/dev/null || { rm -rf "$T"; cp -Rp "$D" "$T"; }; D=$T; rm -f "$D/instalar.log" "$D/vuelta-atras.txt"
   if [ -n "$(bash "$X/tools/nvidia.sh" sin-toolkit "$D" | tee /dev/stderr)" ]; then   # the bundle changed: signed again
@@ -95,8 +97,8 @@ if command -v xattr >/dev/null 2>&1; then
 fi
 find "$P" -name '._*' -delete
 if [ "${XNVG_CON_NVIDIA:-0}" != 1 ]; then   # the complete one is only a .pkg
-  tar -czf "$O/xnu-nvg-$VER.tar.gz" -C "$O" "xnu-nvg-$VER"
-  echo "PAQUETE $O/xnu-nvg-$VER.tar.gz"
+  tar -czf "$N.tar.gz" -C "$O" "xnu-nvg-$VER"
+  echo "PAQUETE $N.tar.gz"
 fi
 if command -v pkgbuild >/dev/null; then
   # pkgbuild compares versions numerically: a tag (v1.2.3) gives 1.2.3; a bare commit hash gives 0.0.0
@@ -121,7 +123,7 @@ PI
   cat > "$O/distribution.xml" <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="1">
-  <title>xnu-nvg $VER</title>
+  <title>xnu-nvg $VER $TIPO</title>
   <license file="licencias.txt"/>
   <options customize="never" require-scripts="false"/>
   <!-- the driver goes into the running system: another disk can be picked, and is told why it cannot -->
@@ -140,16 +142,16 @@ function arranque() {
   <pkg-ref id="org.theformidable.xnu-nvg" onConclusion="RequireRestart">$(basename "$S.componente.pkg")</pkg-ref>
 </installer-gui-script>
 XML
-  productbuild --distribution "$O/distribution.xml" --resources "$Q" --package-path "$O" "$O/xnu-nvg-$VER.pkg" >/dev/null
+  productbuild --distribution "$O/distribution.xml" --resources "$Q" --package-path "$O" "$N.pkg" >/dev/null
   rm -rf "$S.componente.pkg" "$Q" "$O/distribution.xml"
   # the two double-click apps are compiled on the user's Mac at install time: fail here if their script does not compile
   XNVG_APPS=$O/apps-prueba bash "$X/tools/xnvg" crear-apps || { echo "PAQUETE FAIL las apps de volver y desinstalar no compilan" >&2; exit 1; }
   rm -rf "$O/apps-prueba"
-  echo "PAQUETE $O/xnu-nvg-$VER.pkg (registro de la instalación: /var/log/xnu-nvg-install.log)"
+  echo "PAQUETE $N.pkg (registro de la instalación: /var/log/xnu-nvg-install.log)"
 fi
 # the complete package installs as it is: open the .pkg and check it like the installer does; a bad one is set aside
-if [ "${XNVG_CON_NVIDIA:-0}" = 1 ] && [ -f "$O/xnu-nvg-$VER.pkg" ]; then
-  bash "$X/tools/verificar_paquete.sh" "$O/xnu-nvg-$VER.pkg" "$D" || { mv "$O/xnu-nvg-$VER.pkg" "$O/xnu-nvg-$VER.pkg.NO-INSTALAR"; echo "PAQUETE FAIL el .pkg no pasa tools/verificar_paquete.sh" >&2; exit 1; }
+if [ "${XNVG_CON_NVIDIA:-0}" = 1 ] && [ -f "$N.pkg" ]; then
+  bash "$X/tools/verificar_paquete.sh" "$N.pkg" "$D" || { mv "$N.pkg" "$N.pkg.NO-INSTALAR"; echo "PAQUETE FAIL el .pkg no pasa tools/verificar_paquete.sh" >&2; exit 1; }
 fi
 (cd "$O" && shasum -a 256 xnu-nvg-"$VER".* > "xnu-nvg-$VER.sha256")
 echo "PAQUETE PASS $VER"
