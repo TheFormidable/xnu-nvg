@@ -224,7 +224,7 @@ Esto no lo puede resolver el driver, porque está en el código de cada motor:
 | `__cluster_dims__` en un núcleo | No compila, y el mensaje dice cómo dar la forma del grupo al lanzar ([ejemplo](CUDA-COMPILADOR.md#en-el-código)) | Pendiente, nuestro |
 | Un proyecto que exige CUDA 13 (`find_package(CUDAToolkit 13)`) | El toolkit es el 12.9, aunque el driver ya habla 13.5 | Pendiente, nuestro |
 | Usar la tarjeta como `root` o desde un servicio del sistema | El driver solo la da a programas de un usuario | Es así a propósito |
-| Apps con *hardened runtime* o *sandbox* (las de la App Store) | Sin probar | No verificado |
+| Una app aislada (*sandbox*: las de la App Store) | `cuInit` da 999: macOS no la deja abrir una de las dos conexiones de CUDA con el driver, ni leer librerías de tu carpeta personal | Pendiente, nuestro: [la causa](../k1-results/cuda-20261231-estandar/RESUMEN.md#2-otros-tipos-de-app) y cómo arreglarla, sabidas |
 | Varias tarjetas (NCCL) y métricas de hardware (nvperf) | No están | Sin planes |
 
 ## Probar y ver qué pasa
@@ -237,6 +237,8 @@ Esto no lo puede resolver el driver, porque está en el código de cada motor:
 ## Repartir lo compilado
 
 No hay nada que preparar: el programa pide sus librerías en `/usr/local/cuda/lib`, y ahí están en cualquier Mac con xnu-nvg. **No incluyas librerías de NVIDIA**: cada usuario las descarga de NVIDIA al instalar CUDA.
+
+Firmada con *hardened runtime*, como pide Apple para repartir fuera de la App Store, la encuentra igual y sin permisos (*entitlements*) especiales: probado el 31-dic-2026, con el SIP que pide este driver. Aislada (*sandbox*), [todavía no](#lo-que-todavía-no-se-puede).
 
 Para que el mismo programa abra también en un Mac sin CUDA, no la enlaces con él: ábrela con [`dlopen`](#usar-cuda-desde-una-app-sin-nvcc), o pon CUDA en un módulo aparte y cárgalo si está (en llama.cpp, `-DGGML_BACKEND_DL=ON`).
 
@@ -266,7 +268,7 @@ Cinco motores corren ya con este CUDA en un Mac Intel. Aquí está todo lo que h
 | Escribir a mano `__nv_atomic_load_n` y `__nv_atomic_fetch_add` | Basalt | clang no las tenía | Resuelto |
 | Usar el runtime compartido en vez del estático | Basalt | El estático no existe para macOS | Resuelto: su nombre lleva al compartido |
 | No poder hacer una librería propia con núcleos, ni compilar con `native` | llama.cpp | Nuestro `nvcc` no entendía dos cosas que CMake hace en un Mac | Resuelto (31-dic-2026) |
-| Apagar Metal porque, con Metal y CUDA en el mismo programa, se cerraba al abrir | llama.cpp | El compilador de NVIDIA se caía con 20 de los núcleos que llama.cpp trae para Metal, tal como se los daba nuestro driver de Metal | **Pendiente**: causa encontrada y arreglo probado; falta que entre en un paquete del driver |
+| Apagar Metal porque, con Metal y CUDA en el mismo programa, se cerraba al abrir | llama.cpp | El compilador de NVIDIA se caía con 20 de los núcleos que llama.cpp trae para Metal, tal como se los daba nuestro driver de Metal | Resuelto en el próximo paquete del driver: en la tarjeta, con los dos dentro, abre y va a 54,2 t/s (31-dic-2026) |
 | Dar la forma del grupo al lanzar, en vez de con `__cluster_dims__` | Basalt | clang no la lleva al código de tarjeta | **Pendiente** |
 | Las llamadas de CUDA 13 con su forma de CUDA 12 (`cudaMemcpyBatchAsync`, `cudaGraphAddNode`) | Basalt | El toolkit es el 12.9 | **Pendiente** |
 | `%%globaltimer` en vez de `%globaltimer`, y variables normales en vez de `constexpr` en un `asm` | Basalt | clang es más estricto que `nvcc` | **Pendiente**. Escrito así vale en los dos |
@@ -293,9 +295,9 @@ build/bin/llama-bench --list-devices                             # tu tarjeta es
 build/bin/llama-cli -m MODELO.gguf --device CUDA0 -ngl 99
 ```
 
-**Probado el 31-dic-2026** en una RTX 5050 con el código de su autor sin tocar (`b4db4ebf`), compilado con `-DGGML_CUDA=ON` y con Metal apagado al abrirlo (`GGML_METAL_DEVICES=0`, una variable suya): 12 minutos de compilación, código para esa tarjeta y Qwen3.5-9B Q4_K_M con sus 33 capas en ella a 54,3 t/s.
+**Probado así el 31-dic-2026** en una RTX 5050 con el código de su autor sin tocar (`b4db4ebf`): 11 minutos de compilación, código para esa tarjeta y Qwen3.5-9B Q4_K_M con sus 33 capas en ella a 54,3 t/s.
 
-- **Por qué se apaga Metal:** llama.cpp lo activa en cualquier Mac. Con los dos, tu tarjeta sale dos veces (`CUDA0` y `MTL0`) y reparte el modelo entre las dos, que son la misma. Además, con el driver de hoy un llama.cpp con Metal se cierra al abrir en un Mac con NVIDIA ([causa](#lo-que-era-nuestro)).
+- **Por qué se apaga Metal:** llama.cpp lo activa en cualquier Mac. Con los dos, tu tarjeta sale dos veces (`CUDA0` y `MTL0`) y reparte el modelo entre las dos, que son la misma. Además, con el paquete `cand14` del driver y los anteriores, un llama.cpp con Metal se cierra al abrir ([causa](#lo-que-era-nuestro)).
 - **Para repartirlo:** `-DCMAKE_CUDA_ARCHITECTURES="75;120"`, `-DGGML_NATIVE=OFF` y, si ese Mac tiene el OpenSSL de Homebrew, `-DLLAMA_OPENSSL=OFF`: si no, lo enlaza y no arranca donde no esté.
 - **Comprobarlo contra el procesador:** `build/bin/test-backend-ops test -b CUDA0`, unos 9 minutos. En la RTX 5050 pasan las 24 832.
 
@@ -371,7 +373,7 @@ Todo en una RTX 5050 de 8 GB con el driver 620.85.02. Otras tarjetas: **no verif
 | Runtime, NVRTC, cuBLAS, NVML y memoria unificada | Sí ([CUDA-UVM.md](CUDA-UVM.md)) |
 | cuRAND, cuFFT, cuSPARSE, cuSOLVER, NPP, nvJPEG y cuDNN 9 | Sí, una prueba de cada una comprobada contra el procesador (`tools/cuda-libs-prueba.sh`) |
 | CUPTI 13 | Admite la tarjeta y entrega los registros de las copias de memoria. Un programa incluye `<nvg_cupti_cuda12.h>` en vez de `<cupti.h>`. Los demás registros: no verificado ([detalle](CUDA-UVM.md#cupti-y-la-rtx-5050)) |
-| CUDA instalada, el entorno de una Terminal recién abierta y el código original de cada motor | Sí (31-dic): llama.cpp y Ollama, compilados en ese Mac y generando texto; y la muestra de esta página. Strata y PolyStrata, compilados así: generar en la tarjeta, no verificado |
+| CUDA instalada, el entorno de una Terminal recién abierta y el código original de cada motor | Sí (31-dic): llama.cpp y Ollama, compilados en ese Mac y generando texto; y la muestra de esta página. Strata y PolyStrata, compilados así: generar en la tarjeta, no verificado ([datos](../k1-results/cuda-20261231-estandar/RESUMEN.md)) |
 | llama.cpp sin modificar, `test-backend-ops` entera | 24 832 de 24 832, en siete arranques de Sequoia (22 a 25-dic) y en macOS 26.7.5 (31-dic) |
 | Los cinco motores, generando desde su paquete | Sí, en pruebas cortas (25-dic): [velocidades](#los-cinco-motores-de-un-vistazo-25-dic-2026) |
 | Las apps de escritorio | La de Strata anterior (0.2.39) cargó Qwen4-35B y chateó (23-dic); la nueva abre. La de Ollama, abierta y con su servidor, y chatear con clics: no verificado |
@@ -442,6 +444,6 @@ git clone --depth 1 --branch claude/nvga-24H241 https://github.com/TheFormidable
 
 **What your code has to do itself on a Mac:** no Linux headers (`linux/*.h`, `/proc`, huge pages); do not take Mac to mean Metal; `std::jthread` needs Xcode 26; GNU linker options such as `--wrap` do not exist.
 
-**Not there yet:** relocatable device code (`-rdc=true`), `__cluster_dims__` on a kernel (pass the cluster shape at launch), projects that require CUDA 13, root processes and system daemons. Sandboxed and hardened-runtime apps are untested.
+**Not there yet:** relocatable device code (`-rdc=true`), `__cluster_dims__` on a kernel (pass the cluster shape at launch), projects that require CUDA 13, root processes and system daemons, and sandboxed apps (macOS refuses them one of CUDA's two connections to the driver). Hardened-runtime apps work, with no special entitlement.
 
 **Status:** the unmodified sources of llama.cpp and Ollama build with their own CUDA switch and run on an RTX 5050 (Dec 31, 2026): Qwen3.5-9B Q4_K_M at 54.3 t/s with all 33 layers on the card, and at 39.6 t/s in Ollama, which keeps 1 GB of it free and left 2 layers on the CPU. On a Mac both turn Metal off (`-DGGML_METAL=OFF`): with the two, the same card counts as two. [What each engine needed, and whose it was](#motor-por-motor-qué-hubo-que-ajustar-y-de-quién-es).

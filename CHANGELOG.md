@@ -4,6 +4,12 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 
 Las rutas `docs/historico/...` de entradas antiguas están en git (`git show 2508c38b:<ruta>`); esa carpeta se borró el 25-dic.
 
+## 2027-01-01
+
+- **Abrir CUDA debería pasar de 1,5 s a la mitad** (sin instalar, no validado en la tarjeta): cada programa esperaba 0,74 s a dos búsquedas de páginas de 2 MiB que macOS no da nunca. NVGRM contesta ahora que no las hay sin buscarlas, y el driver de NVIDIA sigue con las de 64 KiB, como hoy ([medidas](k1-results/cuda-20261231-estandar/RESUMEN.md)).
+- Una app firmada con *hardened runtime* usa CUDA sin permisos especiales. Una aislada (*sandbox*) todavía no: se sabe por qué, y el arreglo irá en un paquete posterior a `cand15`.
+- Lo que falla al presentar imágenes con Vulkan (`nvg_vkpresent`) va al registro del sistema, no a la salida del juego.
+
 ## 2026-12-31
 
 - **CUDA está donde está en Linux.** El instalador (o `xnvg cuda`) deja `/usr/local/cuda`, `nvcc` y `nvidia-smi` en el PATH y las librerías con sus nombres de siempre; en `/usr/local` solo pone enlaces, no toca nada ajeno y se quita con `xnvg cuda quitar`. Un motor activa CUDA en su compilación y nada más: llama.cpp y Ollama, con el código de su autor sin tocar, compilan y generan en la RTX 5050 (Qwen3.5-9B: 54,3 t/s con sus 33 capas y 39,6 con 31; macOS 26.7.5, 0 Xid). Falta instalarlo de verdad en ese Mac.

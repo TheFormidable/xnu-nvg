@@ -121,7 +121,7 @@ motor() {   # motor NOMBRE: su código, la orden de su documentación y lo que s
   case $1 in
   llama.cpp) arranca $1-arranca . build/bin/llama-bench --list-devices ;;
   ollama) arranca $1-arranca version ./ollama --version; arranca $1-servidor . "$b" --list-devices ;;
-  *) arranca $1-arranca . "$b" --help ;;
+  *) arranca $1-arranca '^ +--gpu|^ +--model|^usage' sh -c '"$0" --help; [ $? -le 2 ]' "$b" ;;   # enseña su ayuda y acaba en 2
   esac
 }
 for m in $motores; do if [ $m = muestra ]; then muestra; else motor $m; fi; done

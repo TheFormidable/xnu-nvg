@@ -343,8 +343,8 @@ case \$PWD in
 */llama.cpp) prog build/bin/libggml-cuda.dylib :; prog build/bin/llama-bench 'echo "Available devices:"; escondida || echo "  CUDA0: a card (8151 MiB)"'
   prog build/bin/llama-completion 'echo "\$*" > "$T/llama.args"; [ ! -e "$T/calor" ] || { echo 75 > "$T/temp"; exec sleep 60; }; echo "offloaded 33/33 layers to GPU"; echo "        eval time = 1 ms (54.00 tokens per second)"' ;;
 */ollama) prog \$2/bin/llama-server 'echo "Available devices:"' ;;
-*/strata) prog build/strata 'echo usage' ;;
-*/polystrata) prog build/strata-poly 'echo usage' ;;
+*/strata) prog build/strata 'echo "  --gpu LIST  run on these GPUs"' ;;
+*/polystrata) prog build/strata-poly '[ ! -e "$T/no-abre" ] || kill -ABRT \$\$; echo "usage: strata-poly --model FILE.gguf" >&2; exit 2' ;;
 esac
 EOF
 cat > "$Q/bin/go" <<EOF
@@ -366,7 +366,9 @@ t "each command sees what a new Terminal would: nothing of this project, and nvc
 t "with a card, llama.cpp is asked for CUDA in place of Metal, and Ollama the same of its own preset for a Mac (last: $last)" eval '[ "$rc" = 0 ] && pide "llama.cpp: -B build -DGGML_CUDA=ON -DGGML_METAL=OFF" && pide "ollama: -S llama/server --preset darwin -DGGML_CUDA=ON -DGGML_METAL=OFF -DCMAKE_CUDA_ARCHITECTURES=native" && pide "ollama: --build build/llama-server-darwin --target llama-server --parallel 3" && pide "ollama: go build -trimpath ." && no grep -q muestra "$T/pedido" && grep -q "ollama: compilado para sm_120; su código, sin tocar" "$T/out"'
 guia strata polystrata
 t "Strata and PolyStrata carry one change, in one file, and it is said (last: $last)" eval '[ "$rc" = 0 ] && pide "strata: -S engine -B build -DCMAKE_BUILD_TYPE=Release -DSTRATA_ENABLE_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=native" && pide "polystrata: --build build --target strata-poly -j3" && [ "$(cat "$U/strata/engine/src/core/pinned.cu")" = "// a Mac has no linux/mman.h" ] && [ ! -e "$U/strata/app.txt" ] && [ "$(grep -c "su código, con el cambio de pinned.cu" "$T/out")" = 2 ]'
-guia ultima ollama
+: > "$T/no-abre"; guia polystrata
+t "one that does not open does not pass, though the help of PolyStrata ends in an error (last: $last)" eval '[ "$rc" != 0 ] && [ "$last" = "FIN falló polystrata-arranca" ]'
+rm "$T/no-abre"; guia ultima ollama
 t "the last version its author published, when asked (last: $last)" eval '[ "$rc" = 0 ] && grep -q "ollama/ollama v9.1.0$" "$T/out"'
 : > "$T/ensucia"; guia ollama
 t "an engine whose source the build changed does not pass (last: $last)" eval '[ "$rc" != 0 ] && [ "$last" = "FIN ollama: al compilar cambió su código" ]'
