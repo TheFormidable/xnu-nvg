@@ -30,3 +30,9 @@ usado como objeto y una función sin ningún acceso. Entre comillas de código, 
 
 **Pruebas.** `test_tile.sh` pasa con el fichero viejo y debe pasar con el nuevo. En la tarjeta: sonda de tile, «sin
 validar» hasta el paquete.
+
+**Hecho (1-ene).** Escrito sin abrir el fichero, el historial de `module.cpp` ni la referencia. No consta que quien lo
+escribió hubiera leído antes esa parte de `module.cpp`, pero el registro completo de su trabajo anterior ya no existe. El
+programa anterior se usó solo como caja negra: en 20 variantes de los fixtures (1 a 8 muestras, 1 a 4 componentes, otras
+coordenadas y colores, `--info-local`) la salida optimizada hace lo mismo, y rechaza las mismas entradas con otras
+palabras. Cambia el nombre de las texturas en la reflexión (`tile_color<n>`); nada del repositorio lo busca.

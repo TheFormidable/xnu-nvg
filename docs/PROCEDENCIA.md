@@ -13,13 +13,10 @@ referencia.
 
 No se quita el aviso de un derivado solo porque se haya reescrito.
 
-**Contador: C = 1 pendiente · B = 0 por verificar · 19 reescritos y revisados.**
+**Contador: C = 0 pendientes · B = 1 por verificar · 19 reescritos y revisados.**
 
-## C, derivado (1)
-- `shader/nvvm_graphics/air2nvvm/src/tile_function.cpp` (traducción de las funciones de tile). El 1-ene se comparó a mano
-  con la referencia: está escrito sobre LLVM IR y no en texto, pero sigue sus mismos pasos y rechazos, con varios mensajes
-  casi iguales. Era una adaptación entre lenguajes, que la comparación por tokens no ve. Se separó de `module.cpp` con su
-  aviso y se reescribe desde [tile-function.md](reescritura/tile-function.md).
+## C, derivado (0)
+No queda ninguno.
 
 El 30-dic los trozos copiados de seis ficheros mixtos pasaron a ficheros propios (solo movidos) con su especificación; el
 resto de esos ficheros solo coincide en firmas y estructuras de las API de Apple, y por eso ya no llevan el aviso.
@@ -80,3 +77,4 @@ traducción entre lenguajes; para eso vale que quien escribió no abrió el orig
 | `metal/frontal/NVGMTLTileBindings.inc` | 30-dic | [NVGMTLTileBindings.md](reescritura/NVGMTLTileBindings.md) | hecha (GPL, 30-dic): coinciden las firmas de Metal y sus reenvíos de una línea |
 | `metal/frontal/NVGMTLFrameGenHistory.inc` | 30-dic | [NVGMTLFrameGenHistory.md](reescritura/NVGMTLFrameGenHistory.md) | hecha (GPL, 30-dic): solo nombres de propiedades e interfaz |
 | `shader/nvvm_graphics/air2nvvm/src/lower_simd.cpp` | 30-dic | [lower_simd.md](reescritura/lower_simd.md) | hecha (GPL, 30-dic): sin parecido con la referencia ni el traductor |
+| `shader/nvvm_graphics/air2nvvm/src/tile_function.cpp` (antes en `module.cpp`) | 1-ene | [tile-function.md](reescritura/tile-function.md) | pendiente |
