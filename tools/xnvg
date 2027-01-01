@@ -434,6 +434,10 @@ informe() { # one file for a bug report, without serial numbers, user name, mach
     local p='eventMessage CONTAINS "NVRM" OR eventMessage CONTAINS "xnvg" OR eventMessage CONTAINS "NVGMetal" OR eventMessage CONTAINS "NVGA"'
     sec "disposicion de la familia (NVGA)"; ioreg -rw0 -d 1 -c IOPCIDevice | grep nvga-layout
     sec "registro del driver desde el arranque"; log show --last boot --style compact --predicate "$p" | awk 'NR <= 300 { print; next } { t[NR % 400] = $0 } END { s = NR - 399; if (s < 301) s = 301; for (i = s; i <= NR; i++) print t[i % 400] }'
+    # el arranque que fallo suele ser el anterior: los rechazos de los ultimos 2 dias, sin repetir
+    sec "rechazos y fallos (2 dias, todos los arranques)"
+    log show --last 2d --style compact --predicate "($p OR subsystem BEGINSWITH 'com.theformidable') AND (eventMessage CONTAINS 'REFUSED' OR eventMessage CONTAINS 'refused' OR eventMessage CONTAINS 'nvg_shader:' OR eventMessage CONTAINS 'no device for')" |
+      awk '{ k = $0; sub(/^[-0-9]+ [0-9:.]+ +[A-Za-z]+ +/, "", k); gsub(/\[[0-9a-f:]+\]|(client|object|root|parent|native|memory|dma|vaspace|owner|va|offset)=0x[0-9a-f]+/, "", k) } !(k in v) && n < 400 { v[k]; n++; print }'
     sec "registro del driver (30 min)"; log show --last 30m --style compact --predicate "$p" | tail -n 400
     sec "caidas y panicos (7 dias)"
     find /Library/Logs/DiagnosticReports "$UH/Library/Logs/DiagnosticReports" -maxdepth 1 -type f -mtime -7 \( -name '*.panic' -o -name 'WindowServer*' -o -name 'Kernel*' \) 2>/dev/null |
