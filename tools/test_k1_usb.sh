@@ -2,12 +2,29 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # tools/test_k1_usb.sh PKG [CONFIG.plist]: kernel/k1/k1_usb.sh on a copy of a stick's
 # config.plist (macOS; never the real EFI). PKG holds nvgrm/, nvgdisplay/ and hda/ (tanda_final.sh layout).
+# tools/test_k1_usb.sh --simulado: the same on an empty package and a minimal config.plist made here (CI).
 # A copy of k1_usb.sh runs with diskutil answered by a stub: the copied "stick" is a temporary folder.
 set -u
 X=$(cd "$(dirname "$0")/.." && pwd -P); PB=/usr/libexec/PlistBuddy
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+simulado() {   # kexts with only what k1_usb.sh checks (identifier, versions, SHA256SUMS) and a stick's config.plist
+  local d k id i=0 c="$T/sim/config.plist" v=620.85.02 g=7C436110-AB2A-4BBB-A880-FE41995C9F82
+  for k in nvgrm:XnuNvgRM:com.theformidable.xnu-nvg.NVGRM nvgdisplay:NVGDisplay:com.theformidable.xnu-nvg.NVGDisplay hda:VoodooHDA:org.voodoo.driver.VoodooHDA; do
+    d=$T/sim/${k%%:*}; id=${k##*:}; k=${k#*:}; k=${k%%:*}; mkdir -p "$d/$k.kext/Contents/MacOS"; echo "$k" > "$d/$k.kext/Contents/MacOS/$k"
+    $PB -c "Add :CFBundleIdentifier string $id" -c "Add :CFBundleVersion string $v" \
+        -c "Add :OSBundleLibraries dict" -c "Add :OSBundleLibraries:com.theformidable.xnu-nvg.NVGRM string $v" "$d/$k.kext/Contents/Info.plist" >/dev/null
+    (cd "$d" && find "$k.kext" -type f -exec shasum -a 256 {} + > SHA256SUMS)
+  done
+  $PB -c "Add :NVRAM dict" -c "Add :NVRAM:Add dict" -c "Add :NVRAM:Add:$g dict" -c "Add :NVRAM:Add:$g:boot-args string '-v -nvkmsnosmooth'" \
+      -c "Add :NVRAM:Delete dict" -c "Add :NVRAM:Delete:$g array" -c "Add :NVRAM:Delete:$g:0 string boot-args" -c "Add :Kernel dict" -c "Add :Kernel:Add array" "$c" >/dev/null
+  for k in Lilu SimpleHDA; do
+    $PB -c "Add :Kernel:Add:$i dict" -c "Add :Kernel:Add:$i:BundlePath string $k.kext" -c "Add :Kernel:Add:$i:Enabled bool true" \
+        -c "Add :Kernel:Add:$i:MinKernel string" "$c"; i=$((i+1))
+  done
+}
+if [ "${1:-}" = --simulado ]; then simulado; set -- "$T/sim" "$T/sim/config.plist"; fi
 P=$(cd "${1:?PKG}" && pwd -P); CFG=${2:-/Volumes/EFI/EFI/OC/config.plist}
 [ -f "$CFG" ] || { echo "TEST_K1_USB SKIP: no $CFG"; exit 0; }
-T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 sed '/^set -u$/a\
 diskutil() { case "$1 ${2:-}" in "info /") echo "  APFS Physical Store: disk1s2";; *) printf "  Protocol: USB\\n  Device Location: External\\n  Part of Whole: disk9\\n";; esac; }
 ' "$X/kernel/k1/k1_usb.sh" > "$T/k1_usb.sh"

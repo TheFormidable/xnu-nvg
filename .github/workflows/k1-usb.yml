@@ -1,0 +1,18 @@
+name: k1_usb.sh
+# kernel/k1/k1_usb.sh (what writes OpenCore's config.plist) on a simulated stick, with macOS's PlistBuddy and bash 3.2.
+on:
+  workflow_dispatch:
+  push:
+    paths: [kernel/k1/k1_usb.sh, tools/test_k1_usb.sh, .github/workflows/k1-usb.yml]
+permissions:
+  contents: read
+jobs:
+  probar:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: {os: [macos-15, macos-26]}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: /bin/bash tools/test_k1_usb.sh --simulado
