@@ -8,7 +8,7 @@
 #     what clang lacks of CUDA. The reason for each is in docs/CUDA-COMPILADOR.md.
 #   - Device architectures: the oldest NVIDIA's compiler writes (sm_75) when none is named, as nvcc does, and in place
 #     of older ones; "native" is the card's.
-#   - Linking: the tree's lib/, where its libraries are (as rpath, unless they say it themselves: nvg-prefix) and, on
+#   - Linking: the tree's lib/, where its libraries are (as rpath, unless they say it themselves: the system's) and, on
 #     macOS, the device image in a segment of its own and a name for a library that was given none.
 #   - nvcc's options: each one of nvcc 12.9 is translated, or left out when it is about nvcc's own work (its phases,
 #     messages, threads and host compiler). The ones clang or macOS has no equivalent for are refused by name.
@@ -421,12 +421,11 @@ if [ -z "$o" ] && [ -n "$odir" ] && [ $phase = object ]; then base "${srcs[0]}" 
 # --- linking
 if [ $phase = link ]; then
   out+=("-L$top/lib")
-  if [ ! -e "$top/nvg-prefix" ]; then   # an installed tree's libraries carry their own path; these are found by rpath
-    # where they really are: they look for the rest of the runtime next to themselves, and lib/ holds links
-    d=$(readlink "$top/lib/libcudart.dylib" 2>/dev/null); case $d in /*/*) d=${d%/*} ;; *) d=$top/lib ;; esac
-    for x in "${out[@]}"; do [ "$x" != "-Wl,-rpath,$d" ] || d=; done
-    [ -z "$d" ] || out+=("-Wl,-rpath,$d")
-  fi
+  # a tree's libraries are found by rpath, in the folder they really are in, where its lib/ leads: they look for the rest of the
+  # runtime next to themselves. The system's (tools/cuda-sistema.sh) say where they are, and its lib/ leads to no build's folder
+  d=$(readlink "$top/lib/libcudart.dylib" 2>/dev/null); case $d in /*/*) d=${d%/*} ;; *) d= ;; esac
+  for x in "${out[@]}"; do [ "$x" != "-Wl,-rpath,$d" ] || d=; done
+  [ -z "$d" ] || out+=("-Wl,-rpath,$d")
   if [ $mac = 1 ]; then
     # clang puts the device image in the same segment as the pointer to it. Apple's ld keeps the pointers of a segment as a
     # chain that reaches 256 MB, and crashes when a larger image comes before one: the image goes to a segment without any

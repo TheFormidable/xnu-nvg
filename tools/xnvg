@@ -261,15 +261,10 @@ cuda() {   # the CUDA libraries and compiler, in the same folder the engine pack
   [ -d "$R/.git" ] || { como_usuario git init -q "$R" && como_usuario git -C "$R" remote add origin https://github.com/TheFormidable/xnu-nvg; } || return 1
   como_usuario git -C "$R" fetch -q --depth 1 origin "$ref" && como_usuario git -C "$R" checkout -q FETCH_HEAD || { echo "CUDA: no pude bajar xnu-nvg $ref"; return 1; }
   como_usuario env NVG_VENDOR_ROOT="$R/vendor-local" "$R/tools/xnvg-cuda" setup || return 1
-  # the links first: here, as root, or asking for the password. Then the libraries take the path they are found at
-  "$R/tools/cuda-sistema.sh" poner "$R/vendor-local/cuda-sdk" && como_usuario "$R/tools/xnvg-cuda" instalar || return 1
+  "$R/tools/cuda-sistema.sh" poner "$R/vendor-local/cuda-sdk" || return 1   # as root, or asking for the password
   echo "CUDA listo: cualquier programa la encuentra, y un proyecto con CUDA se compila como en Linux (cmake -B build)"
 }
-cuda_fuera() { # volver|quitar: what cuda-sistema.sh put in /usr/local, and the libraries as they are when it is not there
-  "$X/tools/cuda-sistema.sh" "$1" || return 1
-  CU=$(persona); local R; R=$(eval echo "~$CU")/xnu-nvg-motores/xnu-nvg
-  [ ! -r "$R/vendor-local/cuda-sdk/nvg-prefix" ] || como_usuario "$R/tools/xnvg-cuda" desinstalar
-}
+cuda_fuera() { "$X/tools/cuda-sistema.sh" "$1"; }   # volver|quitar: what it put in the system
 comprobar() {
   root comprobar; compatible usb || die "este equipo no es compatible; no se ha cambiado nada"
   local t=$X/tools/prueba/corta.sh
@@ -381,7 +376,7 @@ instalar() {
   # what this install turns on that was not there, so that "volver" takes exactly that back
   local au=; [ -f /Library/LaunchDaemons/com.theformidable.xnu-nvg.audio.plist ] || au=nuevo
   if [ -f "$ST" ] && [ "$(sed -n 's/^dir=//p' "$ST")" = "$d" ]; then au=$(sed -n 's/^audio=//p' "$ST"); fi
-  local cu=nuevo; case "$(readlink /usr/local/cuda 2>/dev/null)" in */cuda-sdk) cu=;; esac
+  local cu=nuevo; case "$(readlink /usr/local/cuda || readlink /usr/local/cuda/bin)" in */cuda-sdk|*/cuda-sdk/bin) cu=;; esac
   if [ -f "$ST" ] && [ "$(sed -n 's/^dir=//p' "$ST")" = "$d" ]; then cu=$(sed -n 's/^cuda=//p' "$ST"); fi
   { echo "audio=$au"; echo "cuda=$cu"; echo "dir=$d"; echo "fecha=$(date '+%F %R')"; echo "version=$(cat "$d/VERSION" 2>/dev/null || git -C "$X" rev-parse --short HEAD 2>/dev/null || echo ?)"
     echo "usb=$V_EFI"; echo "log=$log"; echo "usbbak=$bk"; echo "vkapps=$vk"; echo "estado=incompleta"; } > "$ST"

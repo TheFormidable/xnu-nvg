@@ -4,94 +4,131 @@
 #   cuda-sistema.sh poner ÁRBOL    ÁRBOL es el toolkit que prepara tools/xnvg-cuda (…/vendor-local/cuda-sdk)
 #   cuda-sistema.sh quitar         todo lo nuestro
 #   cuda-sistema.sh volver         lo mismo, y deja los enlaces que ponía xnvg antes de que hubiera este script, si estaban
-#   cuda-sistema.sh estado         0 si está entera; si no, 1 y qué falta
-# Son solo enlaces, y todos llevan a uno:
-#   /usr/local/cuda                      el toolkit, en el sitio de siempre en Linux: CMake, los Makefile y los programas miran ahí
+#   cuda-sistema.sh estado         0 si está entera y al día con su árbol; si no, 1 y qué falta
+# Lo que abre un programa se copia al sistema, a /Library/GPUBundles/xnu-nvg-cuda, junto al resto del driver. Así sirve a cualquier
+# usuario del Mac, aunque se borre el árbol, y a las apps que macOS aísla (las de la App Store): pueden leer ahí, y no en la
+# carpeta de una persona. En APFS la copia no ocupa más disco. Lo demás son enlaces:
+#   /usr/local/cuda                      el toolkit, en el sitio de siempre en Linux: CMake, los Makefile y los programas miran ahí.
+#                                        Su lib es la de la copia; el compilador y las cabeceras, los del árbol
 #   /usr/local/bin/nvcc, nvidia-smi      el compilador y el estado de la tarjeta, en el PATH de cualquier Mac
 #   /usr/local/lib/libX.*                cada librería, donde la busca el enlazador de Apple y donde la buscan Python y los programas
 #                                        de antes de macOS 13 que la piden por su nombre; con los nombres de macOS y los de Linux
 #                                        (libcudart.12.dylib, libcudart.so.12)
+# Cada librería de la copia lleva escrito dónde está (/usr/local/cuda/lib/libcudart.12.dylib): es lo que apunta el programa que se
+# enlaza con ella, y por eso no hace falta un rpath. El árbol queda como estaba, y por su propia ruta se usa como antes.
 # Lo que ya haya con uno de esos nombres y no sea nuestro no se toca: se dice y se deja. Si /usr/local/cuda es de otro, no se
-# pone nada. NVG_CUDA_PREFIX cambia /usr/local. Pide la contraseña (sudo) una vez, y solo si no se puede escribir ahí.
+# pone nada. NVG_CUDA_PREFIX cambia /usr/local (la copia va entonces dentro). Pide la contraseña (sudo) una vez, y solo si no se
+# puede escribir ahí.
 set -uo pipefail
 yo=$(cd "$(dirname "$0")" && pwd -P)/$(basename "$0"); P=${NVG_CUDA_PREFIX:-/usr/local}
+L=$P/xnu-nvg-cuda; [ "$P" != /usr/local ] || L=/Library/GPUBundles/xnu-nvg-cuda
 uso() { sed -n '4,7p' "$yo" | sed 's/^# *//'; exit 2; }
+puesto() {   # el árbol nuestro al que lleva /usr/local/cuda: hoy, una carpeta de enlaces; antes, un enlace
+  local a; if [ -L "$P/cuda" ]; then a=$(readlink "$P/cuda"); else a=$(readlink "$P/cuda/bin") || return 1; a=${a%/bin}; fi
+  case $a in */cuda-sdk) echo "$a" ;; *) false ;; esac
+}
 es_de_antes() { case $(readlink "$1") in */xnu-nvg*/build/*) ;; *) false ;; esac; }   # uno de los cinco de entonces
-arbol_nuestro() { case $1 in */cuda-sdk) ;; *) false ;; esac; }
-nuestro() {   # el enlace es de los que pone este script, o de aquellos
+nuestro() {   # el enlace, de bin o de lib, es de los que pone este script, o de aquellos
   [ -L "$1" ] || return 1
   case $(readlink "$1") in "$P/cuda/"*) ;; *) es_de_antes "$1" ;; esac
 }
-nombres() {   # NOMBRE DESTINO de cada enlace para el árbol $1, relativos a $P
+enlaces() {   # NOMBRE DESTINO de cada enlace, con las librerías de la carpeta $1 y el árbol $2. NOMBRE, relativo a $P
   local f b n v
-  for b in nvcc nvidia-smi; do [ ! -x "$1/bin/$b" ] || echo "bin/$b cuda/bin/$b"; done
-  for f in "$1"/lib/lib*.[0-9]*.dylib; do
+  for f in "$2"/*; do b=${f##*/}; case $b in lib|lib64|nvg-antes|nvg-llvm) ;; *) echo "cuda/$b $f" ;; esac; done
+  echo "cuda/lib $L/lib"; echo "cuda/lib64 $L/lib"
+  for b in nvcc nvidia-smi; do [ ! -x "$2/bin/$b" ] || echo "bin/$b $P/cuda/bin/$b"; done
+  for f in "$1"/lib*.[0-9]*.dylib; do
     [ -e "$f" ] || continue
     f=${f##*/}; b=${f%.dylib}; v=${b##*.}; n=${b%.*}
     case $n in
-    libnvptxcompiler) ;;                              # solo la usa bin/ptxas
-    libOpenCL) echo "lib/$n.so.$v cuda/lib/$f" ;;     # macOS tiene su OpenCL: la nuestra, solo por su nombre de Linux
-    *) for b in "$n.dylib" "$n.$v.dylib" "$n.so" "$n.so.$v"; do echo "lib/$b cuda/lib/$f"; done ;;
+    libnvptxcompiler) ;;                                 # solo la usa bin/ptxas
+    libOpenCL) echo "lib/$n.so.$v $P/cuda/lib/$f" ;;     # macOS tiene su OpenCL: la nuestra, solo por su nombre de Linux
+    *) for b in "$n.dylib" "$n.$v.dylib" "$n.so" "$n.so.$v"; do echo "lib/$b $P/cuda/lib/$f"; done ;;
     esac
   done
 }
+sobrantes() {   # los enlaces nuestros que hay y no están en la lista $1
+  local f; local -a c=()
+  for f in "$P"/lib/lib* "$P/bin/nvcc" "$P/bin/nvidia-smi"; do ! nuestro "$f" || c+=("$f"); done
+  if puesto > /dev/null; then if [ -L "$P/cuda" ]; then c+=("$P/cuda"); else for f in "$P"/cuda/*; do [ ! -L "$f" ] || c+=("$f"); done; fi; fi
+  for f in ${c[@]+"${c[@]}"}; do grep -q "^${f#"$P/"} " <<< "$1" || echo "$f"; done
+}
+quitar_enlaces() { local f; while read -r f; do [ -z "$f" ] || rm -f "$f" || return 1; done <<< "$(sobrantes "$1")"; }   # los que no están en la lista $1
+compilado() { local b; b=$(readlink "$1/lib/libcudart.dylib") && echo "${b%/*}"; }   # la carpeta build/ con la que se montó el árbol $1
+sello() {   # cambia con cualquier cambio en lo que se copia del árbol $1 (los .manifest llevan el SHA-256 de cada librería de NVIDIA)
+  local b; export LC_ALL=C; b=$(compilado "$1") && cd "$b" && { echo "$P"; cksum lib* ./*.manifest nvg-cuda-libs; ls "$1/lib" ../vendor-local/*.*; } 2>/dev/null | cksum
+}
+clonar() { cp -cR "$@" 2>/dev/null || cp -R "$@"; }
+copiar() {   # del árbol $1 a $L: sus librerías (lib), nuestro cargador (runtime) y los ficheros de NVIDIA, donde el cargador los busca
+  local N=$L.nueva b n m f v; local -a c=(); b=$(compilado "$1") || return 1
+  rm -rf "$N"; mkdir -p "$N/runtime" && clonar "$1/lib" "$N/" || return 1
+  for f in "$b"/lib* "$b"/*.manifest "$b/nvg-cuda-libs"; do [ -d "$f" ] || c+=("$f"); done
+  clonar "${c[@]}" "$N/runtime/" || return 1
+  for f in "$N"/lib/*; do case $(readlink "$f") in /*) ln -sfn "../runtime/${f##*/}" "$f" || return 1 ;; esac; done
+  for v in "$b"/nvg-closure-*.manifest; do
+    v=${v##*/nvg-closure-}; v=vendor-local/${v%.manifest}; [ -d "$b/../$v" ] || continue
+    c=(); for f in "$b/../$v"/*; do [ -d "$f" ] || c+=("$f"); done   # sus carpetas son las librerías de 32 bits y el firmware de la tarjeta
+    mkdir -p "$N/$v" && clonar "${c[@]}" "$N/$v/" || return 1
+  done
+  while read -r n m; do
+    f=$N/runtime/lib$n.dylib; [ -e "$f" ] || continue
+    install_name_tool -id "$P/cuda/lib/lib$n.$m.dylib" "$f" 2>/dev/null && codesign -f -s - "$f" 2>/dev/null || { echo "CUDA: no se pudo preparar ${f##*/}" >&2; return 1; }
+  done < "$b/nvg-cuda-libs"
+  (sello "$1") > "$N/sello" && { [ "$(id -u)" != 0 ] || chown -R 0:0 "$N"; } && chmod -R u+rwX,go+rX,go-w "$N" || return 1
+  rm -rf "$L.vieja"; [ ! -e "$L" ] || mv "$L" "$L.vieja" || return 1
+  mv "$N" "$L" || { mv "$L.vieja" "$L"; return 1; }
+  rm -rf "$L.vieja"
+}
 con_permiso() {   # si no se puede escribir, otra vez esta orden con sudo
-  local d
-  for d in "$P" "$P/bin" "$P/lib"; do
-    if [ -e "$d" ] && [ ! -w "$d" ] && [ "$(id -u)" != 0 ]; then
-      echo "CUDA: $P es del sistema; hace falta tu contraseña para poner o quitar los enlaces"
+  local d=$L; until d=$(dirname "$d"); [ -e "$d" ]; do :; done
+  for d in "$d" "$P" "$P/bin" "$P/lib" "$P/cuda"; do
+    if [ -e "$d" ] && [ ! -L "$d" ] && [ ! -w "$d" ] && [ "$(id -u)" != 0 ]; then
+      echo "CUDA: $P y ${L%/*} son del sistema; hace falta tu contraseña para poner o quitar CUDA"
       sudo /usr/bin/env NVG_CUDA_PREFIX="$P" /bin/bash "$yo" "$@"; exit $?
     fi
-  done
-}
-quitar_enlaces() {   # los nuestros que no estén en la lista $1
-  local f
-  for f in "$P"/lib/lib* "$P/bin/nvcc" "$P/bin/nvidia-smi"; do
-    if nuestro "$f" && ! grep -q "^${f#"$P/"} " <<< "$1"; then rm -f "$f" || return 1; fi
   done
 }
 case "${1:-}" in
 poner)
   A=$(cd "${2:-/nada}" 2>/dev/null && pwd -P) || uso
-  { arbol_nuestro "$A" && [ -x "$A/bin/nvcc" ] && [ -e "$A/lib/libcudart.dylib" ]; } || { echo "CUDA: $A no es un toolkit preparado con tools/xnvg-cuda setup" >&2; exit 2; }
-  if [ -e "$P/cuda" ] || [ -L "$P/cuda" ]; then
-    { [ -L "$P/cuda" ] && arbol_nuestro "$(readlink "$P/cuda")"; } || { echo "CUDA: ya hay otro CUDA en $P/cuda y no es nuestro: no se toca ni se pone nada. Para usar el de xnu-nvg, muévelo tú y repite" >&2; exit 3; }
-  fi
-  lista=$(nombres "$A"); falta=
-  while read -r e d; do [ "$(readlink "$P/$e" 2>/dev/null)" = "$P/$d" ] || falta=1; done <<< "$lista"
-  sobra=$(for f in "$P"/lib/lib*; do if nuestro "$f" && ! grep -q "^${f#"$P/"} " <<< "$lista"; then echo 1; fi; done)
-  if [ "$(readlink "$P/cuda" 2>/dev/null)" != "$A" ] || [ -n "$falta$sobra" ]; then
+  { [ "${A##*/}" = cuda-sdk ] && [ -x "$A/bin/nvcc" ] && [ -e "$A/lib/libcudart.dylib" ]; } || { echo "CUDA: $A no es un toolkit preparado con tools/xnvg-cuda setup" >&2; exit 2; }
+  if { [ -e "$P/cuda" ] || [ -L "$P/cuda" ]; } && ! puesto > /dev/null; then echo "CUDA: ya hay otro CUDA en $P/cuda y no es nuestro: no se toca ni se pone nada. Para usar el de xnu-nvg, muévelo tú y repite" >&2; exit 3; fi
+  lista=$(enlaces "$A/lib" "$A"); copia=; [ "$(cat "$L/sello" 2>/dev/null)" = "$(sello "$A")" ] || copia=1
+  falta=$(while read -r e d; do [ "$(readlink "$P/$e")" = "$d" ] || echo "$e"; done <<< "$lista")
+  if [ -n "$copia$falta$(sobrantes "$lista")" ]; then
     con_permiso poner "$A"
+    [ -z "$copia" ] || copiar "$A" || { rm -rf "$L.nueva"; echo "CUDA: no se pudieron poner las librerías en $L. Lo que había sigue igual" >&2; exit 1; }
     [ -e "$A/nvg-antes" ] || for f in "$P"/lib/lib*; do if [ -L "$f" ] && es_de_antes "$f"; then echo "${f#"$P/"} $(readlink "$f")"; fi; done > "$A/nvg-antes"
-    mkdir -p "$P/bin" "$P/lib" && ln -sfn "$A" "$P/cuda" && quitar_enlaces "$lista" || { echo "CUDA: no se pudo escribir en $P" >&2; exit 1; }
+    quitar_enlaces "$lista" && mkdir -p "$P/bin" "$P/lib" "$P/cuda" || { echo "CUDA: no se pudo escribir en $P" >&2; exit 1; }
     while read -r e d; do
-      if [ -e "$P/$e" ] || [ -L "$P/$e" ]; then nuestro "$P/$e" || continue; fi
-      ln -sfn "$P/$d" "$P/$e" || exit 1
+      if [ -e "$P/$e" ] || [ -L "$P/$e" ]; then case $e in cuda/*) ;; *) nuestro "$P/$e" || continue ;; esac; fi
+      ln -sfn "$d" "$P/$e" || exit 1
     done <<< "$lista"
   fi
-  while read -r e d; do nuestro "$P/$e" || echo "CUDA: $P/$e ya existía y no es nuestro: se deja como está"; done <<< "$lista"
+  while read -r e d; do case $e in cuda/*) ;; *) nuestro "$P/$e" || echo "CUDA: $P/$e ya existía y no es nuestro: se deja como está" ;; esac; done <<< "$lista"
   echo "CUDA a la vista de cualquier programa: $P/cuda, nvcc y nvidia-smi en $P/bin, y las librerías en $P/lib" ;;
 quitar|volver)
-  hay=; for f in "$P"/lib/lib* "$P/bin/nvcc" "$P/bin/nvidia-smi"; do ! nuestro "$f" || hay=1; done
-  if [ ! -L "$P/cuda" ] && [ "$1" = volver ]; then exit 0; fi   # no está puesto: lo que hay es lo de antes
-  mio=; { [ -L "$P/cuda" ] && arbol_nuestro "$(readlink "$P/cuda")"; } && mio=1
-  [ -n "$hay$mio" ] || exit 0
+  A=$(puesto) || A=
+  if [ -z "$A" ] && [ "$1" = volver ]; then exit 0; fi   # no está puesto: lo que hay es lo de antes
+  [ -n "$(sobrantes "")" ] || [ -e "$L" ] || exit 0
   con_permiso "$1"
-  quitar_enlaces "" || exit 1
-  [ -n "$mio" ] || exit 0
-  A=$(readlink "$P/cuda"); rm -f "$P/cuda" || exit 1
+  quitar_enlaces "" && rm -rf "$L" "$L.nueva" "$L.vieja" || exit 1
+  rmdir "${L%/*}" 2>/dev/null   # si la hizo este script y no hay nada más
+  [ -n "$A" ] || exit 0
+  [ ! -d "$P/cuda" ] || rmdir "$P/cuda" 2>/dev/null || echo "CUDA: en $P/cuda queda algo que no es nuestro: se deja"
   [ "$1" != volver ] || [ ! -r "$A/nvg-antes" ] || while read -r e d; do ln -sfn "$d" "$P/$e"; done < "$A/nvg-antes"
   rm -f "$A/nvg-antes" ;;
 estado)
-  { [ -L "$P/cuda" ] && arbol_nuestro "$(readlink "$P/cuda")"; } || { echo "CUDA no está a la vista de los programas (en $P/cuda): xnvg cuda"; exit 1; }
-  A=$(readlink "$P/cuda"); [ -x "$A/bin/nvcc" ] || { echo "CUDA: $P/cuda lleva a $A, que no está entero: xnvg cuda"; exit 1; }
-  lista=$(nombres "$A"); mal=0
+  A=$(puesto) || { echo "CUDA no está a la vista de los programas (en $P/cuda): xnvg cuda"; exit 1; }
+  [ -r "$L/sello" ] || { echo "CUDA: faltan sus librerías en $L: xnvg cuda"; exit 1; }
+  [ -x "$A/bin/nvcc" ] || { echo "CUDA: los programas la encuentran, pero no se puede compilar: falta $A/bin/nvcc. Para prepararlo otra vez: xnvg cuda"; exit 1; }
+  mal=0
   while read -r e d; do
-    if nuestro "$P/$e"; then :
-    elif [ -e "$P/$e" ] || [ -L "$P/$e" ]; then echo "CUDA: $P/$e no es nuestro (se respeta)"
-    else echo "CUDA: falta $P/$e: xnvg cuda"; mal=1; fi
-  done <<< "$lista"
+    [ "$(readlink "$P/$e")" != "$d" ] || continue
+    if { [ -e "$P/$e" ] || [ -L "$P/$e" ]; } && ! nuestro "$P/$e"; then echo "CUDA: $P/$e no es nuestro (se respeta)"; else echo "CUDA: falta $P/$e: xnvg cuda"; mal=1; fi
+  done <<< "$(enlaces "$L/lib" "$A")"
   [ $mal = 0 ] || exit 1
+  [ "$(cat "$L/sello")" = "$(sello "$A")" ] || { echo "CUDA: hay librerías más nuevas, ya compiladas y sin poner: ${A%/vendor-local/cuda-sdk}/tools/xnvg-cuda instalar"; exit 1; }
   echo "CUDA a la vista de cualquier programa: $P/cuda ($A)" ;;
 *) uso ;;
 esac

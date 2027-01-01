@@ -10,8 +10,9 @@
 #                             cambiado
 #   xnvg-cuda instalar        lo pone donde cualquier programa o compilación lo busca: /usr/local/cuda, nvcc y nvidia-smi
 #                             en el PATH y las librerías en /usr/local/lib (tools/cuda-sistema.sh). Desde entonces un
-#                             proyecto con CUDA se compila como en Linux, sin esta herramienta: cmake -B build
-#   xnvg-cuda desinstalar     quita eso y deja el árbol como estaba
+#                             proyecto con CUDA se compila como en Linux, sin esta herramienta: cmake -B build. Lo que
+#                             abren los programas es una copia: tras un setup que lo cambie, instalar otra vez
+#   xnvg-cuda desinstalar     quita eso
 #   xnvg-cuda test [gpu]      compila el proyecto de ejemplo (native/cuda/example) con cmake y con nvcc; sin GPU.
 #                             Con "gpu" además lo ejecuta en la tarjeta
 #   xnvg-cuda gpu [-t S] ORDEN...   una orden en la tarjeta: espera su turno (cerrojo ~/xnu-nvg-work/.gpu-lock, una
@@ -56,18 +57,7 @@ fuentes() {
   (cd "$X" && { find native include \( -path native/tests -o -path native/cuda -o -name 'test_*' \) -prune -o -type f -print 2>/dev/null || true; } \
     | LC_ALL=C sort | tr '\n' '\0' | xargs -0 cksum | cksum | cut -d' ' -f1)
 }
-# El nombre que lleva cada librería por dentro es donde la busca lo que se enlaza con ella. Con CUDA instalada (nvg-prefix
-# dice en qué carpeta), su sitio en el Mac: así ningún programa necesita un rpath. Si el árbol es solo de este clon, @rpath,
-# que es como la piden los motores empaquetados.
-nombrar() {
-  local b n m id; b=$(readlink "$S/lib/libcudart.dylib"); b=${b%/*}
-  while read -r n m; do
-    [ -e "$b/lib$n.dylib" ] || continue
-    if [ -r "$S/nvg-prefix" ]; then id=$(cat "$S/nvg-prefix")/cuda/lib/lib$n.$m.dylib; else id=@rpath/lib$n.dylib; fi
-    [ "$(otool -D "$b/lib$n.dylib" | tail -1)" != "$id" ] || continue
-    install_name_tool -id "$id" "$b/lib$n.dylib" 2>/dev/null && codesign -f -s - "$b/lib$n.dylib" 2>/dev/null || die "no se pudo poner el nombre $id a $b/lib$n.dylib"
-  done < "$b/nvg-cuda-libs"
-}
+instalada() { [ "${NVG_CUDA_PREFIX:-/usr/local}/cuda/bin" -ef "$S/bin" ]; }   # la CUDA del Mac es la de este árbol
 fetch() {  # fetch URL SHA256 MARCA [CARPETA]: descarga (reanuda si se corta), comprueba y desempaqueta en $W[/CARPETA]
   local t=$W/${1##*/}.part
   [ -e "$3" ] && { echo "ya está: ${3##*/}"; return 0; }
@@ -145,20 +135,18 @@ setup)
   [ -x "$S/bin/ptxas" ] && [ -x "$S/bin/fatbinary" ] && [ -x "$S/bin/nvg-cuda-clang++" ] || die "el árbol $S no se montó (mira la salida de arriba)"
   ln -sfn "$LLVM" "$S/llvm"   # el clang de este árbol: lo usa su compilador (bin/nvg-cuda-clang++)
   [ -z "${NVG_CUDA_LLVM:-}" ] || echo "$NVG_CUDA_LLVM" > "$S/nvg-llvm"
-  nombrar
   compila || { sin_compilador; die "el árbol quedó montado en $S, pero su compilador de PTX no arranca"; }
   echo "XNVG_CUDA SETUP OK: $S"
-  [ -r "$S/nvg-prefix" ] || echo "  para que cualquier programa y compilación de este Mac lo encuentre:  $0 instalar"
+  if ! instalada; then echo "  para que cualquier programa y compilación de este Mac lo encuentre:  $0 instalar"
+  else "$X/tools/cuda-sistema.sh" estado > /dev/null || echo "  los programas de este Mac siguen con lo que había puesto. Para darles lo nuevo:  $0 instalar"; fi
   ;;
 instalar)
   [ "$(id -u)" != 0 ] || die "sin sudo: si hace falta la contraseña, se pide"
-  listo; "$X/tools/cuda-sistema.sh" poner "$S" || exit $?
-  echo "${NVG_CUDA_PREFIX:-/usr/local}" > "$S/nvg-prefix"; nombrar ;;
+  listo; "$X/tools/cuda-sistema.sh" poner "$S" ;;
 desinstalar)
   [ "$(id -u)" != 0 ] || die "sin sudo: si hace falta la contraseña, se pide"
-  listo; P=$(cat "$S/nvg-prefix" 2>/dev/null) || { echo "CUDA no está instalada desde este clon"; exit 0; }
-  [ "$(readlink "$P/cuda" 2>/dev/null)" != "$(cd "$S" && pwd -P)" ] || NVG_CUDA_PREFIX=$P "$X/tools/cuda-sistema.sh" quitar || exit $?
-  rm -f "$S/nvg-prefix"; nombrar ;;
+  listo; instalada || { echo "CUDA no está instalada desde este clon"; exit 0; }
+  "$X/tools/cuda-sistema.sh" quitar ;;
 cmake) listo; compila || { sin_compilador; echo "  (si el árbol es de una versión anterior del repositorio, vuelve a montarlo: $0 setup)" >&2; }; shift; CMAKE_TOOLCHAIN_FILE="$S/toolchain.cmake" exec "$CM" "$@" ;;
 c++) listo; shift; exec "$S/bin/nvg-cuda-clang++" "$@" ;;
 env)
@@ -185,8 +173,7 @@ test)
     otool -D "$B/cmake/libkernels.dylib" | grep -q '^@rpath/libkernels.dylib$' || die "libkernels.dylib (cmake) no tiene nombre de instalación @rpath"
     r=$(readlink "$S/lib/libcudart.dylib"); r=${r%/*}
     for p in "$B/cmake/example" "$B/cmake/libkernels.dylib" "$B/nvcc/example" "$B/nvcc/libkernels.dylib"; do
-      if [ -r "$S/nvg-prefix" ]; then ! otool -L "$p" | grep -q '@rpath/libcud' || die "$p no lleva la ruta de las librerías CUDA instaladas en $(cat "$S/nvg-prefix")"
-      else otool -l "$p" | grep -A2 LC_RPATH | grep -q " path $r " || die "$p no busca las librerías CUDA en $r"; fi
+      otool -l "$p" | grep -A2 LC_RPATH | grep -q " path $r " || die "$p no busca las librerías CUDA en $r"
     done
   fi
   # con un clang que también escribe sm_120a (setup con NVG_CUDA_LLVM), además como lo pide a CMake un proyecto
@@ -229,5 +216,5 @@ gpu)
   [ -z "$x" ] || { echo "XNVG_CUDA FALLO: la tarjeta dio un error (Xid) mientras corría la orden:" >&2; echo "$x" >&2; exit 99; }
   exit $rc
   ;;
-*) sed -n '3,24p' "$0" | sed 's/^# \{0,1\}//'; [ "${1:-}" = ayuda ] || [ "${1:-}" = -h ] || [ "${1:-}" = --help ] || exit 2 ;;
+*) sed -n '3,25p' "$0" | sed 's/^# \{0,1\}//'; [ "${1:-}" = ayuda ] || [ "${1:-}" = -h ] || [ "${1:-}" = --help ] || exit 2 ;;
 esac

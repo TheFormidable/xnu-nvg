@@ -4,7 +4,7 @@ NVIDIA no publica `nvcc` para macOS. El de xnu-nvg es clang (LLVM) contra las ca
 
 ## Qué hay en el árbol
 
-`tools/xnvg-cuda setup` monta el toolkit en `vendor-local/cuda-sdk` del clon, y `/usr/local/cuda` es un enlace a esa carpeta:
+`tools/xnvg-cuda setup` monta el toolkit en `vendor-local/cuda-sdk` del clon:
 
 - `bin/nvcc`: el compilador, con las opciones y las respuestas de `nvcc`. Por dentro es `bin/nvg-cuda-clang++`, que llama al clang del árbol.
 - `bin/ptxas` y `bin/fatbinary`: el compilador de PTX y el empaquetador de NVIDIA (`libnvidia-ptxjitcompiler` y `libnvfatbin`), con los nombres de siempre.
@@ -12,7 +12,14 @@ NVIDIA no publica `nvcc` para macOS. El de xnu-nvg es clang (LLVM) contra las ca
 - `include/`: las cabeceras de CUDA 12.9. `lib/` y `lib64/`: nuestras `.dylib`; detrás de cada una está la librería de NVIDIA para Linux, sin modificar.
 - `toolchain.cmake`: para usar el árbol sin instalarlo.
 
-Cada librería lleva escrito dónde está: `/usr/local/cuda/lib/libcudart.12.dylib`. Es lo que apunta en su interior el programa que se enlaza con ella, y por eso no hace falta `rpath`.
+## Qué pone en el sistema
+
+`tools/xnvg-cuda instalar` (y el instalador de xnu-nvg, con `tools/cuda-sistema.sh`) deja dos cosas:
+
+- `/Library/GPUBundles/xnu-nvg-cuda`: una copia de lo que abre un programa, que es nuestras librerías (`lib/` y `runtime/`) y las de NVIDIA (`vendor-local/`). Es de root, vale para todos los usuarios del Mac y no necesita el clon. Está en `/Library` porque macOS deja leer ahí a las apps aisladas (*sandbox*), y no en la carpeta de una persona. En APFS no ocupa más disco.
+- `/usr/local/cuda`: una carpeta de enlaces, con `bin`, `include` y lo demás del clon, y con `lib` de esa copia.
+
+Cada librería de la copia lleva escrito dónde está: `/usr/local/cuda/lib/libcudart.12.dylib`. Es lo que apunta en su interior el programa que se enlaza con ella, y por eso no hace falta `rpath`. Las del clon no cambian: por su propia ruta, el árbol se usa como si no estuviera instalado. Tras otro `setup` que compile algo nuevo, otro `instalar` lo lleva a la copia; `setup` avisa si hace falta.
 
 ## Usarlo sin instalarlo
 

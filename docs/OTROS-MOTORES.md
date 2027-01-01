@@ -24,11 +24,12 @@ Para quien hace o compila un motor de inferencia, una app o cualquier programa q
 ```sh
 git clone --depth 1 --branch claude/nvga-24H241 https://github.com/TheFormidable/xnu-nvg.git ~/xnu-nvg
 ~/xnu-nvg/tools/xnvg-cuda setup        # lo prepara, una vez: sin contraseña y sin usar la tarjeta
-~/xnu-nvg/tools/xnvg-cuda instalar     # lo pone en /usr/local; pide la contraseña si hace falta
+~/xnu-nvg/tools/xnvg-cuda instalar     # lo pone en el sistema; pide la contraseña si hace falta
 ```
 
 - Descarga unos 3,8 GB y ocupa unos 7,2 GB. Con `export NVG_TOOLKIT_NO_EXTRAS=1` antes (solo el runtime, NVRTC y cuBLAS), 1,8 GB y 4,5 GB, en unos 10 minutos en un Mac de GitHub.
-- En `/usr/local` solo pone enlaces, y no toca nada que ya hubiera. Si ese Mac tiene otro CUDA en `/usr/local/cuda`, se para y lo dice. `~/xnu-nvg/tools/xnvg-cuda desinstalar` los quita.
+- En `/usr/local` solo pone enlaces, y no toca nada que ya hubiera. Si ese Mac tiene otro CUDA en `/usr/local/cuda`, se para y lo dice. `~/xnu-nvg/tools/xnvg-cuda desinstalar` lo quita todo.
+- Lo que abre un programa queda copiado en `/Library/GPUBundles/xnu-nvg-cuda`, para cualquier usuario del Mac. `~/xnu-nvg` solo hace falta para compilar.
 
 ## Qué encuentra tu programa, y dónde
 

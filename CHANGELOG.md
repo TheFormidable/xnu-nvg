@@ -7,6 +7,7 @@ Las rutas `docs/historico/...` de entradas antiguas están en git (`git show 250
 ## 2027-01-01
 
 - **Abrir CUDA debería pasar de 1,5 s a la mitad** (sin instalar, no validado en la tarjeta): cada programa esperaba 0,74 s a dos búsquedas de páginas de 2 MiB que macOS no da nunca. NVGRM contesta ahora que no las hay sin buscarlas, y el driver de NVIDIA sigue con las de 64 KiB, como hoy ([medidas](k1-results/cuda-20261231-estandar/RESUMEN.md)).
+- **Un programa con CUDA ya no depende de la carpeta donde se compiló el toolkit.** Lo que abre se copia a `/Library/GPUBundles/xnu-nvg-cuda` (en APFS, sin ocupar más disco): sirve a todos los usuarios del Mac y sigue ahí aunque se borre el clon. Es también donde lo pueden leer las apps aisladas. Quien tenga CUDA puesta de antes: `xnvg cuda`.
 - Una app firmada con *hardened runtime* usa CUDA sin permisos especiales. Una aislada (*sandbox*) todavía no: se sabe por qué, y el arreglo irá en un paquete posterior a `cand15`.
 - Lo que falla al presentar imágenes con Vulkan (`nvg_vkpresent`) va al registro del sistema, no a la salida del juego.
 

@@ -444,11 +444,16 @@ run "$D" -bundle k.o -o k.so
 t "a plug-in has no such name" no grep -q install_name "$T/argv"
 FAKE_OS=Linux run "$D" -shared k.o -o libk.so
 t "nor a library on Linux" no grep -q install_name "$T/argv"
-# a tree that is the system's CUDA (/usr/local/cuda): its libraries say where they are, and nothing else has to
-echo /usr/local > "$S/nvg-prefix"
-run "$D" k.o -o prog
-t "linking with the installed tree: no rpath, the libraries carry their place" eval 'has "-L$S/lib" && no grep -q rpath "$T/argv"'
-rm "$S/nvg-prefix"
+# the system's CUDA (tools/cuda-sistema.sh): /usr/local/cuda, with the tree's compiler and a lib/ of its own, whose libraries say
+# where they are. The tree, by its own path, stays what it was: an engine's package is made with it there too
+C=$T/local/cuda; mkdir -p "$C" "$T/local/copy/lib"; ln -s ../runtime/libcudart.dylib "$T/local/copy/lib/libcudart.dylib"; ln -s "$T/local/copy/lib" "$C/lib"
+for f in bin include nvvm nvg-compat; do ln -s "$S/$f" "$C/$f"; done; mkdir "$T/local/bin"; ln -s "$C/bin/nvcc" "$T/local/bin/nvcc"
+run "$T/local/bin/nvcc" k.o -o prog
+t "installed: it links with the system's libraries, and no rpath is needed" eval 'has "-L$C/lib" && no grep -q rpath "$T/argv"'
+run "$T/local/bin/nvcc" -c k.cu -o k.o
+t "and compiles with what is there" has "--cuda-path=$C"
+run "$S/bin/nvcc" k.o -o prog
+t "and the tree links with its own" eval 'has "-L$S/lib" && has "-Wl,-rpath,$REAL"'
 
 FAKE_OS=Linux run "$D" -x cuda -c k.cu -o k.o
 t "Linux: the tree and the architecture, none of the macOS options" eval 'has "--cuda-path=$S" && has --cuda-gpu-arch=sm_75 && no grep -q "isysroot\|nostdinc\|target-sdk-version\|UNSUPPORTED_LIBCPP" "$T/argv"'

@@ -45,7 +45,7 @@ jobs:
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)" && xcodebuild -version
       - name: CUDA en el sistema, como la deja el instalador
         run: |
-          foto() { ls -A /usr/local; ls -lA /usr/local/bin /usr/local/lib; }
+          foto() { ls -A /usr/local; ls -A /Library/GPUBundles 2> /dev/null || true; ls -lA /usr/local/bin /usr/local/lib; }
           foto > "$RUNNER_TEMP/antes"
           bajado() { netstat -ibn | awk '$3 ~ /^<Link/ && $1 ~ /^en/ { t += $7 } END { printf "%d MB received\n", t / 1000000 }'; }
           bajado; tools/xnvg-cuda setup; bajado
@@ -56,6 +56,9 @@ jobs:
           diff "$RUNNER_TEMP/antes" "$RUNNER_TEMP/despues" | grep '^[<>]' > "$RUNNER_TEMP/cambios" || true
           ! grep '^<' "$RUNNER_TEMP/cambios" | grep -v '^< total' || { echo "something of this Mac's was touched"; exit 1; }
           grep -c '/cuda' "$RUNNER_TEMP/cambios"
+          # what a program opens is the system's, and no more disk is used by it
+          [ "$(realpath /usr/local/cuda/lib/libcuda.dylib)" = /Library/GPUBundles/xnu-nvg-cuda/runtime/libcuda.dylib ]
+          ls -l /Library/GPUBundles/xnu-nvg-cuda /Library/GPUBundles/xnu-nvg-cuda/runtime | head -20; df -m / | tail -1
           tools/xnvg-cuda test
           du -sm vendor-local/cuda-build/LLVM-* vendor-local/cuda-build/cmake-* vendor-local/620.85.02 vendor-local/cuda-sdk vendor-local/toolchain build || true
       - name: Lo que ve un programa cualquiera
@@ -74,6 +77,19 @@ jobs:
           for l in $todos; do $L ./abre /usr/local/lib/$l /usr/local/cuda/lib/$l /usr/local/cuda/lib64/$l; done
           $L ./abre-rpath $todos; $L ./abre-antes $todos; $L ./abre-cuda libcuda.so.1 libnvidia-ml.so.1
           $L /usr/bin/python3 -c 'import ctypes.util as u; r = [u.find_library(x) for x in ("cuda", "nvidia-ml", "cudart")]; print(r); assert all(x and x.startswith("/usr/local/lib/") for x in r)'
+          # an app that macOS keeps in its sandbox, as the App Store's: it reads nothing in anybody's folder. Without the driver CUDA
+          # says there is no card (100) after reading NVIDIA's library, and NVIDIA's compiler, which needs no card, works
+          printf '%s\n' '#include <dlfcn.h>' '#include <fcntl.h>' '#include <stdio.h>' 'int main(int n, char **v) { int mayor = 0, menor = 0;' \
+            'if (open(v[1], O_RDONLY) >= 0) { puts("this app is in no sandbox"); return 1; }' \
+            'void *c = dlopen("/usr/local/cuda/lib/libcuda.dylib", RTLD_NOW), *r = dlopen("/usr/local/lib/libnvrtc.dylib", RTLD_NOW); if (!c || !r) { puts(dlerror()); return 1; }' \
+            'if (n > 2) { int e = ((int (*)(int *, int *))dlsym(r, "nvrtcVersion"))(&mayor, &menor); printf("nvrtc %d: %d.%d\n", e, mayor, menor); return e || mayor != 12; }' \
+            'int e = ((int (*)(unsigned))dlsym(c, "cuInit"))(0); printf("cuInit %d: %s\n", e, ((const char *(*)(void))dlsym(c, "nvg_cuda_dylib_status_v1"))()); return e != 100; }' > aislada.c
+          mkdir -p Aislada.app/Contents/MacOS; cc aislada.c -o Aislada.app/Contents/MacOS/aislada
+          printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' '<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.ejemplo.aislada</string><key>CFBundleExecutable</key><string>aislada</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>' > Aislada.app/Contents/Info.plist
+          printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' '<plist version="1.0"><dict><key>com.apple.security.app-sandbox</key><true/></dict></plist>' > caja.plist
+          codesign -f -s - --entitlements caja.plist Aislada.app
+          Aislada.app/Contents/MacOS/aislada "$GITHUB_WORKSPACE/README.md" | tee aislada.txt; grep -q 'XnuNvgRM service absent' aislada.txt
+          NVG_OFFLINE_COMPILE=1 Aislada.app/Contents/MacOS/aislada "$GITHUB_WORKSPACE/README.md" nvrtc
           # one line of nvcc and one of a plain compiler, with nothing said of where CUDA is or how to find it later
           printf '%s\n' '#include <cstdio>' '#include <cuda_runtime.h>' '__global__ void k(int *p) { *p = 42; }' 'int main() { int n = 0; cudaError_t e = cudaGetDeviceCount(&n); printf("%d %s\n", n, cudaGetErrorName(e)); return 0; }' > uno.cu
           $L nvcc uno.cu -o uno; $L ./uno
@@ -100,4 +116,4 @@ jobs:
         if: ${{ !cancelled() && steps.motor.outcome != 'skipped' }}
         run: |
           tools/xnvg-cuda desinstalar
-          { ls -A /usr/local; ls -lA /usr/local/bin /usr/local/lib; } | diff "$RUNNER_TEMP/antes" - && echo "/usr/local está como estaba"
+          { ls -A /usr/local; ls -A /Library/GPUBundles 2> /dev/null || true; ls -lA /usr/local/bin /usr/local/lib; } | diff "$RUNNER_TEMP/antes" - && echo "el Mac está como estaba"

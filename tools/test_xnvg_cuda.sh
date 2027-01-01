@@ -66,7 +66,8 @@ echo toolkit >> "$T/steps"
 EOF
   cat > "$1/native/build_inproc.sh" <<EOF
 echo loader >> "$T/steps"; r=\$(cd "\$(dirname "\$0")/.." && pwd -P); mkdir -p "\$r/build"
-for f in libnvg_vulkan.dylib nvg-optional-cudart.manifest nvg-optional-nvfatbin.manifest nvg-optional-ptxjit.manifest; do : > "\$r/build/\$f"; done
+for f in libnvg_vulkan.dylib nvg-closure-620.85.02.manifest nvg-optional-cudart.manifest nvg-optional-nvfatbin.manifest nvg-optional-ptxjit.manifest; do : > "\$r/build/\$f"; done
+[ ! -e "$T/newer" ] || echo newer > "\$r/build/libnvg_vulkan.dylib"
 EOF
   # the tree goes next to the driver the step was given, and its ptxas runs through the loader of the checkout's build
   cat > "$1/native/cuda/build_cuda_dylib.sh" <<EOF
@@ -198,22 +199,27 @@ t "a tree of when 19.1.7 was the one it brought by itself moves to 23.1.7, and t
 s5 NVG_CUDA_LLVM=20.1.7; rm "$L5/cuda-sdk/nvg-llvm"; s5
 t "one with a clang that was asked for before there was a note of it keeps it (tree: $(tree5))" eval '[ "$rc" = 0 ] && [ "$(tree5)" = "$L5/cuda-build/LLVM-20.1.7-macOS-X64" ]'
 
-# instalar: CUDA for every program of the Mac. The links are cuda-sistema.sh's (it has a test of its own); what is seen here is
-# that each library says where it is, so that what links with it needs no rpath, that a later setup keeps it so, and the way
-# back.
+# instalar: CUDA for every program of the Mac. What is put and where is cuda-sistema.sh's (it has a test of its own); what is seen
+# here is that the system's libraries say where they are, so that what links with them needs no rpath, that the tree's stay as
+# packages need them, what a later setup does, and the way back.
 R6=$T/repo6; checkout "$R6"; P6=$T/local6; mkdir "$P6"; B6=$(cd "$R6" && pwd -P)/build; S6=$(cd "$R6" && pwd -P)/vendor-local/cuda-sdk
 x6() { PATH="$M:$PATH" NVG_CUDA_PREFIX=$P6 run env -u NVG_VENDOR_ROOT HOME="$T/home6" "$R6/tools/xnvg-cuda" "$@"; }
 x6 instalar; t "instalar without a tree says to run setup" eval '[ "$rc" != 0 ] && grep -q setup "$T/err" && [ ! -e "$P6/cuda" ]'
 x6 setup; t "a tree that is not installed: its libraries are found by rpath, as packages need them" eval '[ "$rc" = 0 ] && [ "$(cat "$B6/libcudart.dylib")" = "@rpath/libcudart.dylib" ] && [ ! -e "$P6/cuda" ]'
 x6 instalar
-t "instalar puts CUDA where programs look for it" eval '[ "$rc" = 0 ] && [ "$(readlink "$P6/cuda")" = "$S6" ] && [ -e "$P6/lib/libcuda.so.1" ]'
-t "and each library carries the path it is found at, and is signed again" eval '[ "$(cat "$B6/libcudart.dylib")" = "$P6/cuda/lib/libcudart.12.dylib" ] && [ "$(cat "$B6/libcuda.dylib")" = "$P6/cuda/lib/libcuda.1.dylib" ] && grep -q "$B6/libcudart.dylib" "$T/signed" && [ "$(cat "$P6/cuda/lib/libcudart.12.dylib")" = "$P6/cuda/lib/libcudart.12.dylib" ]'
+t "instalar puts CUDA where programs look for it" eval '[ "$rc" = 0 ] && [ "$P6/cuda/bin" -ef "$S6/bin" ] && [ -e "$P6/lib/libcuda.so.1" ]'
+t "and each library carries there the path it is found at, and is signed again" eval '[ "$(cat "$P6/lib/libcudart.dylib")" = "$P6/cuda/lib/libcudart.12.dylib" ] && [ "$(cat "$P6/lib/libcuda.so.1")" = "$P6/cuda/lib/libcuda.1.dylib" ] && grep -q "/libcudart.dylib$" "$T/signed"'
+t "and the tree, used by its own path, is as it was" [ "$(cat "$B6/libcudart.dylib")" = "@rpath/libcudart.dylib" ]
 rm -f "$T/signed"; x6 instalar; t "instalar again changes nothing" eval '[ "$rc" = 0 ] && [ ! -e "$T/signed" ]'
-x6 setup; t "a later setup, which builds them again, leaves them so" eval '[ "$rc" = 0 ] && [ "$(cat "$B6/libcudart.dylib")" = "$P6/cuda/lib/libcudart.12.dylib" ]'
+x6 setup; t "nor does a later setup, and there is nothing to put" eval '[ "$rc" = 0 ] && [ ! -e "$T/signed" ] && ! grep -q "instalar" "$T/out"'
+: > "$T/newer"; NVG_CUDA_REBUILD=1 x6 setup; rm "$T/newer"
+t "one that builds something newer leaves programs with what they had, and says how to give it to them" eval '[ "$rc" = 0 ] && grep -q "xnvg-cuda instalar" "$T/out" && [ ! -s "$(dirname "$(realpath "$P6/lib/libcuda.dylib")")/libnvg_vulkan.dylib" ]'
+x6 instalar; t "which is instalar" eval '[ "$rc" = 0 ] && grep -q newer "$(dirname "$(realpath "$P6/lib/libcuda.dylib")")/libnvg_vulkan.dylib"'
 x6 desinstalar
-t "desinstalar takes it off and leaves the tree as setup made it" eval '[ "$rc" = 0 ] && [ ! -e "$P6/cuda" ] && [ ! -L "$P6/lib/libcuda.so.1" ] && [ "$(cat "$B6/libcudart.dylib")" = "@rpath/libcudart.dylib" ] && [ ! -e "$S6/nvg-prefix" ]'
-x6 setup; t "and setup does not put it back" eval '[ "$rc" = 0 ] && [ "$(cat "$B6/libcudart.dylib")" = "@rpath/libcudart.dylib" ]'
-mkdir "$P6/cuda"; x6 instalar; t "with somebody else's CUDA in its place nothing changes" eval '[ "$rc" != 0 ] && [ "$(cat "$B6/libcudart.dylib")" = "@rpath/libcudart.dylib" ] && [ ! -e "$S6/nvg-prefix" ]'
+t "desinstalar takes it off and leaves the tree as setup made it" eval '[ "$rc" = 0 ] && [ ! -e "$P6/cuda" ] && [ ! -L "$P6/lib/libcuda.so.1" ] && [ "$(cat "$B6/libcudart.dylib")" = "@rpath/libcudart.dylib" ]'
+x6 desinstalar; t "and once more says there is nothing to take off" eval '[ "$rc" = 0 ] && grep -q "no está instalada" "$T/out"'
+x6 setup; t "and setup does not put it back: it says how" eval '[ "$rc" = 0 ] && [ ! -e "$P6/cuda" ] && grep -q "xnvg-cuda instalar" "$T/out"'
+mkdir "$P6/cuda"; x6 instalar; t "with somebody else's CUDA in its place nothing changes" eval '[ "$rc" != 0 ] && [ -z "$(ls "$P6/cuda")" ] && [ ! -e "$P6/lib/libcuda.so.1" ]'
 
 # gpu: one command at a time on the card. Here the lock is a folder of the test, `log` (the system log) is a stand-in
 # that prints what the test left in $T/xid, and the wait between two looks at the lock is the test's. Like the real one,
@@ -299,7 +305,7 @@ rm -f "$T/clang20" "$T/fail120"
 # probar-guia-cuda.sh: what the guide promises, with CUDA installed in a folder of the test and stand-ins for all it runs. The
 # engines come from repositories of the test: git, asked for one of the authors' at the commit the script fixes, is given
 # those. cmake leaves programs that say what the real ones say, on a card or without one.
-PG=$H/probar-guia-cuda.sh; U=$T/guia; Q=$T/pre; GB=$T/guia-bin; GL=$T/guia-lock; mkdir -p "$Q/bin" "$GB" "$T/arbol/cuda-sdk" "$T/src"; ln -s "$T/arbol/cuda-sdk" "$Q/cuda"
+PG=$H/probar-guia-cuda.sh; U=$T/guia; Q=$T/pre; GB=$T/guia-bin; GL=$T/guia-lock; mkdir -p "$Q/bin" "$GB" "$T/arbol/cuda-sdk/bin" "$T/src"; ln -s "$T/arbol/cuda-sdk" "$Q/cuda"
 git_real=$(command -v git); : > "$T/shas"
 fuente() {   # fuente NAME FILE CONTENT URL...: a repository of the test in place of those addresses
   local d=$T/src/$1; mkdir -p "$d/$(dirname "$2")"; [ -d "$d/.git" ] || "$git_real" init -q "$d"; printf '%s\n' "$3" > "$d/$2"

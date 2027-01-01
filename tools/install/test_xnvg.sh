@@ -49,11 +49,11 @@ cu() { rm -rf "$C/home/xnu-nvg-motores" "$C/home/.xnvg-licencias" "$C/log"; cuq 
 cuq() { PATH=$F:/usr/bin:/bin X=$C/pkg H=$C/home S=$C/state ST=$C/instalado XNVG_ACEPTO=${ACEPTO-si} bash -c 'id() { echo me; }; como_usuario() { "$@"; }; persona() { echo me; }; f=$(sed -n "/^cuda() {/,/^}/p;/^cuda_fuera() {/,/^}/p;/^acepta() {/,/^}/p;/^licencias() /,/^}/p" "$0" | sed "s#\$(eval echo \"~\$CU\")#\$H#;s#h=\$(eval echo \"~\${SUDO_USER:-\$(id -un)}\")#h=\$H#"); eval "$f"; "$@"' "$X/tools/xnvg" "${@:-cuda}" 2>&1; }
 out=$(cu; cat "$C/log"); chk "cuda: baja la versión del paquete" "fetch -q --depth 1 origin abc123"; chk "cuda: ejecuta setup completo, con extras" "^xnvg-cuda setup$"
 R=$C/home/xnu-nvg-motores/xnu-nvg
-out=$(grep -v '^git' "$C/log" | tr '\n' ';'); chk "cuda: la prepara, la pone a la vista de cualquier programa y da a cada librería su sitio, en ese orden" "^xnvg-cuda setup;cuda-sistema.sh poner $R/vendor-local/cuda-sdk;xnvg-cuda instalar;$"
+out=$(grep -v '^git' "$C/log" | tr '\n' ';'); chk "cuda: la prepara y la pone a la vista de cualquier programa, en ese orden" "^xnvg-cuda setup;cuda-sistema.sh poner $R/vendor-local/cuda-sdk;$"
 out=$(FALLA="xnvg-cuda setup" cu; echo "rc=$?"; cat "$C/log"); chk "cuda: si no se prepara, falla" "^rc=1$"; if grep -q sistema "$C/log"; then echo "FAIL cuda: puso los enlaces sin prepararla"; fail=1; else echo "PASS cuda: y no pone nada"; fi
 out=$(FALLA="cuda-sistema.sh poner" cu; echo "rc=$?"; cat "$C/log"); chk "cuda: con otro CUDA en su sitio, falla y lo dice el resumen" "^rc=1$"
-cu > /dev/null; mkdir -p "$R/vendor-local/cuda-sdk"; echo /usr/local > "$R/vendor-local/cuda-sdk/nvg-prefix"; rm "$C/log"
-out=$(cuq cuda_fuera volver; cat "$C/log" | tr '\n' ';'); chk "cuda: la vuelta atrás quita los enlaces y deja el árbol como estaba" "^cuda-sistema.sh volver;xnvg-cuda desinstalar;$"
+cu > /dev/null; rm "$C/log"
+out=$(cuq cuda_fuera volver; cat "$C/log" | tr '\n' ';'); chk "cuda: la vuelta atrás la quita del sistema" "^cuda-sistema.sh volver;$"
 rm -rf "$R" "$C/log"; out=$(cuq cuda_fuera quitar; echo "rc=$?"; cat "$C/log"); chk "cuda: quitar, sin el árbol" "^cuda-sistema.sh quitar$"; chk "cuda: y sin error" "^rc=0$"
 out=$(FAKE_NOCLT=1 cu); chk "cuda: sin Command Line Tools avisa" "faltan las Command Line Tools"
 out=$(FAKE_FREE=3 cu); chk "cuda: sin disco avisa" "hacen falta 20 GB"

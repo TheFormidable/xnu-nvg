@@ -31,15 +31,11 @@ if(CMAKE_HOST_APPLE)
   # CMake's macOS settings give C and C++ shared libraries an install name, and CUDA ones none: without this a library
   # of .cu files is recorded by its build path in whatever links it.
   set(CMAKE_SHARED_LIBRARY_SONAME_CUDA_FLAG "-Wl,-install_name,@rpath/" CACHE STRING "Install name of CUDA shared libraries")
-  # What every link needs, also the ones the C++ compiler does: the tree's libraries and, unless they carry the path they
-  # are installed at (nvg-prefix), the directory they are really in as rpath: they look for their runtime next to themselves,
-  # and lib/ holds links.
-  set(_nvg_link "-L${_nvg_tree}/lib")
-  if(NOT EXISTS "${_nvg_tree}/nvg-prefix")
-    get_filename_component(_nvg_libs "${_nvg_tree}/lib/libcudart.dylib" REALPATH)
-    get_filename_component(_nvg_libs "${_nvg_libs}" DIRECTORY)
-    string(APPEND _nvg_link " -Wl,-rpath,${_nvg_libs}")
-  endif()
+  # What every link needs, also the ones the C++ compiler does: the tree's libraries, and the directory they are really in as
+  # rpath: they look for their runtime next to themselves, and lib/ holds links.
+  get_filename_component(_nvg_libs "${_nvg_tree}/lib/libcudart.dylib" REALPATH)
+  get_filename_component(_nvg_libs "${_nvg_libs}" DIRECTORY)
+  set(_nvg_link "-L${_nvg_tree}/lib -Wl,-rpath,${_nvg_libs}")
   foreach(_nvg_kind EXE SHARED MODULE)
     set(CMAKE_${_nvg_kind}_LINKER_FLAGS_INIT "${_nvg_link}")
   endforeach()
