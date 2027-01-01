@@ -32,6 +32,7 @@ Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se 
 | [REESCRITURA.md](REESCRITURA.md) | cómo se reescribe lo copiado para que sea propio |
 | [INTERRUPTORES.md](INTERRUPTORES.md) | tabla generada de las variables `NVG_*` |
 | [NOTAS-v0.1.0.md](NOTAS-v0.1.0.md) | borrador de notas de la versión previa (sin publicar) |
+| [MACOS-27.md](MACOS-27.md) | paso a macOS 27 con Anathema: qué encaja ya, qué falta y en qué orden |
 | [METAL4.md](METAL4.md) | Metal 4 en NVGMetal (apagado) |
 | `stage144/` | imágenes de referencia de las pruebas de render |
 | [PC3-PRESENTAR-SIN-BLIT.md](PC3-PRESENTAR-SIN-BLIT.md) | OpenGL sin el blit de Apple (`NVGGL_LAYER=1`, sin validar) |

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""kdk_kpi.py KDK_ROOT OBJ.o ... [--families JSON]
+"""kdk_kpi.py KDK_ROOT OBJ.o|UNDEF.txt ...
 
 NVGA-A7: would NVGAccelerator link on the build this KDK is for? Every symbol the given objects leave undefined must
 be exported to third-party kexts by that build, through what Info.plist names in OSBundleLibraries:
   - the KPI symbol sets of System.kext/PlugIns (BSDKernel, IOKit, Libkern, Mach, Unsupported = com.apple.kpi.*;
     Private is reported apart, it is refused to a third-party kext);
-  - the external (N_EXT) symbols of IOAcceleratorFamily2, IOGraphicsFamily, IOPCIFamily and IOSurface.
+  - the external (N_EXT) symbols of the families in FAMILIES.
+A .txt is `nm -u` output of a linked kext, one symbol per line (take out first what our other kexts export).
 Unlike check_kpi.py, which reads xnu's config/*.exports for one xnu version, the lists come from the build's own
 binaries. Prints the symbols each source gives and the ones nobody gives; exit 1 if any.
 """
@@ -18,7 +19,8 @@ km = importlib.util.module_from_spec(spec); spec.loader.exec_module(km)
 
 EXT = 'System/Library/Extensions'
 KPI = ['BSDKernel', 'IOKit', 'Libkern', 'Mach', 'Unsupported']
-FAMILIES = ['IOAcceleratorFamily2', 'IOGraphicsFamily', 'IOPCIFamily', 'IOSurface']
+FAMILIES = ['IOAcceleratorFamily2', 'IOGraphicsFamily', 'IOPCIFamily', 'IOSurface', 'IOAudioFamily',
+            'AppleGraphicsControl.kext/Contents/PlugIns/AppleGraphicsDeviceControl']
 
 
 def symbol_set(path):
@@ -29,6 +31,7 @@ def symbol_set(path):
 
 def kext_path(root, name, plugin=False):
     base = os.path.join(root, EXT, 'System.kext/PlugIns' if plugin else '', name + '.kext')
+    name = os.path.basename(name)
     for p in (os.path.join(base, 'Contents/MacOS', name), os.path.join(base, name)):
         if os.path.isfile(p):
             return p
@@ -36,6 +39,8 @@ def kext_path(root, name, plugin=False):
 
 
 def undefined(obj):
+    if obj.endswith('.txt'):
+        return {w[-1] for w in (l.split() for l in open(obj)) if w and w[-1].startswith('_')}
     d = open(obj, 'rb').read()
     magic, cpu, _, ftype, ncmds = struct.unpack_from('<IiiII', d, 0)
     if magic != 0xfeedfacf:
@@ -63,7 +68,7 @@ def main():
     undef = set()
     for o in objs:
         undef |= undefined(o)
-    for o in objs:   # a symbol one object defines and another uses is internal to the kext
+    for o in (o for o in objs if not o.endswith('.txt')):   # a symbol one object defines and another uses is internal to the kext
         d = open(o, 'rb').read()
         magic, cpu, _, ftype, ncmds = struct.unpack_from('<IiiII', d, 0)
         p = 32
@@ -96,7 +101,7 @@ def main():
             missing.append(s)
     print('%s: %d undefined symbols in %d objects' % (root, len(undef), len(objs)))
     for k, v in given.items():
-        print('  %-22s %4d' % (k, len(v)))
+        print('  %-28s %4d' % (os.path.basename(k), len(v)))
     for s in private:
         print('  PRIVATE only (kmutil refuses it): %s' % s)
     for s in missing:

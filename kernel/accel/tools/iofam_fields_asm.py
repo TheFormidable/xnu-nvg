@@ -483,15 +483,21 @@ def run(binary, table, objdump):
     fb_ev.append(pipe_fb_cmp_ev)
     acc, _, _, _ = an(SYM['pipe_init'])
     into_this = {x.insn.addr for x in acc if x.kind == 'store' and not x.index}
-    # the IOFramebuffer * argument is the fourth register (rcx): follow its register copies
+    # the IOFramebuffer * argument is the fourth register (rcx): follow its copies, in registers and (26C60) in a slot of
+    # the function's own frame
     st = []
-    fb_regs = {'rcx'}
+    fb_regs, fb_slots = {'rcx'}, set()
+    own = lambda m: bool(m) and re.match(r'(?:qword ptr )?\[rbp - 0x[0-9a-f]+\]$', m)
     for ins in get(SYM['pipe_init']):
         a = ins.args
         if ins.op.startswith('call'):
             fb_regs -= set(CALLER_SAVED)
         elif ins.op == 'mov' and len(a) == 2 and r64(a[0]) and r64(a[1]):
             (fb_regs.add if r64(a[1]) in fb_regs else fb_regs.discard)(r64(a[0]))
+        elif ins.op == 'mov' and len(a) == 2 and own(a[0]):
+            (fb_slots.add if r64(a[1]) in fb_regs else fb_slots.discard)(a[0])
+        elif ins.op == 'mov' and len(a) == 2 and r64(a[0]) and a[1] in fb_slots:
+            fb_regs.add(r64(a[0]))
         elif ins.op == 'mov' and len(a) == 2 and mem(a[0]) and r64(a[1]) in fb_regs and ins.addr in into_this:
             st.append((ins, mem(a[0])))
         elif a and r64(a[0]) and ins.op not in ('cmp', 'test', 'push'):
