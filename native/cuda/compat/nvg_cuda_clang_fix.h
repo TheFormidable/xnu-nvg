@@ -133,6 +133,8 @@ NVG_C_ unsigned __nv_isGridConstant_impl(const void *p) {
   asm("{ .reg .pred q; isspacep.param q, %1; selp.b32 %0, 1, 0, q; }" : "=r"(r) : "l"(p));
   return r;
 }
+/* assert: clang writes the card's side of the function Linux's macro calls, and the Mac's macro calls another */
+NVG_C_ void __assert_rtn(const char *function, const char *file, int line, const char *what) { __assertfail(what, file, (unsigned)line, function, 1); }
 extern "C" __attribute__((device)) void *__cuda_syscall_aligned_malloc(__SIZE_TYPE__ size, __SIZE_TYPE__ align);
 NVG_D_ void *__nv_aligned_device_malloc(__SIZE_TYPE__ size, __SIZE_TYPE__ align) { return __cuda_syscall_aligned_malloc(size, align); }
 

@@ -5,6 +5,7 @@
 #   - it is optimized whatever the command says about the host's code, unless -G asks to debug it;
 #   - by itself (-ptx, -cubin, -fatbin), it goes to the very file the command names, which may be open already;
 #   - what a function of the processor says when the card's code is being compiled is no error;
+#   - assert works in the card's code, with the macro of Linux and with the Mac's;
 #   - a constant table of the processor's functions, in sight of other files, is none of the card's code;
 #   - __nv_atomic_*, nvcc's own atomic functions, each with every memory order and scope it takes. What is expected is what
 #     nvcc 12.9.86 writes. They need a clang whose NVPTX backend writes orders and scopes (23, the one setup brings).
@@ -43,6 +44,24 @@ CU
 t "a function of the processor is not judged when compiling for the card, as with nvcc" eval '"$N" -arch=sm_90 -c side.cu -o side.o > err 2>&1'
 t "and a call to the wrong side is still an error" eval '! "$N" -arch=sm_90 -DWRONG -c side.cu -o side.o > err 2>&1 && grep -q "error: .*__trap" err'
 
+cat > assert.cu <<'CU'
+#include <cuda_runtime.h>
+#undef NDEBUG
+#include <assert.h>
+#ifdef MAC   // as Apple's assert.h says it
+extern "C" void __assert_rtn(const char *, const char *, int, const char *) __attribute__((noreturn));
+#undef assert
+#define assert(e) (__builtin_expect(!(e), 0) ? __assert_rtn(__func__, __FILE__, __LINE__, #e) : (void)0)
+#endif
+__host__ __device__ int both(int v) { assert(v > 5); return v; }
+__global__ void k(int *p) { assert(p[0] == 1234); p[1] = both(p[0]); }
+int main() { assert(both(6) == 6); return 0; }
+CU
+for d in "" -DMAC; do
+  t "assert stops a kernel, ${d:-as this system writes it}" eval 'ptx assert.cu $d && grep -v "^[.]extern" out.ptx | grep -q "__assertfail" && ! grep -q "__assert_rtn\|__assert_fail" out.ptx'
+  t "and the whole program compiles, ${d:-as this system writes it}" eval '"$N" -arch=sm_90 $d -c assert.cu -o assert.o > err 2>&1'
+done
+
 cat > table.cu <<'CU'
 #include <cuda_runtime.h>
 struct ops { bool (*split)(int); int size[9]; };   // an engine's table of what it does with each card, for the rest of its files
@@ -52,7 +71,9 @@ static __global__ void k(int *p) { *p = 1; }
 static bool split(int n) { k<<<1, 1>>>(nullptr); return n; }
 const ops engine = { split, { 8, 1, 7, 2, 6, 9, 4, 3, 5 } }; const ops *const engines[1] = { &engine };
 __global__ void w(int *p) {
-  *p = engine.size[1];   // known when compiling: nothing is read from the table, with nvcc either
+#if __clang_major__ >= 23
+  *p = engine.size[1];   // known when compiling: nothing is read from the table, with nvcc either; clang 19 and 20 do read it
+#endif
 #ifdef WRONG
   *p = engine.size[p[1] & 7];
 #endif

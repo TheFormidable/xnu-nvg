@@ -76,6 +76,11 @@ __global__ void k_redux(const uint32_t *x, uint32_t *y, int n)   // warp reducti
     const uint32_t s = __reduce_add_sync(0xffffffff, v), m = __reduce_max_sync(0xffffffff, v); const int lo = __reduce_min_sync(0xffffffff, (int)v - 40000);
     if (i < n) y[i] = s + 3 * m + (uint32_t)lo;
 }
+// the last two need atomic functions that only nvcc and clang from 23 on have: with an older clang they are not in the list
+#if !defined(__clang__) || __clang_major__ >= 23
+#define FEAT_ATOMICS 1
+#endif
+#ifdef FEAT_ATOMICS
 // what nvcc gives and clang does not: compat/nvg_cuda_clang_fix.h and nvg_cuda_before.h write it. One bit of y for each thing that is right
 struct alignas(16) feat_pair { uint64_t a, b; };
 __global__ void k_given(feat_pair *p, uint32_t *u, float *f, uint32_t *y)
@@ -109,10 +114,15 @@ __global__ void k_atomic(const uint32_t *x, uint32_t *y, int n)
     if (threadIdx.x == 0) __nv_atomic_store_n(&y[16 + blockIdx.x], blockIdx.x + 1, __NV_ATOMIC_RELEASE, __NV_THREAD_SCOPE_DEVICE);
     else while (__nv_atomic_load_n(&y[16 + blockIdx.x], __NV_ATOMIC_ACQUIRE, __NV_THREAD_SCOPE_DEVICE) != blockIdx.x + 1) {}
 }
+#endif
 static float pick_cpu(int k, float v) { switch (k) { case 0: return v + 1.0f; case 1: return v * 3.0f; case 2: return v - 5.0f; case 3: return v * v; case 4: return -v; case 5: return v + 0.5f; case 6: return v * 0.25f; default: return 0.0f; } }
 static uint32_t perm_cpu(uint32_t a, uint32_t b, uint32_t s) { uint64_t v = ((uint64_t)b << 32) | a; uint32_t r = 0; for (int k = 0; k < 4; k++) r |= (uint32_t)((v >> (8 * ((s >> (4 * k)) & 7))) & 0xff) << (8 * k); return r; }
 
-static const char *names[] = { "base", "args", "shared", "dp4a", "shfl", "half", "wait", "pdl", "switch", "bits", "redux", "trap", "given", "atomic" };
+static const char *names[] = { "base", "args", "shared", "dp4a", "shfl", "half", "wait", "pdl", "switch", "bits", "redux", "trap",
+#ifdef FEAT_ATOMICS
+    "given", "atomic"
+#endif
+};
 int main(int argc, char **argv)
 {
     const int N = (int)(sizeof names / sizeof names[0]); const int n = 1 << 16; int t = -1, bad = 0;
@@ -147,11 +157,13 @@ int main(int argc, char **argv)
     if (t == 9) { k_bits<<<g, b>>>(da, dc, n); }
     if (t == 10) { k_redux<<<g, b>>>(da, dc, n); }
     if (t == 11) { printf("CUDA_FEAT trap: the kernel executes a trap on purpose; a launch failure and its kernel log lines are the result\n"); k_trap<<<g, b>>>(dx, dy, n, 1); }
+#ifdef FEAT_ATOMICS
     if (t == 12) {
         const uint64_t one[2] = { 1, 2 }; const uint32_t u[3] = { 0x01020304u, 0, 0 };
         RT(cudaMemcpy(da, one, 16, cudaMemcpyHostToDevice)); RT(cudaMemcpy(db, u, 12, cudaMemcpyHostToDevice)); k_given<<<1, 1>>>((feat_pair *)da, db, dy, dc);
     }
     if (t == 13) { k_atomic<<<g, b>>>(da, dc, n); }
+#endif
     RT(cudaGetLastError()); RT(cudaDeviceSynchronize());
     RT(cudaMemcpy(r.data(), dy, n * 4, cudaMemcpyDeviceToHost)); RT(cudaMemcpy(ri.data(), dc, n * 4, cudaMemcpyDeviceToHost));
     if (t == 0) for (int i = 0; i < n; i++) bad += r[i] != 2.0f * x[i] + 1.0f;
