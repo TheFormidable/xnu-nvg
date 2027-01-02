@@ -59,3 +59,19 @@ Se repite solo: `kernel/accel/tools/kdk_fetch.sh 26C60 DIR`, `check_witness.py`,
 6. Instalador para 27, sin quitar nada a Tahoe ni a Sequoia.
 
 Anathema es una dependencia externa: se usa tal cual o se le proponen cambios; su código no se copia aquí.
+
+## IOPresentment (2-ene-2027, arranque 5)
+
+La imagen normal de Anathema apaga IOPresentment (fix39: `useIOP` y `useIOP_onIG` en
+`/Library/Preferences/com.apple.CoreDisplay.plist`; fix40: `CoreDisplay::UseIOPresentment()` devuelve NO en la caché
+compartida). Sin él, WindowServer compone en superficies antiguas: con NVGA y NVGMetal cargados, el compositor Metal se
+activa pero la pantalla se sigue componiendo por software sobre búferes sin memoria válida, y WindowServer se cae. El
+propio Anathema solo da Metal a WindowServer con IOPresentment (`build --gpu`).
+
+- `tools/macos27/iop.sh` (desde Tahoe o Sequoia, con el disco de 27 montado): `sudo sh iop.sh` hace lo que `--gpu`
+  sobre un disco ya instalado (los 3 bytes de Apple y el hash de esa página en la firma; quita las dos claves) y guarda
+  lo que cambia; `sudo sh iop.sh volver` lo deja como estaba; `sh iop.sh estado` solo lee. Solo 26C62. Prueba:
+  `tools/install/test_iop.sh`.
+- NVGA 0.6.47: la apertura de un recurso que la familia pasó a memoria del sistema es esa memoria (antes se negaba y
+  el bloqueo de CPU devolvía 0); `nvga-aperture` y los bits de `set_id_mode` en `nvga-wsurf` para el siguiente arranque.
+- Sin IOPresentment: línea aparte (rama `claude/macos27-sin-iop`).
