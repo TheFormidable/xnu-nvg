@@ -52,6 +52,13 @@ struct nvga_wsurf_stat {
     // and those the family refused, with its status (0xe00002c2: bad bits, any of 0xff8073c0 on 26C60)
     volatile uint64_t idmode_calls, idmode_failed;
     volatile uint32_t idmode_last, idmode_or, idmode_failed_last, idmode_failed_status;
+    volatile uint64_t idmode_retried;      // 0.6.48: refused for 0x4000 alone, set again without it (the family's MTL rule)
+    // 0.6.48 (macOS 27 without IOPresentment): a legacy swap to the screen, submitSwapCopy(framebuffer resource, buffer),
+    // copied by the CPU from the buffer's system memory into the framebuffer's front buffer (what the display scans).
+    // refused: why of the last one (1 no front buffer, 2 buffer not in system memory, 3 not 4 bytes a pixel, 4 sizes
+    // that do not fit, 5 no kernel mapping); us: microseconds of the last copy and the longest
+    volatile uint64_t front_copies, front_bytes, front_refused, front_us_last, front_us_max;
+    volatile uint32_t front_why, front_geom;   // front_geom: rows << 16 | bytes a row / 4 of the last copy
 };
 
 // The legacy swap's consumer: present(ctx, surface, a, b) shows the content of the swap (a and b as the family passes
