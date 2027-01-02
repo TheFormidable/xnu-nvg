@@ -1,9 +1,12 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-only
-# hacer-app-strata.sh DIR_SALIDA: crea «Strata CUDA.app» (arranque + instalar-strata.sh) y su .zip. En un Mac.
+# hacer-app-strata.sh DIR_SALIDA [strata-macos-x86_64.tar.gz]: crea «Strata CUDA.app» (arranque + instalar-strata.sh) y
+# su .zip. En un Mac. Con el paquete del motor, la app lo lleva dentro (Resources/motor) en vez de bajar el de la Release.
 set -euo pipefail
-OUT=$1; X=$(cd "$(dirname "$0")/../.." && pwd -P); A="$OUT/Strata CUDA.app"
+OUT=$1 P=${2:-}; X=$(cd "$(dirname "$0")/../.." && pwd -P); A="$OUT/Strata CUDA.app"
 rm -rf "$A"; mkdir -p "$A/Contents/MacOS"
+if [ -n "$P" ]; then mkdir -p "$A/Contents/Resources/motor"; cp "$P" "$A/Contents/Resources/motor/strata-macos-x86_64.tar.gz"
+  (cd "$A/Contents/Resources/motor" && shasum -a 256 strata-macos-x86_64.tar.gz > SHA256SUMS); fi
 cp "$X/tools/app-motores/instalar-strata.sh" "$A/Contents/MacOS/strata"
 sed "s/@APP@/strata/g; s/@REF@/$(git -C "$X" rev-parse HEAD)/; s/title \"strata\"/title \"Strata CUDA\"/g" "$X/tools/app-motores/arranque.sh" > "$A/Contents/MacOS/arranque"
 chmod +x "$A/Contents/MacOS/arranque" "$A/Contents/MacOS/strata"

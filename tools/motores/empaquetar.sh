@@ -29,8 +29,8 @@ case $name in strata|strata-poly) "$X/girar.sh" "$P" "$name" ;; esac
 sed "s/@REF@/${XNVG_REF:?}/" "$X/instalar.command" > "$P/instalar.command"; chmod +x "$P/instalar.command"
 printf '%s\n\n%s\n\n%s\n' "$name para Mac Intel + GPU NVIDIA (xnu-nvg)" "$note" \
   "Requisitos: macOS 15 en Intel/AMD x86-64 con AVX2, el driver xnu-nvg instalado con memoria unificada (UVM) y las
-Command Line Tools. El código es sm_90: corre en tarjetas de compute 9.0 o más (RTX 50); para una anterior,
-compila el motor en ese Mac. Probado solo en una RTX 5050. Ejecuta una vez instalar.command (descarga varios GB de LLVM y de
+Command Line Tools. El código es para todas las series que sirve el driver de NVIDIA (GTX 16 y RTX 20, 30, 40
+y 50), pero solo se ha probado en una RTX 50. Ejecuta una vez instalar.command (descarga varios GB de LLVM y de
 NVIDIA y ocupa 13 GB de disco; al hacerlo aceptas sus licencias). La primera ejecución tarda varios minutos: el driver compila los kernels." > "$P/LEEME.txt"
 tar -czf "$out/$name-macos-x86_64.tar.gz" -C "$out" "$name"
 echo "PAQUETE OK $out/$name-macos-x86_64.tar.gz"

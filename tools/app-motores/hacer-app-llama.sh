@@ -1,12 +1,13 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-only
 # hacer-app-llama.sh LLAMA_CPP_SRC CHAT_HTML DIR_SALIDA: compila llama-server (toolkit ya montado, el de XNU_NVG_VENDOR_ROOT)
-# y crea llama.cpp.app y su .zip. JOBS=2 por defecto.
+# y crea llama.cpp.app y su .zip. JOBS=2 por defecto. ARCHS: las arquitecturas de la tarjeta; por defecto todas las series
+# que el driver de NVIDIA sirve (sm_75 GTX 16/RTX 20, sm_80 RTX 30/40, y PTX de sm_90 que el driver compila para las RTX 50).
 set -euo pipefail
 L=$1 WEB=$2 OUT=$3; X=$(cd "$(dirname "$0")/../.." && pwd -P); C=/Users/Shared/xnu-nvg-motores/xnu-nvg/build
 "$X/tools/xnvg-cuda" cmake -S "$L" -B "$L/build-app" -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF \
   -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF \
-  -DBUILD_SHARED_LIBS=OFF -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON "-DCMAKE_INSTALL_RPATH=$C"
+  "-DCMAKE_CUDA_ARCHITECTURES=${ARCHS:-75;80;90}" -DBUILD_SHARED_LIBS=OFF -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON "-DCMAKE_INSTALL_RPATH=$C"
 "$X/tools/xnvg-cuda" cmake --build "$L/build-app" --target llama-server -j "${JOBS:-2}"
 A="$OUT/llama.cpp.app"; rm -rf "$A"; mkdir -p "$A/Contents/MacOS" "$A/Contents/Resources/web"
 cp "$L/build-app/bin/llama-server" "$A/Contents/MacOS/"; cp "$WEB" "$A/Contents/Resources/web/chat.html"; cp "$L/LICENSE" "$A/Contents/Resources/"

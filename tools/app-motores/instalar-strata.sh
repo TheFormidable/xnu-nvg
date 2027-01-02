@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Programa de la app «Strata CUDA»: la primera vez instala la app Strata con su motor desde las Releases del fork
 # (tools/install_app.sh, sin compilar ni Terminal); después solo la abre. CUDA ya lo dejó listo arranque.
-S=/Users/Shared/xnu-nvg-motores; R=$S/xnu-nvg
+S=/Users/Shared/xnu-nvg-motores; R=$S/xnu-nvg; MOT=$(cd "$(dirname "$0")/../Resources/motor" 2>/dev/null && pwd -P)
 D="$HOME/Library/Application Support/Strata-CUDA"; APP=$D/Strata.app; LOG=$HOME/Library/Logs/xnu-nvg-strata.log
 [ -f "$D/listo" ] && [ -d "$APP" ] && exec open "$APP"
 di() { osascript -e "display dialog \"$1\" with title \"Strata CUDA\" buttons {\"$2\"} default button 1" >/dev/null 2>&1; }
@@ -18,6 +18,8 @@ instalar() {
     export PATH="$D/python/bin:$PATH"
   fi
   rm -rf "$D/src"; git clone -q --depth 1 -b mac-intel-cuda-64056e7d https://github.com/TheFormidable/Strata "$D/src" || return 1
+    # el motor que lleva la app (para todas las series de tarjeta), si lo lleva; si no, el de la Release
+  [ -z "$MOT" ] || export ENGINES=file://${MOT// /%20}   # curl: no spaces in a URL
   XNU_NVG=$R XNU_NVG_VENDOR_ROOT=$R/vendor-local DEST=$D \
     PREBUILT=https://github.com/TheFormidable/Strata/releases/download/mac-intel-0.1/intel-app.tar.gz bash "$D/src/tools/install_app.sh"
 }

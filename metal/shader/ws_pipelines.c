@@ -22,7 +22,15 @@
  *   ws_pipelines run ... <dump dir> < jobs
  *       the same, and for each job that fails after its stages compiled (S3 state or blob), each stage's NVuc and GLVC
  *       written as <dump dir>/<id>.<stage>.{nvuc,glvc} (id with every character but [A-Za-z0-9._-] as '_'), compiled
- *       again by nvg_shader_stage_nvuc the way the plan does, for whoever measures the missing S3 export */
+ *       again by nvg_shader_stage_nvuc the way the plan does, for whoever measures the missing S3 export
+ *   ws_pipelines recipes <lib dir> <templates> <dp templates> <compute layout dir> <graphics layout dir> <recipes.nvgrc>...
+ *       every stage an app really compiled (its NVGMetal journal, nvg_shader_recipes.h: the exact functions, function
+ *       constants and render states) compiled again for the generation WSP_CC/WSP_CARD names, one line per recipe:
+ *       "<journal>\t<entry>\t<stage>\tOK" for each that compiled, then per journal
+ *       "RECIPES <journal> recipes N ok N failed N skipped N" (skipped: a journal of other struct sizes, or no AIR).
+ *       The refused ones are nvg_shader's records (NVG_REFUSED_DIR=<dir>: <key>.job with the entry and the error):
+ *       ws_pipelines_recipes.sh sets a new one per generation and prints them.
+ *       Exit 0 when nothing failed, 1 when a recipe failed, 2 when a journal could not be read. */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
@@ -34,6 +42,7 @@
 #include "nvg_shader.h"
 #include "nvg_s3_blob.h"
 #include "nvg_metallib.h"
+#include "nvg_shader_recipes.h"
 
 static uint8_t *slurp(const char *p, size_t *n)
 {
@@ -149,10 +158,22 @@ static int fc_args(char *fc, const char **argv)
     return 2;
 }
 
+/* recipes: each stage that compiled (nvg_shader_on_compiled) as one line; the refused ones are the records nvg_shader
+ * keeps in NVG_REFUSED_DIR (<key>.job: stage, options, error), listed after each journal */
+static const char *journal_name;
+static void recipe_ok(void *ctx, int stage, const struct nvg_shader_fn *fn, const struct nvg_render_state *rs,
+                      const struct nvg_fragment_reads *reads, const char *link)
+{
+    (void)ctx; (void)rs; (void)reads; (void)link;
+    printf("%s\t%s\t%d\tOK\n", journal_name, fn && fn->entry ? fn->entry : "?", stage);
+    fflush(stdout);
+}
+
 static int run(int argc, char **argv)
 {
     if (argc < 7) return 2;
-    const char *dump = argc == 8 ? argv[7] : NULL;
+    const int recipes = !strcmp(argv[1], "recipes");
+    const char *dump = !recipes && argc == 8 ? argv[7] : NULL;
     char p[1024];
     void *lookup = NULL, *getif = NULL;
     const size_t al = strlen(argv[2]);
@@ -190,6 +211,21 @@ static int run(int argc, char **argv)
     snprintf(r1, sizeof r1, "%s/rules.txt", argv[6]); snprintf(r2, sizeof r2, "%s/vertex.txt", argv[6]);
     snprintf(r3, sizeof r3, "%s/fragment.txt", argv[6]);
     if (nvg_shader_set_graphics_layout(s, r1, r2, r3)) { fprintf(stderr, "graphics layout %s\n", argv[6]); return 2; }
+    if (recipes) {
+        int rc = 0;
+        nvg_shader_on_compiled(s, recipe_ok, NULL);
+        for (int i = 7; i < argc; i++) {
+            struct nvg_recipes_warm_stats st;
+            journal_name = argv[i];
+            if (nvg_recipes_warm(argv[i], s, NULL, NULL, NULL, NULL, &st)) {
+                printf("RECIPES %s unreadable\n", argv[i]); rc = 2; continue;
+            }
+            printf("RECIPES %s recipes %u ok %u failed %u skipped %u\n", argv[i], st.recipes, st.done, st.failed, st.skipped);
+            if (st.failed && rc == 0) rc = 1;
+        }
+        nvg_shader_destroy(s); nvg_s3_compiler_destroy(cc);
+        return rc;
+    }
 
     char *line = NULL; size_t cap = 0;
     while (getline(&line, &cap, stdin) > 0) {
@@ -290,6 +326,7 @@ int main(int argc, char **argv)
     setenv("NVG_REFUSED_DIR", "0", 0);   /* the sweep lists its refusals itself: no replay records */
     if (argc == 4 && !strcmp(argv[1], "list")) return list(argv[2], argv[3]);
     if ((argc == 7 || argc == 8) && !strcmp(argv[1], "run")) return run(argc, argv);
-    fprintf(stderr, "usage: ws_pipelines list <metallib> <dir> | run <lib dir> <templates> <dp templates> <compute layout> <graphics layout> [dump dir] < jobs\n");
+    if (argc >= 8 && !strcmp(argv[1], "recipes")) return run(argc, argv);
+    fprintf(stderr, "usage: ws_pipelines list <metallib> <dir> | run <lib dir> <templates> <dp templates> <compute layout> <graphics layout> [dump dir] < jobs | recipes <lib dir> <templates> <dp templates> <compute layout> <graphics layout> <recipes.nvgrc>...\n");
     return 2;
 }
