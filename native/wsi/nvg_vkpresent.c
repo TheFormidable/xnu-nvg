@@ -42,6 +42,27 @@ static void load(void)
         fprintf(stderr, "NVG_VKPRESENT_FAILED: libnvidia-present.so." NVG_DRIVER " not loaded: %s\n", e ? e : "no runtime support");
         return;
     }
+    /* The layer runs its frame generation on CUDA (libcuda.so.1, cubins sm_89 and sm_120 inside it). When CUDA does not
+     * come up on this card it is meant to fall back to a plain swapchain, but 620.85.02 then dereferences the CUDA object
+     * it never made while tearing its own swapchain down (vkCreateSwapchainKHR, a NULL +0x48 in libnvidia-present's
+     * swapchain: Minecraft on an RTX 4060, 2-ene). So the same question first, to NVIDIA's own libcuda: if cuInit or
+     * a device count fails, the layer is not offered and the game runs without Smooth Motion, as the layer intends. */
+    void *cu = open_("libcuda.so.1");
+    int (*cu_init)(unsigned) = cu ? (int (*)(unsigned))sym(cu, "cuInit") : NULL;
+    int (*cu_count)(int *) = cu ? (int (*)(int *))sym(cu, "cuDeviceGetCount") : NULL;
+    int (*cu_get)(int *, int) = cu ? (int (*)(int *, int))sym(cu, "cuDeviceGet") : NULL;
+    int (*cu_retain)(void **, int) = cu ? (int (*)(void **, int))sym(cu, "cuDevicePrimaryCtxRetain") : NULL;
+    int (*cu_release)(int) = cu ? (int (*)(int))sym(cu, "cuDevicePrimaryCtxRelease_v2") : NULL;
+    int cn = 0, dev = 0, cr = cu_init ? cu_init(0) : -1;
+    void *ctx = NULL;
+    if (!cr) cr = cu_count ? cu_count(&cn) : -1;
+    if (!cr && cn > 0) cr = cu_get ? cu_get(&dev, 0) : -1;
+    if (!cr && cn > 0) cr = cu_retain && cu_release ? cu_retain(&ctx, dev) : -1;   /* a context, as the layer makes one */
+    if (!cr && cn > 0) cu_release(dev);
+    if (cr || cn < 1) {
+        fprintf(stderr, "NVG_VKPRESENT_SKIPPED: CUDA does not come up (error %d, %d devices): Smooth Motion off\n", cr, cn);
+        return;
+    }
     nv_gipa = (PFN_vkGetInstanceProcAddr)sym(m, "vk_nvpGetInstanceProcAddr");
     nv_gdpa = (PFN_vkGetDeviceProcAddr)sym(m, "vk_nvpGetDeviceProcAddr");
     if (!nv_gipa || !nv_gdpa) nv_gipa = NULL, nv_gdpa = NULL;
