@@ -54,6 +54,9 @@ línea de 24H241: QuartzCore, SkyLight, CoreImage y CoreDisplay (14 o 15 metalli
 `ws_ops.py`. El resto del sistema (MPS, RealityKit, apps: unos 20 000 shaders por versión) lo pasa la CI
 `generaciones-macos` (manual, o al cambiar ese archivo o el script). Veredictos y commit: `docs/generaciones-macos.txt`.
 
+CI en 563d120: Frameworks (unos 10 000 trabajos por versión) PASS en 12, 13, 14 y 27 con las tres series. PrivateFrameworks
+y el resto, en curso; GitHub apaga a veces el runner de esas partes («lost communication»), así que pueden quedar sin veredicto.
+
 Lo que hizo falta para que pasen (2-ene):
 - 12 y 13: `llvm.experimental.noalias.scope.decl`, que escribe el inliner de LLVM con la AIR de esas versiones, dejaba sin
   NVuc al compilador de NVIDIA en todas las series, la RTX 50 incluida (40 shaders del escritorio): air2nvvm lo quita.

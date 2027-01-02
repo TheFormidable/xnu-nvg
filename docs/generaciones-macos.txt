@@ -6,3 +6,9 @@ commit 541eef8 ws_pipelines.c sha256 4ee23633c09ec11f276c018019d2cc0108e2dd7990d
 commit 541eef8 ws_pipelines.c sha256 4ee23633c09ec11f276c018019d2cc0108e2dd7990deb4068d4273d4006bf6e2 macOS 13.6 22G120 (15 metallib): GENERACIONES PASS cc 7.5 8.6 8.9: all 1871 that the RTX 50 takes (889 ops, 986 metallib jobs); en la 50 fallan 4 (imageblocks fuera del modo tile)
 commit 541eef8 ws_pipelines.c sha256 4ee23633c09ec11f276c018019d2cc0108e2dd7990deb4068d4273d4006bf6e2 macOS 14.6.1 23G93 (15 metallib): GENERACIONES PASS cc 7.5 8.6 8.9: all 1753 that the RTX 50 takes (889 ops, 875 metallib jobs); en la 50 fallan 11 (imageblocks fuera del modo tile)
 commit 541eef8 ws_pipelines.c sha256 4ee23633c09ec11f276c018019d2cc0108e2dd7990deb4068d4273d4006bf6e2 macOS 27.3.1 26C91 (14 metallib): GENERACIONES PASS cc 7.5 8.6 8.9: all 2009 that the RTX 50 takes (889 ops, 1133 metallib jobs); en la 50 fallan 13 (imageblocks fuera del modo tile)
+# Sistema completo en la CI generaciones-macos (run 53263844355, commit 563d120), parte Frameworks (/System/Library/Frameworks):
+commit 563d120 macOS 12.6.1 21G217 Frameworks: GENERACIONES PASS cc 7.5 8.6 8.9: all 10211 that the RTX 50 takes (889 ops, 10173 metallib jobs)
+commit 563d120 macOS 13.6 22G120 Frameworks: GENERACIONES PASS cc 7.5 8.6 8.9: all 10216 that the RTX 50 takes (889 ops, 10219 metallib jobs)
+commit 563d120 macOS 14.6.1 23G93 Frameworks: GENERACIONES PASS cc 7.5 8.6 8.9: all 10497 that the RTX 50 takes (889 ops, 10802 metallib jobs)
+commit 563d120 macOS 27.3.1 26C91 Frameworks: GENERACIONES PASS cc 7.5 8.6 8.9: all 11625 that the RTX 50 takes (889 ops, 12619 metallib jobs)
+# PrivateFrameworks y resto: sin veredicto todavía; GitHub perdió el runner en 6 de 24 trabajos («lost communication», 1-1,5 h).
