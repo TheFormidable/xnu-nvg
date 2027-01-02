@@ -70,6 +70,7 @@ python3 -I -c "
 import sys; f=open(sys.argv[1],'r+b'); f.seek((128<<20)+20+88+32*(127225696//4096)); f.write(b'\0'*32)" "$C"
 if run encender "$V" 2>/dev/null; then fail "encender con firma que no cuadra"; fi
 [ "$(bytes_at)" = 31c0c3 ] || fail "escribió con la firma mal"
+grep -q '^useIOP=false' "$V/Library/Preferences/com.apple.CoreDisplay.plist" || fail "tocó las preferencias con la firma mal"
 # another build, and the booted system, are refused
 echo "ProductBuildVersion=26C91" > "$V/System/Library/CoreServices/SystemVersion.plist"
 if run estado "$V" 2>/dev/null; then fail "otra versión aceptada"; fi
