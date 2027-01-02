@@ -22,7 +22,7 @@ instalar() {
   rm -rf "$D/python" "$D/venv" "$D/src" "$D/$PKG"; tar -xzf "$D/python.tar.gz" -C "$D" && rm "$D/python.tar.gz" || return 1
   git clone -q --depth 1 -b $BRANCH https://github.com/TheFormidable/$REPO "$D/src" || return 1
   local u=https://github.com/TheFormidable/$REPO/releases/download/mac-intel-0.1 t=$PKG-macos-x86_64.tar.gz
-  [ ! -f "$RES/motor/$t" ] || u=$(cd "$RES/motor" && pwd -P); u="file://${u// /%20}"
+  [ ! -f "$RES/motor/$t" ] || { u=$(cd "$RES/motor" && pwd -P); u="file://${u// /%20}"; }
   curl -fL --retry 3 -o "$D/$t" "$u/$t" && curl -fL --retry 3 -o "$D/SHA256SUMS" "$u/SHA256SUMS" || return 1
   [ "$(shasum -a 256 "$D/$t" | cut -d' ' -f1)" = "$(awk -v f=$t '{sub(/^\*/,"",$2)} $2==f{print $1}' "$D/SHA256SUMS")" ] || { echo "SHA-256 del motor no coincide"; return 1; }
   tar -xzf "$D/$t" -C "$D" && rm "$D/$t" && ln -sfn "$R/build" "$D/$PKG/cuda" || return 1
