@@ -52,7 +52,7 @@ for f in "$O"/*.txt; do
          -e 's/(Serial Number[^:]*: ).*/\1<quitado>/' -e 's/(Hardware UUID: |Provisioning UDID: ).*/\1<quitado>/' \
          -e 's/([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}/<mac>/g' \
          -e 's/[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}/<uuid>/g' \
-         -e "s#/Users/$u#/Users/USUARIO#g" -e "s/[[:<:]]$u[[:>:]]/USUARIO/g" -e "s/$h/MAC/g" "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+         -e "s#/Users/$u#/Users/USUARIO#g" -e "s/[[:<:]]${u}[[:>:]]/USUARIO/g" -e "s/$h/MAC/g" "$f" > "$f.tmp" && mv "$f.tmp" "$f"
 done
 ls -la "$O" > "$O/indice.txt"
 (cd "${O%/*}" && tar czf "$N.tgz" "$N") || exit 1
