@@ -30,6 +30,7 @@ t pci.txt sh -c 'ioreg -l -w0 -r -c IOPCIDevice | grep -E "\"(name|IOName|vendor
 t ioreg-completo.txt ioreg -l -w0
 t nvidia-ioreg.txt sh -c 'ioreg -l -w0 -p IOService | awk "/\\+-o /{if (keep) print blk; blk=\$0; keep=0; next} {blk=blk \"\\n\" \$0; if (\$0 ~ /<de100000>|<de10/) keep=1} END{if (keep) print blk}"'
 t accel.txt sh -c 'for c in IOAccelerator IOAcceleratorES IOAccelDevice2 IOGraphicsAccelerator2 IOFramebuffer IODisplay IODisplayConnect AppleGraphicsDeviceControl IOMobileFramebuffer IOPresentment IOSurfaceRoot IOGPU; do echo "===== $c"; ioreg -l -w0 -r -c $c 2>&1 | head -1500; done'
+t nvga.txt sh -c 'ioreg -l -w0 -r -c IOPCIDevice | grep -E "\"(nvga-|IOName\" = \"display)" ; echo "== instancias"; ioreg -l -w0 -r -c IOKitDiagnostics 2>/dev/null | tr "," "\n" | grep -E "NVG|XnuNvg" ; echo "== clases"; ioreg -w0 -c NVGAccelerator; ioreg -w0 -c IOAccelerator | head -20; ioreg -l -w0 -r -c AppleGPUWrangler 2>/dev/null | grep -i -E "accel|agdc" | head'
 t anathema-ioreg.txt sh -c 'ioreg -l -w0 | grep -n -i -E "anathema|nvclean|summyt" | head -400'
 t metal.txt sh -c 'system_profiler SPDisplaysDataType SPHardwareDataType SPPCIDataType 2>&1 | grep -v -i -E "serial|uuid|provisioning"; system_profiler -json SPDisplaysDataType 2>&1'
 t metal-bundles.txt sh -c 'ls -la /System/Library/Extensions/*.bundle /Library/GPUBundles 2>&1 | head -300; ioreg -l -w0 | grep -E "MetalPluginName|MetalPluginClassName|IOGLBundleName|IOGVACodec|MetalStatisticsName" | sort | uniq -c'
