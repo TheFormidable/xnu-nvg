@@ -1,11 +1,15 @@
 name: Compilar paquete
 # Builds the installable package from a clean checkout on GitHub's Intel macOS runner, with nothing from any developer's
 # Mac: tools/compilar.sh fetches and verifies every dependency. Manual run (Actions > Compilar paquete > Run workflow)
-# or a tag v*. It only checks that the package builds: nothing is uploaded or released, since it carries NVIDIA binaries.
+# or a tag v*. It checks that the package builds; with the input "version" it uploads the lite .pkg (nothing of NVIDIA's).
 # Ad hoc signed (no B2 key here):
 # xnvg instalar then writes the AMFI boot-args itself.
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versión (p. ej. cand15.6). Con ella se sube el .pkg lite, que no lleva nada de NVIDIA (Isaac 2-ene 04:24Z)'
+        required: false
   schedule:
     - cron: '17 5 * * 1'   # weekly: the whole product still builds from a clean checkout
   pull_request:
@@ -37,7 +41,9 @@ jobs:
           key: ccache-${{ runner.os }}-${{ github.sha }}
           restore-keys: ccache-${{ runner.os }}-
       - name: Compilar (dependencias, kexts, Metal, GL, vídeo, Vulkan, tanda y paquete)
-        run: tools/compilar.sh "${GITHUB_REF_NAME//\//-}"
+        env:
+          VERSION: ${{ inputs.version }}
+        run: tools/compilar.sh "${VERSION:-${GITHUB_REF_NAME//\//-}}"
       - name: Segundos por módulo
         if: always()
         run: cat build/independent/build-summary.txt 2>/dev/null || true
@@ -61,3 +67,14 @@ jobs:
             build/independent/logs
           if-no-files-found: ignore
       # The package is not uploaded nor released: it carries NVIDIA's proprietary libraries and firmware (public repo).
+      # Only the lite one (nothing of NVIDIA's: tools/compilar.sh checks it with XNVG_SIN_NVIDIA=1), only when asked for
+      - name: Paquete lite
+        if: success() && inputs.version != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: xnu-nvg-${{ inputs.version }}-lite
+          path: |
+            build/paquete/xnu-nvg-${{ inputs.version }}-lite.pkg
+            build/paquete/xnu-nvg-${{ inputs.version }}-lite.sha256
+          if-no-files-found: error
+          retention-days: 14
