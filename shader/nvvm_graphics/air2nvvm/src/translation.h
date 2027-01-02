@@ -56,6 +56,7 @@ struct Translation {
   void emitMetadata();
   void finishKernel();
   void retypeAllocaGeps();
+  void exactIntExp2();
   void writeModule();
   void writeReflection();
 

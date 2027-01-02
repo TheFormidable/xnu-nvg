@@ -125,9 +125,67 @@ void Translation::finishKernel() {
     }
 
   retypeAllocaGeps();
+  exactIntExp2();
+
+  // NVIDIA's compiler (every generation) reads through a null pointer on the address of an alloca stored into memory
+  // (SceneKit's commonprofile: SCNShaderLightingContribution keeps a pointer to the SCNShaderSurface beside it). SROA
+  // at this point forwards such a pointer and the allocas go; only a function that stores one runs it, so no other
+  // shader's IR changes
+  for (Function &f : M) {
+    if (f.isDeclaration()) continue;
+    bool escapes = false;
+    for (BasicBlock &bb : f)
+      for (Instruction &I : bb)
+        if (auto *st = dyn_cast<StoreInst>(&I))
+          if (st->getValueOperand()->getType()->isPointerTy() && isa<AllocaInst>(getUnderlyingObject(st->getValueOperand()))) escapes = true;
+    if (!escapes) continue;
+    LoopAnalysisManager lam; FunctionAnalysisManager fam; CGSCCAnalysisManager cam; ModuleAnalysisManager mam;
+    PassBuilder pb;
+    pb.registerModuleAnalyses(mam); pb.registerCGSCCAnalyses(cam); pb.registerFunctionAnalyses(fam);
+    pb.registerLoopAnalyses(lam); pb.crossRegisterProxies(lam, fam, cam, mam);
+    FunctionPassManager fpm;
+    fpm.addPass(SROAPass(SROAOptions::PreserveCFG)); fpm.addPass(SROAPass(SROAOptions::PreserveCFG));
+    fpm.run(f, fam);
+  }
 
   std::string verr; raw_string_ostream vos(verr);
   if (verifyModule(M, &vos)) fail("legalization", "verifier: " + vos.str().substr(0, 400));
+}
+
+// NVIDIA's compiler (620.85.02, RTX 50 fragments, where exp2 stays llvm.exp2) stops with an illegal instruction on
+// exp2 of an integer that feeds a texel read whose value is then differentiated (SceneKit's scn_ssao_compute:
+// pow(2.0, mip) as exp2(float(mip) * log2(2.0)), the size of a mip level). 2^n of an int32 is written from its bits
+// instead, exactly: 0 below 2^-149, a denormal down to 2^-126, inf from 2^128.
+void Translation::exactIntExp2() {
+  const DataLayout &dl = M.getDataLayout();
+  std::vector<CallInst *> calls;
+  for (Function &f : M)
+    for (BasicBlock &bb : f)
+      for (Instruction &I : bb)
+        if (auto *ci = dyn_cast<CallInst>(&I))
+          if (ci->getIntrinsicID() == Intrinsic::exp2 && ci->getType()->isFloatTy()) calls.push_back(ci);
+  for (CallInst *ci : calls) {
+    Value *v = ci->getArgOperand(0);
+    if (auto *m = dyn_cast<BinaryOperator>(v); m && m->getOpcode() == Instruction::FMul)
+      for (int k = 0; k < 2; k++) {
+        Constant *c = dyn_cast<Constant>(m->getOperand(k));
+        if (!c) if (auto *I = dyn_cast<Instruction>(m->getOperand(k))) c = ConstantFoldInstruction(I, dl);
+        if (auto *cf = dyn_cast_or_null<ConstantFP>(c); cf && cf->isExactlyValue(1.0)) { v = m->getOperand(1 - k); break; }
+      }
+    auto *cv = dyn_cast<CastInst>(v);
+    if (!cv || !(isa<SIToFPInst>(cv) || isa<UIToFPInst>(cv)) || !cv->getSrcTy()->isIntegerTy(32)) continue;
+    IRBuilder<> b(ci);
+    Type *i32 = b.getInt32Ty();
+    Value *n = cv->getOperand(0);
+    n = isa<UIToFPInst>(cv) ? b.CreateBinaryIntrinsic(Intrinsic::umin, n, b.getInt32(128))
+                            : b.CreateBinaryIntrinsic(Intrinsic::smax, b.CreateBinaryIntrinsic(Intrinsic::smin, n, b.getInt32(128)), b.getInt32(-150));
+    Value *normal = b.CreateShl(b.CreateAdd(n, b.getInt32(127)), 23);
+    Value *denorm = b.CreateShl(ConstantInt::get(i32, 1), b.CreateAdd(n, b.getInt32(149)));
+    Value *bits = b.CreateSelect(b.CreateICmpSGE(n, b.getInt32(-126)), normal,
+                                 b.CreateSelect(b.CreateICmpSGE(n, b.getInt32(-149)), denorm, b.getInt32(0)));
+    Value *r = b.CreateBitCast(bits, ci->getType());
+    r->takeName(ci); ci->replaceAllUsesWith(r); ci->eraseFromParent();
+  }
 }
 
 // NVIDIA's compiler (620.85.02, every generation) reads through a null pointer on a GEP straight on an alloca whose
