@@ -428,6 +428,7 @@ informe() { # one file for a bug report, without serial numbers, user name, mach
     sec "GPU y pantallas"; system_profiler SPDisplaysDataType
     sec kexts; kmutil showloaded --list-only 2>/dev/null | grep -iE 'theformidable|lilu|nvidia|audio'
     for f in dura checks monitor; do [ ! -f "$UH/xnvg-prueba/ultima/$f.txt" ] || { sec "prueba $f"; tail -n 300 "$UH/xnvg-prueba/ultima/$f.txt"; }; done
+    sec "CUDA (arranca o no, paso a paso)"; prueba_cuda
     sec ajustes; cat "$ENVF"
     sec instalado; cat "$ST"
     local f; f=$(ls -t "$S"/instalar-*.log 2>/dev/null | head -1); [ -z "$f" ] || { sec "ultima instalacion"; tail -n 80 "$f"; }
@@ -446,6 +447,13 @@ informe() { # one file for a bug report, without serial numbers, user name, mach
   sin_datos < "$t" > "$o"; rm -f "$t"
   [ "$(id -u)" != 0 ] || chown "$CU" "$o"
   ok "informe en $o (revísalo antes de enviarlo)"
+}
+prueba_cuda() { # nuestro nvidia-smi arranca CUDA y dice en que paso falla; como la persona (root no usa el driver) y 30 s como mucho
+  local n=${NVG_SMI:-/usr/local/cuda/bin/nvidia-smi} rc=0; local -a c=(perl -e 'alarm 30; exec @ARGV or exit 127')
+  [ -x "$n" ] || { echo "CUDA no está instalada"; return 0; }
+  [ "$(id -u)" != 0 ] || [ "$CU" = root ] || c=(sudo -u "$CU" "${c[@]}")
+  "${c[@]}" "$n" --cuda-check 2>&1 || rc=$?
+  [ $rc -le 128 ] || echo "CUDA_CHECK FAIL no terminó (código $rc): se quedó en el paso siguiente a la última línea"
 }
 sin_datos() { # stdin -> stdout: identifiers out
   local e=() v

@@ -141,10 +141,11 @@ static inline int cuda_sysmem_profile(const struct nvg_heap_alloc *a){
 }
 /* libcuda next (k1cuctx12), class 0x3e again: a NOTIFIER (type 13) page of system memory whose owner is the Device,
  * flags 0xc001 as above, attr COHERENCY_CACHED|PHYSICALITY_ALLOW_NONCONTIGUOUS|LOCATION_PCI (0x3a000000), attr2
- * default, no alignment; 4 KiB observed, whole 4 KiB pages up to 64 KiB here. The owner is checked against the root's
+ * default, no alignment; 4 KiB observed on the RTX 5050, whole 4 KiB pages up to 64 KiB here. Another card's page size or
+ * coherency is RM's to judge: here only that it is system memory, whole, with no address asked. The owner is checked against the root's
  * Device in alloc_extra_heap and RM gets the Device's native handle as owner. */
 static inline int cuda_notifier_profile(const struct nvg_heap_alloc *a){
-    return a->type==13&&a->flags==0xc001u&&a->attr==0x3a000000u&&!a->attr2&&!a->alignment&&a->memory&&
+    return a->type==13&&a->flags==0xc001u&&((a->attr>>25)&3u)&&a->memory&&
            a->size&&!(a->size&4095u)&&a->size<=65536&&!a->range_begin&&!a->range_end;
 }
 /* GL-E2, the sparse VA NVIDIA's GL reserves to bind imported memory to an object of its own, 64 KiB observed for a

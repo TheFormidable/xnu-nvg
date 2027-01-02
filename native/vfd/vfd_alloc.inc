@@ -690,11 +690,9 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     int rc=caps_copyin(&in,arg->params,sizeof(in));if(rc)return rc;
     fprintf(stderr,"NVG_ICD_CHANNEL_INPUT class=0x%x parent=0x%x engine=%u flags=0x%x entries=%u fifo=0x%llx ctx=0x%x va=0x%x handle_va=0x%x userd=0x%x userd_offset=0x%llx error=0x%x ecc=0x%x buffer=0x%x\n",
         arg->cls,arg->parent,in.engine,in.flags,in.fifo_entries,(unsigned long long)in.fifo_offset,in.context,in.vaspace,in.handle_vaspace,in.userd[0],(unsigned long long)in.userd_offset[0],in.error,in.ecc,in.buffer);
-    /* NVOS04 default (immediate eligibility) and delayed scheduling are
-     * both valid. Native RM determines when a group actually runs.
-     * No privileged channels or supplied physical descriptors. */
-    const uint32_t allowed=0x794000d0u;
-    if(in.flags&~allowed)CHANNEL_REFUSE(95,"flags");
+    /* NVOS04's flags are RM's to judge, as on Linux: until 2-ene-2027 only the ones seen on the RTX 5050 passed
+     * (0x794000d0). No privileged channels or supplied physical descriptors. */
+    if(in.flags&0x20u)CHANNEL_REFUSE(95,"flags");   /* NVOS04_FLAGS_PRIVILEGED_CHANNEL */
     /* engine 0 (NULL) inside a TSG: RM gives the channel the TSG's engine (kernel_channel.c, per-runlist CHRAM): GRAPHICS,
      * or the copy engine of libcuda's copy TSG (cuc6); libcuda's form (k1cuctx14). On the Device it stays refused. */
     struct discovery_tsg *t=NULL;
@@ -813,44 +811,22 @@ static int worker_alloc_engine(struct object *o,struct nvg_rm_alloc *arg){
         int rc=caps_copyin(p,arg->params,size);if(rc)return rc;
         /* unbudgeted: what the engine object asked, so a refused form names itself */
         fprintf(stderr,"NVG_ICD_ENGINE_INPUT class=0x%x parent=0x%x size=%u p=0x%x,0x%x,0x%x,0x%x\n",arg->cls,arg->parent,size,p[0],p[1],p[2],p[3]);
-        /* the ICD's {version 1, engineType}; or libcuda's {0, 0} on a TSG channel (k1cuctx19): RM ignores the parameters
-         * there and takes the GR channel's partner CE (channel_descendant.c, per-runlist CHRAM), so they go as they are */
-        /* and libcuda's {0, n} in its copy TSG's channel (cuc7): version 0 names the copy instance (clb0b5sw.h), here the
-         * TSG's own copy engine (COPY4 = 0x9+4); the class sits on that channel's engine, so they go as they are.
-         * NVENC does the same in a channel on its Device, outside a TSG */
-        if(NVG_IS_COPY(arg->cls)){
-            const uint32_t inst=p[1]<10?0x09u+p[1]:p[1]<20?0x34u+(p[1]-10):0;
-            const int own_copy=(tsg_channel||r->va_default)&&!p[0]&&p[1]&&inst&&NVG_ENGINE_IS_COPY(c->engine)&&inst==c->engine;
-            if(!(p[0]==1&&worker_engine_known(r,p[1]))&&!(tsg_channel&&!p[0]&&!p[1])&&!own_copy){
-                fprintf(stderr,"NVG_ICD_ENGINE_REFUSED class=0x%x parent=0x%x reason=copy_params tsg=%u\n",arg->cls,arg->parent,tsg_channel);return 95;
-            }
-        }
-        else if(NVG_IS_OFA(arg->cls)){
-            /* NV_OFA_ALLOCATION_PARAMETERS (nvos.h): {size, prohibitMultipleInstances, engineInstance}. RM validates
-             * the engine instance. */
-            if((p[0]&&p[0]!=12)||p[1]>1||p[2]>=2){
-                fprintf(stderr,"NVG_ICD_ENGINE_REFUSED class=0x%x parent=0x%x reason=ofa_params\n",arg->cls,arg->parent);return 95;
-            }
-        }
-        else if(arg->cls==0x9072u){
+        /* What they say is RM's to judge (the version, the copy engine or its instance, the decoder's, the graphics flags):
+         * each card asks its own, and RM answers in the status (kceGetEngineDescFromAllocParams and its like; from the
+         * RTX 30 on it goes by the channel's engine and does not read them, channel_descendant.c). A list of the forms the
+         * RTX 5050 asks stood here until 2-ene-2027: libcuda's copy object is {0, 0} there and {0, 1} on an RTX 4060, where
+         * the refusal left every program without a CUDA context. */
+        if(arg->cls==0x9072u){
             fprintf(stderr,"NVG_ICD_DISPLAY_SW_INPUT head=%u mask=0x%x caps=0x%x\n",p[0],p[1],p[2]);
             /* NV9072 allocation: logicalHeadId, displayMask, caps.
              * Native RM validates the actual head and active display mask.
              * Allocation only; no display modesetting controls. */
             if(p[0]>=32||p[2])return 95;
-        }else if(NVG_RM_VIDEO_CLASS(arg->cls)){
-            /* NV_BSP_ALLOCATION_PARAMETERS (NVDEC) / NV_MSENC_ALLOCATION_PARAMETERS (NVENC): its own size, prohibitMultipleInstances 0/1, one of the engine's instances (8 at most).
-             * RM picks the engine from the channel; the instance must agree with it, which RM checks itself. */
-            if(p[0]!=NVG_BSP_PARAMS_BYTES||p[1]>1||p[2]>=8){
-                fprintf(stderr,"NVG_ICD_ENGINE_REFUSED class=0x%x parent=0x%x reason=bsp_params\n",arg->cls,arg->parent);return 95;
-            }
-        }else if(!(p[0]==2&&!p[1]&&p[2]==16&&!p[3])&&!(NVG_IS_COMPUTE(arg->cls)&&!p[0]&&!p[1])){
-            fprintf(stderr,"NVG_ICD_ENGINE_REFUSED class=0x%x parent=0x%x reason=gr_params\n",arg->cls,arg->parent);return 95;
         }
     }else if(size||arg->cls==0x9072u)return 95;
     /* libcuda's compute object (k1cuctx18): NV_GR_ALLOCATION_PARAMETERS with version 0 and flags 0, and whatever its stack
      * held in size and caps. kgrobjConstruct does not read them; they reach the GSP in the alloc RPC as on Linux, where
-     * RM copies the class's 16 bytes in and back out unchanged. So they go as they are and RM's 16 bytes come back. */
+     * RM copies the class's 16 bytes in and back out. So they go as they are and RM's 16 bytes come back, in any form. */
     const int gr_unversioned=size==16&&NVG_IS_COMPUTE(arg->cls)&&!p[0]&&!p[1];
     unsigned k=0;while(k<DISCOVERY_ENGINE_MAX&&c->engines[k].native)k++;
     if(k==DISCOVERY_ENGINE_MAX)return 28;
@@ -872,7 +848,7 @@ static int worker_alloc_engine(struct object *o,struct nvg_rm_alloc *arg){
        q.size!=size||q.status==UINT32_MAX||(!q.status&&(!q.object||root_native_used(r,q.object)))))rc=5;
     if(rc)NVG_UNCERTAIN(o);
     else{if(!q.status)c->engines[k]=(struct discovery_engine){.guest=arg->object,.native=q.object,.cls=arg->cls};arg->status=q.status;
-        if(!q.status&&size==16){uint32_t result[4]={2,0,16,p[3]};rc=caps_copyout(arg->params,gr_unversioned?p:result,sizeof(result));}}
+        if(!q.status&&size==16)rc=caps_copyout(arg->params,p,sizeof(p));}
     fprintf(stderr,"NVG_ICD_ENGINE_NATIVE class=0x%x rc=%d status=0x%x%s\n",arg->cls,rc,q.status,gr_unversioned?" gr_params=unversioned":"");
     release_object(j);   /* the pin, last: o, r and c are not used after it */
     return rc;

@@ -4,6 +4,12 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 
 Las rutas `docs/historico/...` de entradas antiguas están en git (`git show 2508c38b:<ruta>`); esa carpeta se borró el 25-dic.
 
+## 2027-01-02
+
+- **CUDA arranca también en las tarjetas que no son RTX 50** (causa vista en una RTX 4060; el arreglo, sin validar en la tarjeta: para el paquete que siga a `cand15.5`). `cuInit` iba bien, pero al crear el contexto CUDA pide el motor de copia con otros valores que en una RTX 50, y nuestra capa los rechazaba porque solo conocía los de esa. Sin contexto, ningún programa de CUDA funciona, y Minecraft se cerraba al activarse Smooth Motion. Ahora esos valores, los avisos del canal y las palabras de la memoria de CUDA los juzga el driver de NVIDIA, como en Linux.
+- **`xnvg informe` dice si CUDA arranca y, si no, en qué paso falla y con qué error.** A mano: `nvidia-smi --cuda-check`.
+- El programa con que el instalador prueba CUDA compila para todas las series (antes, solo desde `sm_90`).
+
 ## 2027-01-01
 
 - **Abrir CUDA pasa de 1,5 a 0,6 s** (validado en la RTX 5050 con `cand15.2`; las copias van igual): cada programa esperaba 0,74 s a dos búsquedas de páginas de 2 MiB que macOS no da nunca. NVGRM contesta ahora que no las hay sin buscarlas, y el driver de NVIDIA sigue con las de 64 KiB ([medidas](k1-results/cuda-20270101-cand15/RESUMEN.md)).

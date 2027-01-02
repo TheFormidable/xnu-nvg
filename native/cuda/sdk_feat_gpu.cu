@@ -58,7 +58,12 @@ __global__ void k_half(const float *x, float *y, uint16_t *h, int n)
     const half a = __float2half(x[i]); const half2 p = __hadd2(make_half2(a, a), make_half2(a, a));
     y[i] = __half2float(__low2half(p)) + __half2float(__high2half(p)); h[i] = __half_as_ushort(a);
 }
-__global__ void k_wait(const float *x, float *y, int n) { asm volatile("griddepcontrol.wait;"); int i = blockIdx.x * blockDim.x + threadIdx.x; if (i < n) y[i] = x[i] + 3.0f; asm volatile("griddepcontrol.launch_dependents;"); }
+#if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 900   // a launch that starts before the last one ends: sm_90 and later
+#define GRID_DEPENDENCE(op) asm volatile("griddepcontrol." op ";")
+#else
+#define GRID_DEPENDENCE(op) (void)0
+#endif
+__global__ void k_wait(const float *x, float *y, int n) { GRID_DEPENDENCE("wait"); int i = blockIdx.x * blockDim.x + threadIdx.x; if (i < n) y[i] = x[i] + 3.0f; GRID_DEPENDENCE("launch_dependents"); }
 static __device__ __noinline__ float pick(int k, float v)
 {
     switch (k) { case 0: return v + 1.0f; case 1: return v * 3.0f; case 2: return v - 5.0f; case 3: return v * v; case 4: return -v; case 5: return v + 0.5f; case 6: return v * 0.25f; default: return 0.0f; }
@@ -70,10 +75,15 @@ __global__ void k_bits(const uint32_t *x, uint32_t *y, int n)
     int i = blockIdx.x * blockDim.x + threadIdx.x; if (i >= n) return;
     __syncwarp(); y[i] = __byte_perm(x[i], x[i] >> 3, 0x6420) + (uint32_t)__popc(x[i]) + (uint32_t)__clz((int)(x[i] | 1));
 }
-__global__ void k_redux(const uint32_t *x, uint32_t *y, int n)   // warp reductions (redux.sync), sm_80 and later
+__global__ void k_redux(const uint32_t *x, uint32_t *y, int n)   // warp reductions (redux.sync) from sm_80 on; an older card adds them up by shuffles
 {
     int i = blockIdx.x * blockDim.x + threadIdx.x; const uint32_t v = i < n ? x[i] & 0xffff : 0;
+#if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 800
     const uint32_t s = __reduce_add_sync(0xffffffff, v), m = __reduce_max_sync(0xffffffff, v); const int lo = __reduce_min_sync(0xffffffff, (int)v - 40000);
+#else
+    uint32_t s = v, m = v; int lo = (int)v - 40000;
+    for (int k = 16; k; k >>= 1) { s += __shfl_xor_sync(0xffffffff, s, k); m = max(m, __shfl_xor_sync(0xffffffff, m, k)); lo = min(lo, __shfl_xor_sync(0xffffffff, lo, k)); }
+#endif
     if (i < n) y[i] = s + 3 * m + (uint32_t)lo;
 }
 // the last two need atomic functions that only nvcc and clang from 23 on have: with an older clang they are not in the list
@@ -92,8 +102,12 @@ __global__ void k_given(feat_pair *p, uint32_t *u, float *f, uint32_t *y)
     is(!__isGridConstant(u));
     void *m = __nv_aligned_device_malloc(64, 256); is(m && !((uint64_t)m & 255)); free(m);
     int *n = new int[4]; is(n != nullptr); delete[] n;
+#if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 900   // 16 bytes at once: sm_90 and later
     const feat_pair one = { 1, 2 }, two = { 3, 4 }; feat_pair r = atomicCAS(p, one, two); is(r.a == 1 && r.b == 2 && p->a == 3 && p->b == 4);
     r = atomicCAS(p, one, one); is(r.a == 3 && r.b == 4 && p->a == 3); r = atomicExch(p, one); is(r.a == 3 && r.b == 4 && p->a == 1 && p->b == 2);
+#else
+    (void)p; is(true); is(true);
+#endif
     u[2] = 7; is(atomicAdd(&u[2], 3u) == 7 && atomicInc(&u[2], 10u) == 10 && atomicDec(&u[2], 5u) == 0 && u[2] == 5);
     is(atomicCAS(&u[2], 5u, 9u) == 5 && atomicMax(&u[2], 12u) == 9 && atomicExch(&u[2], 1u) == 12 && u[2] == 1);
     f[0] = 1.5f; is(atomicAdd(&f[0], 2.25f) == 1.5f && f[0] == 3.75f);
@@ -150,7 +164,8 @@ int main(int argc, char **argv)
     if (t == 6) { k_wait<<<g, b>>>(dx, dy, n); }
     if (t == 7) {   // programmatic dependent launch: the second kernel may start before the first ends and waits inside
         cudaLaunchAttribute at; memset(&at, 0, sizeof at); at.id = cudaLaunchAttributeProgrammaticStreamSerialization; at.val.programmaticStreamSerializationAllowed = 1;
-        cudaLaunchConfig_t cf; memset(&cf, 0, sizeof cf); cf.gridDim = g; cf.blockDim = b; cf.attrs = &at; cf.numAttrs = 1;
+        cudaLaunchConfig_t cf; memset(&cf, 0, sizeof cf); cf.gridDim = g; cf.blockDim = b; cf.attrs = &at;
+        int major = 0; RT(cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, 0)); cf.numAttrs = major >= 9;   // an older card runs them one after the other
         RT(cudaLaunchKernelEx(&cf, k_wait, (const float *)dx, dy, n)); RT(cudaLaunchKernelEx(&cf, k_wait, (const float *)dy, (float *)dc, n));
     }
     if (t == 8) { k_switch<<<g, b>>>(dx, dy, n); }

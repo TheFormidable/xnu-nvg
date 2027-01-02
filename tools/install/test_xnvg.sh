@@ -18,6 +18,12 @@ out=$(FAKE_BA="amfi_get_out_of_my_way=1" run); chk "amfi" "AMFI apagado"
 out=$(FAKE_BUILD=25A1 run); chk "build" "25A1: no verificado"
 out=$(FAKE_BUILD=25G450 run); chk "build 26" "26.7.5 25G450, versión probada"
 out=$(PATH=$F:/usr/bin:/bin bash "$X/tools/xnvg" nada 2>&1); chk "orden desconocida" "orden desconocida"
+# the report says whether CUDA starts, and at which step it does not
+smi() { printf '#!/bin/sh\n%s\n' "$1" > "$T/smi"; chmod +x "$T/smi"; NVG_SMI=$T/smi CU=$(id -un) bash -c 'f=$(sed -n "/^prueba_cuda() {/,/^}/p" "$0"); eval "${f//alarm 30/alarm 1}"; prueba_cuda' "$X/tools/xnvg" 2>&1; }
+out=$(smi 'echo "CUDA_CHECK PASS $1"'); chk "informe: CUDA arranca" "CUDA_CHECK PASS --cuda-check"
+out=$(smi 'echo "CUDA_CHECK FAIL cuInit, CUDA error 304"; exit 1'); chk "informe: CUDA no arranca, y por qué" "FAIL cuInit, CUDA error 304"
+out=$(smi 'echo "CUDA_CHECK cuInit 0"; exec sleep 5'); chk "informe: CUDA se queda parado" "no terminó"
+out=$(NVG_SMI=/no/hay CU=x bash -c 'f=$(sed -n "/^prueba_cuda() {/,/^}/p" "$0"); eval "$f"; prueba_cuda' "$X/tools/xnvg"); chk "informe: sin CUDA" "no está instalada"
 # compatible: the supported Mac passes; each unsupported thing is refused with its reason
 V=$T/usb; mkdir -p "$V/EFI/OC/Kexts/Lilu.kext"; : > "$V/EFI/OC/config.plist"
 mk uname 'echo ${FAKE_ARCH:-x86_64}'
