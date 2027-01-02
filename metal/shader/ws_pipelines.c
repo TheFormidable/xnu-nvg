@@ -26,8 +26,10 @@
  *   ws_pipelines recipes <lib dir> <templates> <dp templates> <compute layout dir> <graphics layout dir> <recipes.nvgrc>...
  *       every stage an app really compiled (its NVGMetal journal, nvg_shader_recipes.h: the exact functions, function
  *       constants and render states) compiled again for the generation WSP_CC/WSP_CARD names, one line per recipe:
- *       "<journal>\t<entry>\t<stage>\tOK" or "...\tFAIL\t<result>\t<what failed>", then per journal
+ *       "<journal>\t<entry>\t<stage>\tOK" for each that compiled, then per journal
  *       "RECIPES <journal> recipes N ok N failed N skipped N" (skipped: a journal of other struct sizes, or no AIR).
+ *       The refused ones are nvg_shader's records (NVG_REFUSED_DIR=<dir>: <key>.job with the entry and the error):
+ *       ws_pipelines_recipes.sh sets a new one per generation and prints them.
  *       Exit 0 when nothing failed, 1 when a recipe failed, 2 when a journal could not be read. */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
@@ -156,15 +158,14 @@ static int fc_args(char *fc, const char **argv)
     return 2;
 }
 
+/* recipes: each stage that compiled (nvg_shader_on_compiled) as one line; the refused ones are the records nvg_shader
+ * keeps in NVG_REFUSED_DIR (<key>.job: stage, options, error), listed after each journal */
 static const char *journal_name;
-static void recipe_line(void *rctx, const char *entry, int stage, int result, const char *error)
+static void recipe_ok(void *ctx, int stage, const struct nvg_shader_fn *fn, const struct nvg_render_state *rs,
+                      const struct nvg_fragment_reads *reads, const char *link)
 {
-    (void)rctx;
-    char e[512];
-    snprintf(e, sizeof e, "%s", error ? error : "");
-    one_line(e);
-    if (result == NVG_SHADER_OK) printf("%s\t%s\t%d\tOK\n", journal_name, entry ? entry : "?", stage);
-    else printf("%s\t%s\t%d\tFAIL\t%d\t%s\n", journal_name, entry ? entry : "?", stage, result, e);
+    (void)ctx; (void)rs; (void)reads; (void)link;
+    printf("%s\t%s\t%d\tOK\n", journal_name, fn && fn->entry ? fn->entry : "?", stage);
     fflush(stdout);
 }
 
@@ -212,10 +213,11 @@ static int run(int argc, char **argv)
     if (nvg_shader_set_graphics_layout(s, r1, r2, r3)) { fprintf(stderr, "graphics layout %s\n", argv[6]); return 2; }
     if (recipes) {
         int rc = 0;
+        nvg_shader_on_compiled(s, recipe_ok, NULL);
         for (int i = 7; i < argc; i++) {
             struct nvg_recipes_warm_stats st;
             journal_name = argv[i];
-            if (nvg_recipes_replay(argv[i], s, NULL, NULL, NULL, NULL, &st, recipe_line, NULL)) {
+            if (nvg_recipes_warm(argv[i], s, NULL, NULL, NULL, NULL, &st)) {
                 printf("RECIPES %s unreadable\n", argv[i]); rc = 2; continue;
             }
             printf("RECIPES %s recipes %u ok %u failed %u skipped %u\n", argv[i], st.recipes, st.done, st.failed, st.skipped);

@@ -239,12 +239,6 @@ static char *take_str(struct rd *d)
 int nvg_recipes_warm(const char *path, struct nvg_shader *s, void (*lock)(void), void (*unlock)(void), int (*stop)(void *),
                      void *ctx, struct nvg_recipes_warm_stats *st)
 {
-    return nvg_recipes_replay(path, s, lock, unlock, stop, ctx, st, NULL, NULL);
-}
-
-int nvg_recipes_replay(const char *path, struct nvg_shader *s, void (*lock)(void), void (*unlock)(void), int (*stop)(void *),
-                       void *ctx, struct nvg_recipes_warm_stats *st, nvg_recipes_report_fn report, void *rctx)
-{
     memset(st, 0, sizeof *st);
     struct parsed x;
     if (parse(path, &x)) { parsed_free(&x); return -1; }
@@ -282,7 +276,6 @@ int nvg_recipes_replay(const char *path, struct nvg_shader *s, void (*lock)(void
             const int r = nvg_shader_stage_nvuc(s, &fn, stage, rsp ? &rs : NULL, rdp ? &reads : NULL, link, &out);
             if (unlock) unlock();
             if (r == NVG_SHADER_OK) st->done++; else st->failed++;
-            if (report) report(rctx, entry, stage, r, out.error);
             nvg_shader_stage_free(&out);
         }
         for (uint32_t k = 0; argv && k < argc; k++) free(argv[k]);
