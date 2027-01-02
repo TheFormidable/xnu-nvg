@@ -20,7 +20,7 @@ t() {   # t FILE COMMAND...: one source to one file; a failure is noted, never t
   "$@" >> "$O/$f" 2>&1 || echo "(salida $?)" >> "$O/$f"
   printf '  %s\n' "$f"
 }
-sudo -v || echo "sin sudo: faltarán el registro del núcleo y el de arranque"
+[ "$(id -u)" = 0 ] || sudo -v || echo "sin sudo: faltarán el registro del núcleo y el de arranque"
 t version.txt sh -c 'sw_vers; uname -a; sysctl kern.version kern.osversion kern.bootargs hw.model machdep.cpu.brand_string hw.memsize 2>&1; csrutil status; nvram -p 2>&1 | grep -v -i -E "serial|uuid|mlb|rom|wifi|bluetooth|bt" | head -60'
 t anathema.txt sh -c 'ls -la /Library/Anathema /Library/Anathema/Drivers /Library/Anathema/Vulkan /Library/Logs/Anathema 2>&1; for f in /Library/Anathema/features /Library/Anathema/drivers-version /Library/Anathema/app-version /Library/Anathema/boot-partition /Library/Anathema/drivers-highwater; do echo "== $f"; cat "$f" 2>&1; done; for f in /Library/Logs/Anathema/*; do echo "== $f"; tail -n 400 "$f" 2>&1; done; for v in /Volumes/*; do ls "$v/anathema" >/dev/null 2>&1 && { echo "== $v/anathema"; ls -la "$v/anathema"; cat "$v/anathema/xargs.txt" "$v/anathema/xargs-try.txt" 2>&1; }; done'
 t bootlog.txt sh -c 'b=$(command -v anathema-bootlog || ls /usr/local/sbin/anathema-bootlog /usr/local/bin/anathema-bootlog /Library/Anathema/anathema-bootlog 2>/dev/null | head -1); echo "bootlog: ${b:-no está}"; diskutil list; p=$(diskutil list | awk "/anathema|Anathema|bootlog/ {print \$NF}" | head -1); echo "partición: ${p:-ninguna con ese nombre}"; if [ -n "$b" ] && [ -n "$p" ]; then sudo -n "$b" recover-disk "/dev/r$p" | tail -c 400000; fi'
@@ -45,16 +45,16 @@ t anathema-driver.txt sh -c 'a=$(command -v anathema-driver || ls /usr/local/bin
 t fallos.txt sh -c 'ls -lat /Library/Logs/DiagnosticReports ~/Library/Logs/DiagnosticReports 2>&1 | head -60; for f in $(ls -t /Library/Logs/DiagnosticReports/*.panic /Library/Logs/DiagnosticReports/WindowServer* /Library/Logs/DiagnosticReports/*GPU* ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -12); do echo "===== $f"; head -c 60000 "$f"; echo; done'
 t pantallas.txt sh -c 'system_profiler SPDisplaysDataType -detailLevel full 2>&1 | grep -v -i serial; ioreg -l -w0 -r -c IODisplayConnect | grep -E "IODisplayEDID|DisplayProductName|IODisplayPrefsKey" | head -40'
 # the archive must not name the user or the machine: serials, UUIDs and MAC addresses out
-u=$(id -un); h=$(scutil --get ComputerName 2>/dev/null || hostname)
+u=${XNVG_USER:-$(id -un)}; h=$(scutil --get ComputerName 2>/dev/null || hostname)
 for f in "$O"/*.txt; do
   sed -E -e 's/("(IOPlatformSerialNumber|IOPlatformUUID|serial-number|SerialNumber|kUSBSerialNumberString|USB Serial Number|IOMACAddress|board-serial|system-id|platform-uuid|IOPlatformUUID|Hardware UUID|Provisioning UDID|Serial Number[^"]*)" = )[^ ]+/\1"<quitado>"/g' \
          -e 's/(Serial Number[^:]*: ).*/\1<quitado>/' -e 's/(Hardware UUID: |Provisioning UDID: ).*/\1<quitado>/' \
          -e 's/([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}/<mac>/g' \
          -e 's/[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}/<uuid>/g' \
-         -e "s#/Users/$u#/Users/USUARIO#g" -e "s/$u/USUARIO/g" -e "s/$h/MAC/g" "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+         -e "s#/Users/$u#/Users/USUARIO#g" -e "s/[[:<:]]$u[[:>:]]/USUARIO/g" -e "s/$h/MAC/g" "$f" > "$f.tmp" && mv "$f.tmp" "$f"
 done
 ls -la "$O" > "$O/indice.txt"
 (cd "${O%/*}" && tar czf "$N.tgz" "$N") || exit 1
-cp "${O%/*}/$N.tgz" "$HOME/Desktop/" 2>/dev/null; cp "${O%/*}/$N.tgz" /Users/Shared/ 2>/dev/null
-ls -la "$HOME/Desktop/$N.tgz" /Users/Shared/"$N.tgz" 2>/dev/null
+cp "${O%/*}/$N.tgz" "$HOME/Desktop/" 2>/dev/null; mkdir -p /Users/Shared/xnvg-registros 2>/dev/null; cp "${O%/*}/$N.tgz" /Users/Shared/xnvg-registros/ 2>/dev/null; chmod 644 /Users/Shared/xnvg-registros/"$N.tgz" 2>/dev/null
+ls -la "$HOME/Desktop/$N.tgz" /Users/Shared/xnvg-registros/"$N.tgz" 2>/dev/null
 echo "LISTO: $N.tgz en el Escritorio. Arrástralo al chat de Claude."

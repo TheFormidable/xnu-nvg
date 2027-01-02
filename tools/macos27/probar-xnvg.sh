@@ -27,4 +27,4 @@ echo "boot-args actuales: $A" | sed -E 's/(boot-uuid|rd)=[^ ]*/\1=…/g'
 case " $A " in *" xnvg="*) N=$(printf '%s' "$A" | sed -E 's/(^| )xnvg=[^ ]*/\1xnvg=1/');; *) N="$A xnvg=1";; esac
 printf '%s\n' "$N" | sudo tee "$E/anathema/xargs-try.txt" >/dev/null || die "no pude escribir xargs-try.txt"
 echo "xargs-try.txt (un solo arranque): $N" | sed -E 's/(boot-uuid|rd)=[^ ]*/\1=…/g'
-echo "LISTO: reinicia. Al entrar: sh ~/registros.sh"
+echo "LISTO: reinicia."
