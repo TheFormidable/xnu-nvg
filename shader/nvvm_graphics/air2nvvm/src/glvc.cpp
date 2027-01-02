@@ -125,6 +125,11 @@ std::vector<unsigned> ctaRegTargets(unsigned threads, const std::string &arch) {
   return r;
 }
 
+// a card before Hopper: Turing, Ampere or Ada (--arch names it; empty is the templates' own, the RTX 50)
+static bool preHopper(const std::string &arch) {
+  return arch.find("TURING") != std::string::npos || arch.find("AMPERE") != std::string::npos || arch.find("ADA") != std::string::npos;
+}
+
 std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
   // the static tables of the translator are never destroyed: exit() would tear them down under the pipeline warm-up
   static const auto &stage = *new const std::map<std::string, std::pair<const char *, int>>{
@@ -203,6 +208,17 @@ std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
     for (auto &b : blocks(dt.substr(ta, tz - ta))) {
       std::string v = b.second; const std::string &k = b.first;
       if ((k == "glvSOLIDVersion" || k == "canReplaceConstantDepth") && ob.count(k)) v = ob[k];
+      // the texture header the driver writes for the card: Hopper's (TEXHEAD_V2) only from Hopper on; Turing, Ampere and
+      // Ada have the one before (NVIDIA's open-gpu-doc: clc597tex.h, clc797tex.h and clc997tex.h have no V2; clcb97tex.h
+      // adds it and clcd97tex.h, Blackwell, has only V2). The templates are the RTX 50's and say true
+      else if (!strcmp(s, "dp") && k == "imageDescriptor" && preHopper(o.arch)) {
+        const std::string t = "hopperTextureHeader: true";
+        size_t at = v.find(t);
+        if (at == std::string::npos) fail("stage", "device template: imageDescriptor without hopperTextureHeader: true");
+        v.replace(at, t.size(), "hopperTextureHeader: false");
+      }
+      // resident warps per SM: 32 on Turing, 48 from Ampere to Blackwell (CUDA programming guide, as ctaRegTargets)
+      else if (!strcmp(s, "dp") && k == "warpsPerSM" && o.arch.find("TURING") != std::string::npos) v = "  warpsPerSM:      " + hex(32, 8);
       // ray query: the RT cores' generation of sm_120 (4, as the driver's compile on the GPU; the compute template was
       // derived without a GPU and says 0, which compiles a traversal that hits nothing)
       else if (!strcmp(s, "dp") && k == "ttuGeneration" && bc.find("nv_rq_trace") != std::string::npos) v = std::string("  ttuGeneration:   ") + ttu;
