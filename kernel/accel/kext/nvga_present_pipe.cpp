@@ -95,6 +95,10 @@ nvga_ret_t NVGADisplayPipe::initFramebufferResource(unsigned int index, IOAccelR
         return 0;
     }
     vm->nv.fbres = 1;
+    if (s->fb) {   // a CPU lock maps the framebuffer's front buffer (NVGAResource::addToAperture)
+        s->fb->retain();
+        vm->nv.fb = s->fb;
+    }
     return (nvga_ret_t) (uintptr_t) vm;
 }
 

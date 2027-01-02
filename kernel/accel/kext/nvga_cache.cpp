@@ -21,6 +21,7 @@
 #include "NVGAccelerator.h"
 #include "nvga_lock_owner.h"
 #include <IOKit/IOLib.h>
+#include <IOKit/graphics/IOFramebuffer.h>
 #include <kern/clock.h>
 #include <kern/thread.h>
 
@@ -546,32 +547,75 @@ nvga_ret_t NVGAResource::calculateIOSurfaceDeviceCacheVRAMBytes(unsigned long lo
     return 0;
 }
 
-// P6, §11: the aperture is the vendor's CPU window on the video memory. IOAccelResource2::lock_vidmem (0x14b887be)
-// is its only user: addToAperture, then getApertureMemoryDescriptor(&offset) for a descriptor it maps into the task
-// with the resource's +0xc8 bytes, and removeFromAperture when that fails. NVGA refuses it by design: a CPU reader
-// gets the plane through system memory, paged off by the copy engine (D-A12: CPU reads through BAR1 ran at 9 MiB/s on
-// the card, and BAR1 is 64 MiB in K1, too little to keep planes mapped). The refusal is the family's own fallback:
-// lockForCPUAccess goes on to pageoffIfNeeded when lock_vidmem gives nothing (0x14b8b3fe), which reaches NVGA's
-// page-off; pageoffWithCPU and pageonWithCPU (the other callers) run only with accel+0xccc set, which NVGA leaves
-// clear; allocDataBufferMemory is for resources NVGA gives no video memory (allocPhysical below).
+// P6, §11: the aperture is the vendor's CPU window on the video memory. IOAccelResource2::lock_vidmem is its only
+// user (read in 26C60's IOAcceleratorFamily2): with no mapping yet, addToAperture, then getApertureMemoryDescriptor
+// (&offset) for a descriptor it maps into the task (createMappingInTask at offset, the resource's +0xc8 bytes) and does
+// not release; unlock_vidmem drops the mapping and, with none left, calls removeFromAperture.
+//  - A display pipe's framebuffer resource (NVGADisplayPipe::initFramebufferResource) is the screen: a CPU lock of it
+//    is WindowServer's software compositor drawing the desktop, which it does when Metal has no device (macOS 27 with
+//    no NVGMetal installed, or a bundle that does not load). Its aperture is the framebuffer's front buffer, the BAR1
+//    range NVGFramebuffer gives any CPU drawer (getApertureRange), so the desktop is drawn where it is shown, as with
+//    no accelerator. Refusing it left the lock with no memory at all, and WindowServer wrote to address 0 (K1 macOS 27
+//    2-ene: 17 restarts, "after pageoff, sys memory data still invalid").
+//  - Any other resource is refused by design: a CPU reader gets an IOSurface plane through system memory, paged off by
+//    the copy engine (D-A12: CPU reads through BAR1 ran at 9 MiB/s on the card, and BAR1 is 64 MiB in K1, too little to
+//    keep planes mapped). The refusal is the family's own fallback: lockForCPUAccess goes on to pageoffIfNeeded when
+//    lock_vidmem gives nothing, which reaches NVGA's page-off; pageoffWithCPU and pageonWithCPU (the other callers) run
+//    only with accel+0xccc set, which NVGA leaves clear; allocDataBufferMemory is for resources NVGA gives no video
+//    memory (allocPhysical below).
+static NVGAVidMemory *fb_memory(IOAccelResource2 *res)
+{
+    NVGAVidMemory *vm = OSDynamicCast(NVGAVidMemory, *(OSObject *volatile *) at(res, RES_MEMORY));
+    return vm && vm->nv.fbres && vm->nv.fb ? vm : nullptr;
+}
+
 nvga_ret_t NVGAResource::addToAperture()   // slot 63
 {
-    NVGA_SLOT("NVGAResource::addToAperture refused (CPU access by page-off, D-A12)");
-    return 0;
+    NVGAVidMemory *vm = fb_memory(this);
+    if (!vm) {
+        NVGA_SLOT("NVGAResource::addToAperture refused (CPU access by page-off, D-A12)");
+        return 0;
+    }
+    IOFramebuffer *fb = OSDynamicCast(IOFramebuffer, (OSObject *) vm->nv.fb);
+    IODeviceMemory *ap = fb ? fb->getApertureRange(kIOFBSystemAperture) : nullptr;   // retained by getApertureRange
+    const uint64_t bytes = *(const volatile uint64_t *) at(this, 0xc8);   // what lock_vidmem maps
+    if (!ap || ap->getLength() < bytes) {
+        NVGA_NOT_YET("NVGAResource::addToAperture refused (framebuffer without a front buffer that holds it)");
+        if (ap)
+            ap->release();
+        return 0;
+    }
+    if (IODeviceMemory *old = (IODeviceMemory *) __atomic_exchange_n(&vm->nv.aperture, (void *) ap, __ATOMIC_ACQ_REL))
+        old->release();   // a lock that found no mapping after an unlock that did not remove (never seen): the newest wins
+    NVGA_SLOT("NVGAResource::addToAperture (framebuffer front buffer)");
+    return 1;
 }
 
 nvga_ret_t NVGAResource::removeFromAperture()   // slot 64
 {
-    NVGA_SLOT("NVGAResource::removeFromAperture");   // nothing is ever added (addToAperture refuses)
+    NVGAVidMemory *vm = fb_memory(this);
+    IODeviceMemory *ap = vm ? (IODeviceMemory *) __atomic_exchange_n(&vm->nv.aperture, (void *) nullptr, __ATOMIC_ACQ_REL)
+                            : nullptr;
+    if (ap)
+        ap->release();   // the family's mapping is gone (unlock_vidmem), or it never made one
+    if (ap)
+        NVGA_SLOT("NVGAResource::removeFromAperture (framebuffer front buffer)");
+    else
+        NVGA_SLOT("NVGAResource::removeFromAperture");
     return 0;
 }
 
 nvga_ret_t NVGAResource::getApertureMemoryDescriptor(unsigned long long *offset)   // slot 65
 {
-    NVGA_SLOT("NVGAResource::getApertureMemoryDescriptor refused (no aperture)");
+    NVGAVidMemory *vm = fb_memory(this);
+    void *ap = vm ? __atomic_load_n(&vm->nv.aperture, __ATOMIC_ACQUIRE) : nullptr;
+    if (ap)
+        NVGA_SLOT("NVGAResource::getApertureMemoryDescriptor (framebuffer front buffer)");
+    else
+        NVGA_SLOT("NVGAResource::getApertureMemoryDescriptor refused (no aperture)");
     if (offset)
         *offset = 0;
-    return 0;
+    return (nvga_ret_t) (uintptr_t) ap;   // not retained for the caller: lock_vidmem maps it and keeps no reference
 }
 
 // P6, §11: a GPU address of the video memory, for the family's GPU page tables (IOAccelMemory::
@@ -594,7 +638,18 @@ nvga_ret_t NVGAVidMemory::init(IOGraphicsAccelerator2 *a, IOAccelShared2 *shared
     nv.res = res;
     nv.backed = 0;
     nv.fbres = 0;
+    nv.fb = nullptr;
+    nv.aperture = nullptr;
     return IOAccelVidMemory::init(a, shared, res, bytes, param);
+}
+
+void NVGAVidMemory::free()   // slot 18
+{
+    if (IODeviceMemory *ap = (IODeviceMemory *) __atomic_exchange_n(&nv.aperture, (void *) nullptr, __ATOMIC_ACQ_REL))
+        ap->release();
+    if (OSObject *fb = (OSObject *) __atomic_exchange_n(&nv.fb, (void *) nullptr, __ATOMIC_ACQ_REL))
+        fb->release();
+    IOAccelVidMemory::free();
 }
 
 // Under the family's lock: the resource bound to its core plane (registered first if needed) and the plane given video

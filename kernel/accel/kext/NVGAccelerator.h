@@ -216,6 +216,7 @@ public:
     NVGA_IOFAM_PURE_IOAccelVidMemory
     NVGA_IOFAM_FORWARD_IOAccelVidMemory
     nvga_ret_t init(IOGraphicsAccelerator2 *, IOAccelShared2 *, IOAccelResource2 *, unsigned long long, void *) override;   // slot 60
+    void free() override;                                                                       // slot 18
     struct nvga_cache_vid nv = {};
 };
 

@@ -29,6 +29,9 @@ struct nvga_cache_vid {
     void *res;                      // IOAccelResource2 *, not retained (the resource owns its video memory)
     uint64_t backed;                // bytes of the core plane's video memory behind it, 0 when not backed
     uint32_t fbres;                 // a display pipe's framebuffer resource: wired and mapped in the family's books only
+    void *fb;                       // its IOFramebuffer (retained while this memory lives), for a CPU lock's aperture
+    void *aperture;                 // IODeviceMemory * of the framebuffer's front buffer (retained) while added to the
+                                    // aperture: what a CPU lock of the framebuffer resource maps (the software compositor)
 };
 
 // 0.6.45 (K1 17-dic, Angry Birds after Cmd+Tab: 77 binds refused at the old 2 GiB): no fixed share of the card. The RM

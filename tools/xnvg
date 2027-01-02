@@ -21,6 +21,9 @@
 #                            recuperacion si|no (viene en si), registro-caidas si|no, smooth-motion si|no (con sudo), defecto
 #   xnvg normal              igual que "xnvg ajustes defecto"
 #   xnvg informe             un archivo en el Escritorio con estado, registros, Xid y caídas; sin serie, usuario ni MAC
+#   xnvg anathema [KEXT]     macOS 27 arrancado por Anathema: instalar pone todo menos los kexts, que carga Anathema
+#                            uno por arranque (anathema-driver try). Esto pone a prueba el siguiente que falte (o KEXT,
+#                            p. ej. NVGAccelerator, para uno más nuevo); con los cuatro dentro, un arranque de prueba con xnvg=1
 #   xnvg ayuda
 # Salida sin terminal en cualquier momento: reiniciar, F12 y elegir el disco interno (solo la USB carga el driver).
 # La USB guarda además lo que había antes en EFI/OC/xnvg-antes (se puede reponer desde cualquier ordenador).
@@ -44,6 +47,9 @@ die()   { echo "${R}XNVG FALLO${N} $*" >&2; exit 1; }
 root()  { [ "$(id -u)" = 0 ] || die "hace falta sudo: sudo \"$0\" $*"; }
 NAV=0; NFA=0
 ioreg_of() { ioreg -r -c "$1" -d 1 -w 0 2>/dev/null; }
+anathema() { # booted by Anathema (macOS 27 on a PC), with its driver manager: our kexts go through it, not OpenCore
+  case "$(sysctl -n hw.model 2>/dev/null)" in Anathema*) [ -x /usr/local/bin/anathema-driver ];; *) return 1;; esac
+}
 KL=""
 loaded()   { [ -n "$KL" ] || KL=$(kmutil showloaded --list-only 2>/dev/null || kextstat 2>/dev/null); printf '%s\n' "$KL" | grep -q "$1"; }
 UH=$(eval echo "~${SUDO_USER:-$(id -un)}")   # the user's home, also under sudo
@@ -251,6 +257,8 @@ compatible() { # [usb]: every reason why this Mac is not supported, one line eac
   [ "$(uname -m)" = x86_64 ] || no "este Mac no es x86_64"
   b=$(sw_vers -buildVersion); # any macOS 15 or 26 may be tried: at boot the driver compares the system's real class layout and stays out if it differs
   case "$b" in 25G450) ;; 24[A-Z]*|25[A-Z]*) echo "${A}AVISO${N} macOS $(sw_vers -productVersion) ($b): no verificado (probado en 26.7.5); si la disposición del sistema no cuadra, el acelerador no se adjunta";;
+    26[A-Z]*) if anathema; then echo "${A}AVISO${N} macOS $(sw_vers -productVersion) ($b) con Anathema: no verificado. Los kexts los carga Anathema, uno por arranque: después de instalar, xnvg anathema"
+              else no "macOS $(sw_vers -productVersion) ($b): sin Anathema no hay cómo cargar los kexts"; fi;;
     *) no "macOS $(sw_vers -productVersion) ($b): el driver está compilado para macOS 15 y 26";; esac
   g=$(nvidia_gpus); n=$(printf '%s' "$g" | grep -c .)
   if [ "$n" = 0 ] && sysctl -n kern.bootargs 2>/dev/null | grep -q -- '-wegnoegpu'; then echo "${A}AVISO${N} tarjeta oculta por -wegnoegpu en este arranque: la instalación lo quita"
@@ -468,7 +476,7 @@ sin_datos() { # stdin -> stdout: identifiers out
 }
 preflight() { # DIR: everything checked before anything changes
   local d=$1 p; [ -d "$d" ] || die "no hay paquete que instalar ($d). Compila primero o descarga la versión publicada"
-  local usb=""; [ -d "$d/nvgrm" ] && usb=usb
+  local usb=""; [ -d "$d/nvgrm" ] && ! anathema && usb=usb   # with Anathema there is no OpenCore: its manager loads the kexts
   compatible $usb || die "este equipo no es compatible; no se ha cambiado nada"
   # a custom OpenCore config lists some protections as "enabled": only warn when SIP is whole or kext signing is on
   csrutil status 2>/dev/null | grep -qE 'status: enabled|Kext Signing: enabled' && echo "AVISO: SIP está activo en este arranque; OpenCore lo ajusta al arrancar desde él"
@@ -503,6 +511,15 @@ instalar() {
     [ $rc = 0 ] || die "no pude preparar los archivos de NVIDIA; no se ha cambiado nada del sistema"
     [ "$(cat "$w/FIRMA" 2>/dev/null)" != local ] || "$X/tools/firmar.sh" "$w" || die "no pude firmar para AMFI; no se ha cambiado nada del sistema"
     d=$w
+  fi
+  if anathema; then   # macOS 27: the kexts go through Anathema's manager (xnvg anathema), everything else installs as on 15 and 26
+    if [ "${d#"$S/tandas/"}" = "$d" ]; then   # a package with NVIDIA inside: a copy, so the package itself stays whole
+      local w2=$S/tandas/$(basename "$d")-$(cat "$d/VERSION" 2>/dev/null || echo local); rm -rf "$w2"; mkdir -p "$S/tandas"
+      { cp -cRp "$d" "$w2" 2>/dev/null || { rm -rf "$w2"; cp -Rp "$d" "$w2"; }; } || die "no pude copiar el paquete a $w2"; d=$w2
+    fi
+    local p; for p in nvga nvgfb nvgrm nvgdisplay hda; do
+      [ -d "$d/$p" ] || continue; mkdir -p "$d/anathema"; rm -rf "$d/anathema/$p"; mv "$d/$p" "$d/anathema/$p" || die "no pude apartar $p"
+    done
   fi
   # a package with NVIDIA's files brings the builder's signatures apart; and nothing changes if the Metal bundle does not verify
   "$X/tools/firmas.sh" poner "$d" || die "no pude reponer las firmas; no se ha cambiado nada del sistema"
@@ -582,6 +599,7 @@ instalar() {
   # a failure from here on leaves the driver installed
   if [ -n "$con_cuda" ] && [ -n "${XNVG_LIMITE:-}" ] && "$SP" poner cuda; then echo "CUDA se termina en segundo plano, también si reinicias; una ventana avisará"
   elif [ -n "$con_cuda" ]; then cuda || aviso "INSTALACIÓN INCOMPLETA: CUDA no quedó (el driver sí). Termínala con: xnvg cuda"; fi
+  if anathema; then echo; echo "${G}XNVG INSTALADO${N} (sin los kexts). En Terminal: xnvg anathema, y sigue lo que diga (un kext por arranque)"; return 0; fi
   echo; echo "${G}XNVG INSTALADO.${N} Reinicia, (con USB: F12 y elígela). Luego: xnvg estado"
   if [ -n "${NVG_K1_INTERNO:-}" ]; then echo "Si algo va mal: tras dos arranques fallidos el driver se aparta solo y vuelve lo anterior"
   else echo "Si algo va mal: F12 y el disco interno arranca sin el driver"; fi
@@ -718,6 +736,9 @@ case "${1:-estado}" in
   volver|vuelta-atras) volver ;;
   quitar|desinstalar) quitar ;;
   informe) informe ;;
+  anathema) anathema || die "esto es para macOS 27 arrancado por Anathema"
+            d=$(sed -n 's/^dir=//p' "$ST" 2>/dev/null); [ -d "$d/anathema" ] || die "primero: sudo xnvg instalar"
+            XNVG_KEXTS=$d/anathema exec sh "$X/tools/macos27/siguiente.sh" "${2:-}" ;;
   comprobar) comprobar ;;
   normal) normal_todo ;;
   ajustes) shift; ajustes "$@" ;;
