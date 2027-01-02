@@ -12,9 +12,12 @@ concurrency:
   group: motores-actualizar
   cancel-in-progress: true
 env:
+  # every GPU series NVIDIA's driver serves (GTX 16 and RTX 20 to 50): sm_75, sm_80 (RTX 30/40 run its code) and sm_90,
+  # whose PTX the driver compiles for the RTX 50 (clang 19 writes nothing newer). Strata's build script names its own.
+  CUDA_ARCHS: 75;80;90
   LLAMA_REF: b13705
-  POLY_REF: 4f1980e6e            # TheFormidable/PolyStrata experimental/macos-intel-cuda-739e18e (upstream 739e18e9)
-  STRATA_REF: 6477d69f1          # TheFormidable/Strata mac-intel-cuda-64056e7d (upstream 64056e7d)
+  POLY_REF: 86d305043            # TheFormidable/PolyStrata experimental/macos-intel-cuda-739e18e (upstream 739e18e9)
+  STRATA_REF: 612e4b9bc          # TheFormidable/Strata mac-intel-cuda-64056e7d (upstream 64056e7d)
   BASALT_REF: 240bfedc4          # TheFormidable/basalt macos-intel-354283a (upstream 354283a)
   OLLAMA_TAG: v0.40.25           # still the latest release
   OLLAMA_REF: 370dbc51be0d99d9de6c72e86fa7fb145fe6ee7f
@@ -22,11 +25,11 @@ jobs:
   # one job per engine, in parallel: each CUDA build takes half an hour or more, and one failing does not lose the rest
   motor:
     runs-on: macos-15-intel
-    timeout-minutes: 240
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
-        engine: [basalt]   # the other four passed in run 51664217660
+        engine: [llama-app, ollama-app, strata, strata-poly]   # basalt is for sm_120 only (its author's choice)
     env:
       NVG_TOOLKIT_NO_EXTRAS: 1
       ENGINE: ${{ matrix.engine }}
@@ -48,6 +51,12 @@ jobs:
           XNVG_REF=$GITHUB_SHA tools/motores/empaquetar.sh llama.cpp "$RUNNER_TEMP/out" \
             "llama.cpp $c sin modificar. Uso: bin/llama-completion -m MODELO.gguf -ngl 99 -p \"Hola\"" \
             "$B/llama-completion" "$B/llama-bench" "$B"/lib*.dylib LICENSE="$L/LICENSE"
+      - name: llama.cpp (app de doble clic)
+        if: matrix.engine == 'llama-app'
+        run: |
+          L=$RUNNER_TEMP/llama.cpp; git init -q "$L"; git -C "$L" fetch -q --depth 1 https://github.com/ggml-org/llama.cpp "$LLAMA_REF"
+          git -C "$L" checkout -q FETCH_HEAD
+          ARCHS=$CUDA_ARCHS JOBS=$(sysctl -n hw.ncpu) tools/app-motores/hacer-app-llama.sh "$L" tools/app-motores/chat.html "$RUNNER_TEMP/out"
       # std::jthread: the libc++ of the runner's default Xcode 16 does not have it; Xcode 26's (the one they are built
       # with on the author's Mac) does
       - name: Xcode 26
@@ -96,7 +105,7 @@ jobs:
           O=$RUNNER_TEMP/ollama; git init -q "$O"   # our fork: the upstream tag plus one commit (branch mac-intel-cuda)
           git -C "$O" fetch -q --depth 1 https://github.com/TheFormidable/ollama "$OLLAMA_REF"; git -C "$O" checkout -q FETCH_HEAD
           tools/xnvg-cuda cmake -S "$O/llama/server" -B "$O/build-server" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
-            -DGGML_BACKEND_DL=OFF -DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF -DCMAKE_CUDA_ARCHITECTURES=90 \
+            -DGGML_BACKEND_DL=OFF -DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF "-DCMAKE_CUDA_ARCHITECTURES=$CUDA_ARCHS" \
             -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON
           tools/xnvg-cuda cmake --build "$O/build-server" --target llama-server llama-quantize -j "$(sysctl -n hw.ncpu)"
           (cd "$O" && CGO_ENABLED=1 go build -trimpath -ldflags "-s -w -X github.com/ollama/ollama/version.Version=${OLLAMA_TAG#v}" -o "$O/ollama" .)
@@ -137,7 +146,15 @@ jobs:
               [ $rc -lt 128 ] || exit 1
             done
           done
+      - name: Código para todas las series (sm_75 y PTX de sm_90)
+        if: matrix.engine != 'basalt'
+        run: |
+          T=$RUNNER_TEMP/arq; mkdir -p "$T"
+          for z in "$RUNNER_TEMP"/out/*.tar.gz; do tar -xzf "$z" -C "$T"; done
+          for z in "$RUNNER_TEMP"/out/*.zip; do [ -e "$z" ] && ditto -x -k "$z" "$T"; done
+          t=$(find "$T" -type f \( -perm +111 -o -name '*.dylib' \) -exec strings -a {} + | grep -E '^\.target sm_' | sort | uniq -c)
+          echo "$t"; for a in 75 90; do grep -q "\.target sm_$a\$" <<< "$t" || { echo "falta PTX de sm_$a"; exit 1; }; done
       - uses: actions/upload-artifact@v4
         with:
           name: motor-${{ matrix.engine }}
-          path: ${{ runner.temp }}/out/*.tar.gz
+          path: ${{ runner.temp }}/out/*
