@@ -40,4 +40,10 @@ struct nvg_recipes_warm_stats {
  * them. Any of the three may be NULL. 0, or -1 when the journal cannot be read. */
 int nvg_recipes_warm(const char *path, struct nvg_shader *s, void (*lock)(void), void (*unlock)(void), int (*stop)(void *),
                      void *ctx, struct nvg_recipes_warm_stats *st);
+/* One line per recipe for whoever checks a journal (ws_pipelines recipes): its entry, its stage, nvg_shader_stage_nvuc's
+ * answer (NVG_SHADER_OK or the refusal) and, on a refusal, what failed (NULL otherwise). */
+typedef void (*nvg_recipes_report_fn)(void *rctx, const char *entry, int stage, int result, const char *error);
+/* nvg_recipes_warm, telling report (which may be NULL) each recipe it compiled or that was refused. */
+int nvg_recipes_replay(const char *path, struct nvg_shader *s, void (*lock)(void), void (*unlock)(void), int (*stop)(void *),
+                       void *ctx, struct nvg_recipes_warm_stats *st, nvg_recipes_report_fn report, void *rctx);
 #endif

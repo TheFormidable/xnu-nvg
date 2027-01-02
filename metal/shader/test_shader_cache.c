@@ -116,6 +116,12 @@ VkResult nvg_s3_tess_pipeline(struct nvg_s3_ctx *c, const VkGraphicsPipelineCrea
 #pragma GCC diagnostic pop
 
 /* ==== helpers ======================================================================================================= */
+static void count_told(void *rctx, const char *entry, int stage, int result, const char *error)
+{
+    unsigned *t = rctx;
+    (void)stage;
+    if (entry && entry[0] && result == NVG_SHADER_OK && !error) t[0]++; else t[1]++;
+}
 static int stop_after_two(void *ctx) { return ++*(int *)ctx > 2; }
 static void p11(struct nvg_render_state *rs, uint32_t write_mask) {
     memset(rs, 0, sizeof *rs);
@@ -495,6 +501,10 @@ int main(int argc, char **argv) {
         CHECK(n_translate == t1 && n_compile == c1 + 4);
         /* warming again compiles nothing */
         CHECK(nvg_recipes_warm(jp, rs2, NULL, NULL, NULL, NULL, &ws) == 0 && ws.done == 4 && n_compile == c1 + 4);
+        /* replay tells each recipe (ws_pipelines recipes: an app's journal checked for another generation) */
+        unsigned told[2] = { 0, 0 };
+        CHECK(nvg_recipes_replay(jp, rs2, NULL, NULL, NULL, NULL, &ws, count_told, told) == 0 && ws.done == 4);
+        CHECK(told[0] == 4 && told[1] == 0);
         (void)t0;
         /* stop() between recipes */
         int calls = 0;
