@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Every card generation NVIDIA's 620.85.02 drives (cc 7.5, 8.6, 8.9 against the RTX 50) over the system shaders of the
+# macOS releases that are not on Isaac's Mac: 12, 13, 14 and 27 (docs/GENERACIONES.md). Apple's metallibs come from
+# Apple's restore image in the runner (metal/shader/metallib_apple.sh) and never leave it: only the verdicts and the
+# list of refusals are kept as artifacts.
+name: generaciones-macos
+on:
+  push:   # a dispatch needs the file on the default branch: a push of this file (or of the fetch script) runs it
+    branches: [claude/nvga-24H241]
+    paths: ['.github/workflows/generaciones-macos.yml', 'metal/shader/metallib_apple.sh']
+  workflow_dispatch:
+    inputs:
+      releases:
+        description: 'macOS releases, JSON list'
+        default: '["12","13","14","27"]'
+permissions:
+  contents: read
+jobs:
+  gen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ${{ fromJSON(github.event.inputs.releases || '["12","13","14","27"]') }}
+        cc: ['7.5', '8.6', '8.9']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: KhronosGroup/Vulkan-Headers, ref: main, path: vkh }
+      - uses: actions/setup-go@v5
+        with: { go-version: stable, cache: false }
+      - name: LLVM 20
+        run: |
+          curl -fsSL -o /tmp/llvm.sh https://apt.llvm.org/llvm.sh
+          sudo bash /tmp/llvm.sh 20 >/dev/null
+          sudo apt-get install -y --no-install-recommends llvm-20-dev >/dev/null
+      - name: NVIDIA 620.85.02 (the compiler libraries, unmodified)
+        run: |
+          curl -fsSL -o /tmp/nv.run https://download.nvidia.com/XFree86/Linux-x86_64/620.85.02/NVIDIA-Linux-x86_64-620.85.02.run
+          sh /tmp/nv.run -x --target /tmp/nvx >/dev/null
+          mkdir -p /tmp/nvlib && cp /tmp/nvx/libnvidia-gpucomp.so.620.85.02 /tmp/nvx/libnvidia-glvkspirv.so.620.85.02 /tmp/nvlib/
+      - name: ws_pipelines
+        run: VULKAN_INCLUDE=$PWD/vkh/include bash metal/shader/ws_pipelines_build.sh /tmp/ws llvm-config-20
+      - name: macOS ${{ matrix.release }} metallibs (Apple's restore image, ranged reads)
+        run: bash metal/shader/metallib_apple.sh ${{ matrix.release }} /tmp/apple
+      - name: test_generaciones cc ${{ matrix.cc }}
+        run: |
+          set +e
+          GEN_CC=${{ matrix.cc }} GEN_OUT=/tmp/gen LLVM_AS=llvm-as-20 LLVM_DIS=llvm-dis-20 \
+            bash metal/shader/test_generaciones.sh /tmp/ws/ws_pipelines /tmp/nvlib "$(ls -d /tmp/apple/*/ | head -n 1)" > /tmp/gen.log 2>&1
+          r=$?
+          mkdir -p /tmp/keep; grep -E '^GENERACIONES|^  ' /tmp/gen.log | tee /tmp/keep/veredicto.txt
+          cp /tmp/gen/rechazos.txt /tmp/keep/ 2>/dev/null
+          for f in /tmp/gen/sys.*/results.tsv; do [ -f "$f" ] && cut -f1-4 "$f" > /tmp/keep/$(basename "$(dirname "$f")").tsv; done
+          { echo "macOS ${{ matrix.release }}, cc ${{ matrix.cc }}, $(git rev-parse --short HEAD)"; cat /tmp/keep/veredicto.txt; } >> "$GITHUB_STEP_SUMMARY"
+          exit $r
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: generaciones-${{ matrix.release }}-cc${{ matrix.cc }}
+          path: /tmp/keep
+          if-no-files-found: ignore

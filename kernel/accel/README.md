@@ -32,7 +32,7 @@ Read on 1-ene-2027 with `tools/kdk_fetch.sh` from each release's Kernel Debug Ki
 | 14 Sonoma | 23J643 | the same | table |
 | 15 Sequoia, 26 Tahoe | 24H241, 25G450 | the layer in use (`interop/`) | runs |
 | 27 | 26C60 (the xnu of 26C62, 27.3), 26C91 | the same classes, sizes, slots and family fields; the kit has no AMD or Intel drivers to name the pure slots from. 26C60: the 31 raw-offset witnesses are there too, and no public kernel symbol of 26.7.3 is gone (see [MACOS-27](../../docs/MACOS-27.md)) | table |
-| 12 Monterey | none | no kit on the mirror: not read | open |
+| 12 Monterey | 21G217 (12.6.1) | no kit on the mirror: read with `kdk_contract.py --no-dwarf` from the restore image's x86_64 kernel and kexts (`interop/iofam2-21G217.json`, `KEXTS=1 metal/shader/metallib_apple.sh 12 DIR`). The same classes, sizes, slots and family fields; one slot differs, `IOAccelMemoryMap` 50 is reserved in 12 (`getAssignedGPUVirtualAddressLength` later), which NVGA neither overrides nor calls. The layout guard (`check_witness.py` with `witness_25G450.h`) finds 19 of the 31 byte witnesses: the other 12 are to be read one by one before NVGA loads on 12 (in several the same offset shows up with another register) | table |
 | 10.11 to 10.14 | 15G31 to 18G103 | another layout: all 24 classes differ in size or slots | out of plan |
 
 So one family layer serves 13 to 27, and no header per release is needed there. Outside the family (kernel KPI,
