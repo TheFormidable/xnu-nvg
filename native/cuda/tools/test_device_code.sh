@@ -6,6 +6,7 @@
 #   - by itself (-ptx, -cubin, -fatbin), it goes to the very file the command names, which may be open already;
 #   - what a function of the processor says when the card's code is being compiled is no error;
 #   - assert works in the card's code, with the macro of Linux and with the Mac's;
+#   - sdk_feat_gpu.cu builds for every series of cards;
 #   - a constant table of the processor's functions, in sight of other files, is none of the card's code;
 #   - __nv_atomic_*, nvcc's own atomic functions, each with every memory order and scope it takes. What is expected is what
 #     nvcc 12.9.86 writes. They need a clang whose NVPTX backend writes orders and scopes (23, the one setup brings).
@@ -154,5 +155,9 @@ CU
   t "and an object of it, host code included" eval '"$N" -arch=sm_90 -c more.cu -o more.o > err 2>&1'
   t "a card with no clusters takes the whole device for one, as nvcc does" eval '"$N" -arch=sm_75 -ptx at.cu -o out.ptx > err 2>&1 && ! grep -q "[.]cluster[.;]" out.ptx && sed -n "/entry ld__ACQUIRE__CLUSTER/,/^}/p" out.ptx | grep -q "ld[.]acquire[.]gpu"'
 else echo "nvcc's atomic functions: not with clang $v, whose backend does not write their orders"; fi
+# the program that says at the install whether CUDA works, for each series of cards (sm_75: no card answered when it was built)
+for a in 75 86 89 90 120; do
+  t "sdk_feat_gpu.cu builds for sm_$a" eval '"$N" -arch=sm_$a -std=c++17 -O2 -c "$H/../sdk_feat_gpu.cu" -o feat.o > err 2>&1'
+done
 [ $fails = 0 ] && { echo "DEVICE_CODE PASS $n checks"; exit 0; }
 echo "DEVICE_CODE FAIL $fails of $n"; exit 1

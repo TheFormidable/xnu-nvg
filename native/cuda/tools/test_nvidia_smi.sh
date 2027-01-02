@@ -77,7 +77,7 @@ int nvmlDeviceGetGraphicsRunningProcesses_v3(void *d, unsigned *n, struct proc *
     p[0] = (struct proc){ 4000002, ~0ull, ~0u, ~0u }; p[1] = (struct proc){ 4000003, 200ull << 20, ~0u, ~0u }; *n = 2; return 0;
 }
 C
-"${C[@]}" -std=c11 -O2 -Wall -Wextra -Werror "$H/nvidia_smi.c" "$T/nvml.c" -o "$T/smi" || exit 1
+D=(-DCUDA_LIBRARY=\"/no/hay/libcuda.so\"); compila() { "${C[@]}" -std=c11 -O2 -Wall -Wextra -Werror "${D[@]}" "$H/nvidia_smi.c" "$T/nvml.c" -o "$T/smi" -ldl; }; compila || exit 1
 smi() { "$T/smi" "$@" > "$T/out" 2> "$T/err"; rc=$?; }
 is() { [ $rc = 0 ] && [ "$(cat "$T/out")" = "$1" ]; }
 has() { grep -qF -- "$1" "$T/out"; }
@@ -154,5 +154,30 @@ smi --query-gpu=name --format=xml; t "and it is csv" [ $rc = 2 ]
 for o in "-pl 120" "-c 0" "-pm 1" "--gpu-reset" "--power-limit=120" "-lgc 210"; do smi $o; t "$o: it does not change the card, and says so" eval '[ $rc = 4 ] && has "only reads"'; done
 smi --nothing; t "an option that does not exist" eval '[ $rc = 2 ] && has "--nothing"'
 smi -q -x; t "XML is not there, and it says so" eval '[ $rc = 2 ] && has "-x"'
+# --cuda-check, with a stand-in for libcuda whose step FAKE_CUDA fails
+cat > "$T/cuda.c" <<'C'
+#include <stdlib.h>
+#include <string.h>
+static unsigned mem[1 << 18];
+static int r(const char *n) { const char *e = getenv("FAKE_CUDA"); return e && !strcmp(e, n) ? 304 : 0; }
+int cuInit(unsigned f) { return f ? 1 : r("init"); }
+int cuDeviceGetCount(int *n) { *n = r("none") ? 0 : 1; return 0; }
+int cuDeviceGet(int *d, int i) { *d = i; return 0; }
+int cuDeviceGetAttribute(int *v, int a, int d) { (void)d; *v = a == 75 ? 8 : 9; return 0; }
+int cuDevicePrimaryCtxRetain(void **c, int d) { (void)d; *c = mem; return r("context"); }
+int cuCtxPushCurrent_v2(void *c) { return c != mem; }
+int cuMemAlloc_v2(unsigned long long *p, size_t n) { *p = (size_t)mem; return n != sizeof mem; }
+int cuMemsetD32_v2(unsigned long long p, unsigned v, size_t n) { if (!r("memory")) for (size_t i = 0; i < n; i++) ((unsigned *)(size_t)p)[i] = v; return 0; }
+int cuMemcpyDtoH_v2(void *o, unsigned long long p, size_t n) { memcpy(o, (void *)(size_t)p, n); return 0; }
+int cuMemFree_v2(unsigned long long p) { return p != (size_t)mem; }
+int cuDevicePrimaryCtxRelease_v2(int d) { return d; }
+C
+"${C[@]}" -shared -fPIC "$T/cuda.c" -o "$T/libfakecuda.so" || exit 1
+smi --cuda-check; t "--cuda-check without CUDA" eval '[ $rc = 1 ] && has "CUDA_CHECK FAIL the library does not open"'
+D=(-DCUDA_LIBRARY=\"$T/libfakecuda.so\"); compila || exit 1
+smi --cuda-check; t "--cuda-check: CUDA starts" eval '[ $rc = 0 ] && has "CUDA_CHECK PASS 1 card(s), sm_89"'
+FAKE_CUDA=context smi --cuda-check; t "a card with no context: the step and its error" eval '[ $rc = 1 ] && has "CUDA_CHECK cuInit 0" && has "CUDA_CHECK FAIL cuDevicePrimaryCtxRetain, CUDA error 304"'
+FAKE_CUDA=none smi --cuda-check; t "no card for CUDA" eval '[ $rc = 1 ] && has "CUDA_CHECK FAIL no card"'
+FAKE_CUDA=memory smi --cuda-check; t "memory the card did not write" eval '[ $rc = 1 ] && has "CUDA_CHECK FAIL the memory reads back"'
 [ $fails = 0 ] && { echo "NVIDIA_SMI PASS $n checks"; exit 0; }
 echo "NVIDIA_SMI FAIL $fails of $n"; exit 1

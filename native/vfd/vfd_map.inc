@@ -1069,6 +1069,12 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
                q.data.alloc.size>=in->size&&q.data.alloc.size<=NVG_WORKER_HEAP_MAX&&
                (!(q.data.alloc.size&4095u)||q.data.alloc.size==512))
                 r->heaps[k].mapping=(struct discovery_subres){.guest=obj,.native=obj,.cls=NVG_HEAP_MAP_KIND,.map={.bytes=q.data.alloc.size}};
+            /* The same request for the client's own memory of any other page size, placement or alignment: what libcuda asks
+             * differs by card, and RM has already said yes to the memory. */
+            if(!virt&&!r->heaps[k].mapping.native&&in->owner==r->handle&&(in->flags&0x8000u)&&generic_phys_heap_profile(in)&&
+               q.data.alloc.size>=in->size&&!(q.data.alloc.size&4095u))
+                r->heaps[k].mapping=(struct discovery_subres){.guest=obj,.native=obj,.cls=NVG_HEAP_MAP_KIND,.device_ok=r->heaps[k].sysmem,
+                    .map={.bytes=q.data.alloc.size,.request_flags=NVG_MAP_FIXED_CUDA_FLAGS}};
             /* RM rounds a physical allocation up to its page size: up to 64 KiB for small and big pages, up to the
              * next 2 MiB for an allocation it backs with huge pages (Stage 145: 0x202000 -> 0x400000). A reply
              * larger than either is still not understood. */

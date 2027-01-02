@@ -103,7 +103,7 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     }
     if(a->cls==NVG_RM_GPFIFO&&a->parent==0xbee03010u){   /* libcuda's bare channel in its copy TSG (cuc6): no subcontext, TSG's engine */
         struct nvg_channel_params *p=(void*)(uintptr_t)a->params;
-        assert(a->root==0x1234&&a->size==376&&!p->context&&!p->engine&&p->fifo_entries==512&&p->fifo_offset==0x8000000&&p->handle_vaspace==0x89ab);
+        assert(a->root==0x1234&&a->size==376&&p->flags==0x100&&!p->context&&!p->engine&&p->fifo_entries==512&&p->fifo_offset==0x8000000&&p->handle_vaspace==0x89ab);
         a->object=0xbee04010u;p->cid=9;p->subdevice_id=1;a->status=0;return 0;
     }
     if(a->cls==NVG_RM_GPFIFO){
@@ -113,6 +113,7 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
         assert(p->engine==1&&p->flags==(p->context?0:NVG_CHANNEL_DELAY_SCHEDULE)&&p->fifo_entries==512&&p->fifo_offset==0x8000000&&p->handle_vaspace==0x89ab&&p->userd[0]==1&&p->error==(p->context?1u:0xbee07000u));   /* the TSG channel's error is memory, libcuda's form */
         a->object=0xbee04000u+channel_allocs++;p->cid=7;p->subdevice_id=1;a->status=0;return 0;
     }
+    if(a->cls==NVG_RM_COPY&&a->params&&((uint32_t *)(uintptr_t)a->params)[1]==9){a->status=0x22;return 0;}   /* an instance RM has not: its answer */
     if(a->cls==NVG_RM_COPY&&a->parent==0xbee04010u){   /* libcuda's copy object in its COPY4 channel, {0, 4} unchanged */
         const uint32_t *p=(void*)(uintptr_t)a->params;assert(a->root==0x1234&&a->size==8&&!p[0]&&p[1]==4);
         a->object=0xbee20000u;a->status=0;return 0;
@@ -120,10 +121,10 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     if(a->cls==NVG_RM_COPY||a->cls==NVG_RM_2D||a->cls==NVG_RM_3D||a->cls==NVG_RM_COMPUTE||a->cls==0x9072u||a->cls==0xcd40u||NVG_RM_VIDEO_CLASS(a->cls)){
         assert(a->root==0x1234&&a->parent==0xbee04000u);
         if(a->cls==NVG_RM_3D){uint32_t *p=(void*)(uintptr_t)a->params;assert(a->size==16&&p[0]==2&&!p[1]&&p[2]==16&&!p[3]);p[3]=0x12;}
-        else if(a->cls==NVG_RM_COMPUTE&&a->params){const uint32_t *p=(void*)(uintptr_t)a->params;assert(a->size==16&&!p[0]&&!p[1]&&p[2]==0xbd932a20u&&p[3]==0x7ff7);}   /* libcuda's, unchanged */
+        else if(a->cls==NVG_RM_COMPUTE&&a->params){const uint32_t *p=(void*)(uintptr_t)a->params;assert(a->size==16&&p[0]<=1&&(!p[1]||p[1]==4)&&p[2]==0xbd932a20u&&p[3]==0x7ff7);}   /* libcuda's, unchanged */
         else if(a->cls==0x9072u){const uint32_t *p=(void*)(uintptr_t)a->params;assert(a->size==12&&p[0]==1&&!p[1]&&!p[2]);}
-        else if(NVG_RM_VIDEO_CLASS(a->cls)){const uint32_t *p=(void*)(uintptr_t)a->params;assert(a->size==NVG_BSP_PARAMS_BYTES&&p[0]==NVG_BSP_PARAMS_BYTES&&!p[1]&&!p[2]);}
-        else if(a->cls==NVG_RM_COPY&&a->params){const uint32_t *p=(void*)(uintptr_t)a->params;assert(a->size==8&&!p[0]&&!p[1]);}   /* libcuda's, unchanged */
+        else if(NVG_RM_VIDEO_CLASS(a->cls)){const uint32_t *p=(void*)(uintptr_t)a->params;if(p[2]==8){a->status=0x22;return 0;}assert(a->size==NVG_BSP_PARAMS_BYTES&&p[0]==NVG_BSP_PARAMS_BYTES&&!p[1]&&!p[2]);}
+        else if(a->cls==NVG_RM_COPY&&a->params){const uint32_t *p=(void*)(uintptr_t)a->params;assert(a->size==8&&!p[0]&&p[1]<=1);}   /* libcuda's, unchanged: {0, 0} on an RTX 50, {0, 1} on an RTX 40 */
         else assert(!a->params&&!a->size);
         a->object=0xbee10000u+a->cls;engine_allocs++;a->status=0;return 0;
     }
@@ -454,8 +455,9 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
     {   /* R8: generic physical requests that are not libcuda's exact forms: RM's own refusal */
         const struct nvg_heap_alloc *h=&a->data.alloc;
         int exact=(h->memory==0x5c0e&&h->flags==0xc001&&h->owner==0x1234&&h->attr==0x5a000000u&&!h->attr2&&h->size==0x2900000&&!h->alignment)||
-                  (h->memory==0x5c0f&&h->flags==0xc001&&h->type==13&&h->attr==0x3a000000u&&!h->attr2&&h->size==0x1000)||
-                  (h->memory==0x5c10&&h->flags==0xc001&&h->owner==0x1234&&h->attr==0x3a000000u&&h->attr2==4&&h->size==0x200000&&!h->alignment);
+                  (h->memory==0x5c0f&&h->flags==0xc001&&h->type==13&&((h->attr==0x3a000000u&&!h->attr2)||(h->attr==0x3a800000u&&h->attr2==4))&&h->size==0x1000)||
+                  (h->memory==0x5c10&&h->flags==0xc001&&h->owner==0x1234&&h->size==0x200000&&
+                   (((h->attr==0x3a000000u||h->attr==0x3a800000u)&&h->attr2==4&&!h->alignment)||(h->attr==0xbb000000u&&h->attr2==8&&h->alignment==65536)));
         if((h->memory==0x5c0e||h->memory==0x5c0f||h->memory==0x5c10)&&!exact){a->status=0x1f;return 0;}
     }
     (void)p;assert(c==17&&a->root==0x1234&&a->parent==0x6789&&a->function==2);
@@ -510,13 +512,13 @@ static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
         a->status=0;return 0;
     }
     if(a->data.alloc.flags==0xc001&&a->data.alloc.memory==0x5c0f){   /* libcuda's notifier page, class 0x3e, owned by the Device */
-        assert(!a->vaspace&&a->data.alloc.owner==0x6789&&a->data.alloc.type==13&&a->data.alloc.attr==0x3a000000u&&!a->data.alloc.attr2&&
+        assert(!a->vaspace&&a->data.alloc.owner==0x6789&&a->data.alloc.type==13&&((a->data.alloc.attr==0x3a000000u&&!a->data.alloc.attr2)||(a->data.alloc.attr==0x3a800000u&&a->data.alloc.attr2==4))&&
                a->data.alloc.size==0x1000&&!a->data.alloc.alignment&&!a->data.alloc.range_begin&&!a->data.alloc.range_end);
-        a->data.alloc.attr=0x3a000000u;a->data.alloc.limit=0xfff;memlocal_allocs++;a->status=0;return 0;
+        a->data.alloc.limit=0xfff;memlocal_allocs++;a->status=0;return 0;
     }
     if(a->data.alloc.flags==0xc001&&a->data.alloc.memory==0x5c10){   /* libcuda's 2 MiB CACHED sysmem, class 0x3e (cuc1) */
-        assert(!a->vaspace&&a->data.alloc.owner==0x1234&&!a->data.alloc.type&&a->data.alloc.attr==0x3a000000u&&a->data.alloc.attr2==4&&
-               a->data.alloc.size==0x200000&&!a->data.alloc.alignment&&!a->data.alloc.range_begin&&!a->data.alloc.range_end);
+        assert(!a->vaspace&&a->data.alloc.owner==0x1234&&!a->data.alloc.type&&a->data.alloc.size==0x200000&&
+               (((a->data.alloc.attr==0x3a000000u||a->data.alloc.attr==0x3a800000u)&&a->data.alloc.attr2==4&&!a->data.alloc.alignment)||(a->data.alloc.attr==0xbb000000u&&a->data.alloc.attr2==8&&a->data.alloc.alignment==65536))&&!a->data.alloc.range_begin&&!a->data.alloc.range_end);
         a->data.alloc.offset=0;a->data.alloc.limit=0x1fffff;memlocal_allocs++;a->status=0;return 0;
     }
     if(a->data.alloc.flags==0xc001&&a->data.alloc.memory==0x5c0e){   /* libcuda's 41 MiB WC sysmem, class 0x3e */
@@ -3115,15 +3117,15 @@ int main(void){
                 struct nvg_tsg_params cp={.vaspace=channel_va.object,.engine=0xd};
                 struct nvg_rm_alloc64 ct={.root=oroot.object,.parent=oda.object,.object=0xfade1180,.cls=NVG_RM_TSG,.params=(uintptr_t)&cp};
                 assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ct)&&!ct.status);
-                struct nvg_channel_params bp={.fifo_offset=0x8000000,.fifo_entries=512,.handle_vaspace=channel_va.object,.userd={1},.error=1};
+                struct nvg_channel_params bp={.flags=0x100 /* a flag the RTX 5050 never asked: RM judges it */,.fifo_offset=0x8000000,.fifo_entries=512,.handle_vaspace=channel_va.object,.userd={1},.error=1};
                 struct nvg_rm_alloc64 bc={.root=oroot.object,.parent=group_a.object,.object=0xfade1181,.cls=NVG_RM_GPFIFO,.params=(uintptr_t)&bp};
                 assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&bc)==-1&&*e==22);   /* a GRAPHICS TSG still needs its subcontext */
                 bc.parent=ct.object;bp.engine=0xe;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&bc)==-1&&*e==95);bp.engine=0;   /* unlisted engine */
                 assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&bc)&&!bc.status&&bp.cid==9);
-                uint32_t ce_p[2]={0,5};   /* {version 0, instance}: only the TSG's own COPY4 */
+                uint32_t ce_p[2]={0,9};   /* {version 0, instance}: RM says which exist, in the status as on Linux */
                 struct nvg_rm_alloc64 ce={.root=oroot.object,.parent=bc.object,.object=0xfade1182,.cls=NVG_RM_COPY,.params=(uintptr_t)ce_p};
-                assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ce)==-1&&*e==95);
-                ce_p[1]=4;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ce)&&!ce.status);
+                assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ce)&&ce.status==0x22);
+                ce_p[1]=4;ce.status=0;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ce)&&!ce.status);
                 struct nvg_rm_free cef={.root=oroot.object,.parent=bc.object,.object=ce.object};
                 assert(!nvg_guest_root_free(oc,&cef)&&!cef.status);
                 struct nvg_rm_free bf={.root=oroot.object,.parent=ct.object,.object=bc.object};
@@ -3158,17 +3160,23 @@ int main(void){
                         assert(!nvg_guest_root_free(oc,&ef1)&&!ef1.status&&engine_frees==ef+1);
                         /* libcuda's form: version 0, flags 0, stack bytes in size/caps, sent and returned as they are */
                         uint32_t lp[4]={0,0,0xbd932a20u,0x7ff7};struct nvg_rm_alloc64 lc={.root=oroot.object,.parent=channel_a.object,.object=0xfade12f1,.cls=NVG_RM_COMPUTE,.params=(uintptr_t)lp};
-                        lp[0]=1;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&lc)==-1&&*e==95);lp[0]=0;
-                        lp[1]=4;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&lc)==-1&&*e==95);lp[1]=0;
+                        /* any other version or flags are RM's to judge too, and come back as RM leaves them */
+                        for(unsigned v=0;v<2;v++){
+                            lp[v]=v?4:1;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&lc)&&!lc.status&&lp[v]==(v?4u:1u)&&lp[2]==0xbd932a20u);lp[v]=0;
+                            struct nvg_rm_free lf={.root=oroot.object,.parent=channel_a.object,.object=lc.object};assert(!nvg_guest_root_free(oc,&lf)&&!lf.status);
+                        }
                         assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&lc)&&!lc.status&&!lp[0]&&!lp[1]&&lp[2]==0xbd932a20u&&lp[3]==0x7ff7);
                         struct nvg_rm_free ef2={.root=oroot.object,.parent=channel_a.object,.object=lc.object};
                         assert(!nvg_guest_root_free(oc,&ef2)&&!ef2.status);
                         /* and its copy object: {version 0, engineType 0}, RM takes the GR channel's partner CE */
                         uint32_t cp[2]={0,0};struct nvg_rm_alloc64 cc={.root=oroot.object,.parent=channel_a.object,.object=0xfade12f2,.cls=NVG_RM_COPY,.params=(uintptr_t)cp};
-                        cp[1]=9;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&cc)==-1&&*e==95);cp[1]=0;   /* version 0 with an engine: neither form */
-                        assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&cc)&&!cc.status);
-                        struct nvg_rm_free ef3={.root=oroot.object,.parent=channel_a.object,.object=cc.object};
-                        assert(!nvg_guest_root_free(oc,&ef3)&&!ef3.status);
+                        cp[1]=9;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&cc)&&cc.status==0x22);
+                        /* {0, 1} is the RTX 4060's (libcuda, 1-ene-2027): refused here, no CUDA context, and Minecraft died in Smooth Motion */
+                        for(uint32_t inst=0;inst<2;inst++){
+                            cp[1]=inst;cc.status=0;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&cc)&&!cc.status&&!cp[0]&&cp[1]==inst);
+                            struct nvg_rm_free ef3={.root=oroot.object,.parent=channel_a.object,.object=cc.object};
+                            assert(!nvg_guest_root_free(oc,&ef3)&&!ef3.status);
+                        }
                         engine_allocs=ea;engine_frees=ef;   /* the counts below are the bound channel's */
                     }
                 }
@@ -3287,7 +3295,7 @@ int main(void){
                     for(unsigned j=0;j<sizeof(classes)/sizeof(classes[0]);j++){
                         struct nvg_rm_alloc64 eng={.root=oroot.object,.parent=channel_a.object,.object=0xfade1300+j,.cls=classes[j]};
                         uint32_t gr_params[4]={2,0,16,0};if(classes[j]==NVG_RM_3D)eng.params=(uintptr_t)gr_params;
-                        uint32_t bsp_params[3]={NVG_BSP_PARAMS_BYTES,0,8};if(NVG_RM_VIDEO_CLASS(classes[j])){bsp_params[2]=8;eng.params=(uintptr_t)bsp_params;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&eng)==-1&&*e==95);bsp_params[2]=0;}   /* NVDEC: instance 8 does not exist */
+                        uint32_t bsp_params[3]={NVG_BSP_PARAMS_BYTES,0,8};if(NVG_RM_VIDEO_CLASS(classes[j])){bsp_params[2]=8;eng.params=(uintptr_t)bsp_params;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&eng)&&eng.status==0x22);eng.status=0;bsp_params[2]=0;}   /* instance 8 does not exist: RM says so */
                         uint32_t display_params[3]={32,0,0};if(classes[j]==0x9072u){eng.params=(uintptr_t)display_params;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&eng)==-1&&*e==95);display_params[0]=1;}
                         assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&eng)&&!eng.status);
                         if(classes[j]==NVG_RM_3D)assert(gr_params[3]==0x12);
@@ -3495,9 +3503,12 @@ int main(void){
         map_starts=s0;map_cpu_ends=c0;map_rm_ends=r0;   /* the later fixtures count from here */
         struct nvg_rm_free sfree={.root=oroot.object,.parent=oda.object,.object=0x5c0e};
         assert(!nvg_guest_root_free(oc,&sfree)&&!sfree.status);
-        {   /* the 2 MiB cached sysmem (cuc3): MAP_FIXED|RESERVE_ON_UNMAP|MAPPING_DIRECT, RM gets MAPPING_DIRECT alone */
-            memset(&sp3,0,sizeof sp3);sp3.owner=oroot.object;sp3.flags=0xc001;sp3.attr=0x3a000000u;sp3.attr2=4;sp3.size=0x200000;
-            sa64.object=0x5c10;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&sa64)&&!sa64.status);
+        /* the 2 MiB cached sysmem (cuc3): MAP_FIXED|RESERVE_ON_UNMAP|MAPPING_DIRECT, RM gets MAPPING_DIRECT alone. The first
+         * words are the RTX 5050's; the others (4 KiB or big pages, aligned) stand for what another card may be asked */
+        const uint32_t words[][3]={{0x3a000000u,4,0},{0x3a800000u,4,0},{0xbb000000u,8,65536}};
+        for(unsigned w=0;w<3;w++){
+            memset(&sp3,0,sizeof sp3);sp3.owner=oroot.object;sp3.flags=0xc001;sp3.attr=words[w][0];sp3.attr2=words[w][1];sp3.alignment=words[w][2];sp3.size=0x200000;
+            sa64.object=0x5c10;sa64.status=0;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&sa64)&&!sa64.status);
             int cf=nvg_guest_open("/dev/nvidiactl",2,0);assert(cf>=3);
             struct nvg_linux_map_mem cm={.root=oroot.object,.device=oda.object,.memory=0x5c10,.length=0x200000,.flags=0x8000,.fd=cf};
             assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&cm)==-1&&*e==95&&map_starts==s0);   /* MAP_FIXED only */
@@ -3513,7 +3524,7 @@ int main(void){
             assert(!nvg_guest_root_free(oc,&cfree)&&!cfree.status);
         }
         {   /* the notifier page, mapped by MAP_FIXED with the Device too */
-            memset(&sp3,0,sizeof sp3);sp3.owner=oda.object;sp3.type=13;sp3.flags=0xc001;sp3.attr=0x3a000000u;sp3.size=0x1000;
+            memset(&sp3,0,sizeof sp3);sp3.owner=oda.object;sp3.type=13;sp3.flags=0xc001;sp3.attr=0x3a800000u;sp3.attr2=4;sp3.size=0x1000;   /* the 5050 asks 0x3a000000, 0 */
             sa64.object=0x5c0f;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&sa64)&&!sa64.status);
             const unsigned n0=map_starts,nc=map_cpu_ends,nr=map_rm_ends;
             int nf=nvg_guest_open("/dev/nvidiactl",2,0);assert(nf>=3);
@@ -3541,7 +3552,7 @@ int main(void){
     }
     puts("RM_WORKER_ICD_LOCAL_MAP_FIXTURE PASS: 512KiB arena, native mapping, update and two-phase release");
     puts("RM_WORKER_ICD_HEAP_MAP_FIXTURE PASS: control sink, exact owned allocation, claim and two-phase release");
-    assert(!nvg_guest_worker_close_rm()&&devices_freed==1&&freed==1&&closes==18&&   /* 17: the four MAP_FIXED fixtures' own sink fds, +1 the R7 window */
+    assert(!nvg_guest_worker_close_rm()&&devices_freed==1&&freed==1&&closes==20&&   /* 19: the six MAP_FIXED fixtures' own sink fds, +1 the R7 window */
            regmem_frees==2&&fb_frees==1&&subres_frees==3&&map_cpu_ends==8&&map_rm_ends==8);
     puts("RM_WORKER_RUSD_MAPPING_FIXTURE PASS: exact read-only RUSD bytes, rounded guest page, separate control sink and terminal release");
     puts("RM_WORKER_DUAL_USERMODE_FIXTURE PASS: concurrent BAR1 and BAR0 USERMODE objects, recycled guest fd, distinct addresses, cross-address refusal and terminal release");

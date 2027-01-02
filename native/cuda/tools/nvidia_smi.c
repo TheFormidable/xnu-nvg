@@ -4,6 +4,7 @@
  * -q, dmon and --version. It only reads: what changes the card is refused. A value the driver does not give is [N/A]. */
 #define _DEFAULT_SOURCE
 #define _DARWIN_C_SOURCE
+#include <dlfcn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -386,6 +387,7 @@ static int help(void)
            "    -i, --id=                     only these cards: number, UUID or PCI bus id\n"
            "    -l, --loop=SECONDS, -lms, --loop-ms=MILLISECONDS   again and again\n"
            "    -f, --filename=               write to a file\n"
+           "    --cuda-check                  does CUDA start? each step, and PASS or FAIL (only in this nvidia-smi)\n"
            "    --version, -h, --help\n");
     return 0;
 }
@@ -408,6 +410,35 @@ static int choose(const char *ids)   /* which cards, in the order asked */
     if (!ncards) { printf("No devices were found\n"); return NOT_FOUND; }
     return 0;
 }
+/* --cuda-check, this one's own: does CUDA start on this card? What every program does first (cuInit, the card, its context)
+ * and memory written by the card and read back, each step with CUDA's own error. One line for each and PASS or FAIL at the end:
+ * xnvg informe keeps it. CUDA is opened here and not linked: nvidia-smi answers without it. */
+#ifndef CUDA_LIBRARY
+#define CUDA_LIBRARY "/usr/local/cuda/lib/libcuda.1.dylib"
+#endif
+static int cuda_check(void)
+{
+    void *h = dlopen(CUDA_LIBRARY, RTLD_NOW | RTLD_LOCAL), *ctx = NULL; int e = 0, cards = 0, dev = 0, major = 0, minor = 0; unsigned got[2] = { 0, 0 }; unsigned long long m = 0;
+    setvbuf(stdout, NULL, _IOLBF, 0);   /* a step that never comes back is the one after the last line */
+    if (!h) return printf("CUDA_CHECK FAIL the library does not open: %s\n", dlerror()), 1;
+#define STEP(name, type, ...) do { int (*f) type; *(void **)&f = dlsym(h, #name); e = f ? f(__VA_ARGS__) : -1; \
+        printf("CUDA_CHECK %s %d\n", #name, e); if (e) return printf("CUDA_CHECK FAIL %s, CUDA error %d\n", #name, e), 1; } while (0)
+    STEP(cuInit, (unsigned), 0);
+    STEP(cuDeviceGetCount, (int *), &cards);
+    if (!cards) return printf("CUDA_CHECK FAIL no card\n"), 1;
+    STEP(cuDeviceGet, (int *, int), &dev, 0);
+    STEP(cuDeviceGetAttribute, (int *, int, int), &major, 75, dev); STEP(cuDeviceGetAttribute, (int *, int, int), &minor, 76, dev);   /* the compute capability */
+    STEP(cuDevicePrimaryCtxRetain, (void **, int), &ctx, dev);
+    STEP(cuCtxPushCurrent_v2, (void *), ctx);
+    STEP(cuMemAlloc_v2, (unsigned long long *, size_t), &m, 1 << 20);
+    STEP(cuMemsetD32_v2, (unsigned long long, unsigned, size_t), m, 0x600dcafeu, 1 << 18);
+    STEP(cuMemcpyDtoH_v2, (void *, unsigned long long, size_t), got, m + (1 << 20) - sizeof got, sizeof got);
+    STEP(cuMemFree_v2, (unsigned long long), m);
+    STEP(cuDevicePrimaryCtxRelease_v2, (int), dev);
+#undef STEP
+    if (got[0] != 0x600dcafeu || got[1] != got[0]) return printf("CUDA_CHECK FAIL the memory reads back 0x%x\n", got[0]), 1;
+    return printf("CUDA_CHECK PASS %d card(s), sm_%d%d\n", cards, major, minor), 0;
+}
 int main(int argc, char **argv)
 {
     static const char *const changes[] = { "-pm", "--persistence-mode", "-e", "--ecc-config", "-p", "--reset-ecc-errors", "-c", "--compute-mode", "-pl", "--power-limit", "-lgc", "--lock-gpu-clocks", "-rgc",
@@ -422,6 +453,7 @@ int main(int argc, char **argv)
 #define VALUE() do { if (!v) v = i + 1 < argc ? argv[++i] : NULL; if (!v || !*v) return printf("Option \"%s\" is missing its value.\n", a), USAGE; } while (0)
         for (const char *const *c = changes; *c && !(what == DMON && IS("-c")); c++) if (IS(*c)) return printf("%s: this nvidia-smi only reads, it does not change the card.\n", *c), NO_PERMISSION;
         if (IS("-h") || IS("--help")) return help();
+        if (IS("--cuda-check")) return cuda_check();
         if (IS("--help-query-gpu")) return fields(gpu_fields, "gpu");
         if (IS("--help-query-compute-apps")) return fields(app_fields, "compute-apps");
         if (IS("-L") || IS("--list-gpus")) what = LIST;
