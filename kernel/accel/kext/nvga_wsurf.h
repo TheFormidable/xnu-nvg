@@ -48,6 +48,10 @@ struct nvga_wsurf_stat {
     volatile uint64_t blit_unbound, blit_no_core, blit_unlocked, blit_busy, blit_access, blit_format, blit_geometry;
     volatile uint64_t blit_failed;
     volatile uint32_t blit_last_access, blit_last_rm;
+    // set_id_mode (slot 321, the family's answer kept): the mode bits WindowServer asked for (last, all of them OR'd),
+    // and those the family refused, with its status (0xe00002c2: bad bits, any of 0xff8073c0 on 26C60)
+    volatile uint64_t idmode_calls, idmode_failed;
+    volatile uint32_t idmode_last, idmode_or, idmode_failed_last, idmode_failed_status;
 };
 
 // The legacy swap's consumer: present(ctx, surface, a, b) shows the content of the swap (a and b as the family passes

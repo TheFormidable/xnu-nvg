@@ -73,6 +73,8 @@ void ev_hold_armed(NVGAccelerator *a, uint32_t id, uint32_t plane, NVGAResource 
 void ev_stop(NVGAccelerator *a);
 // from the publisher timer: "nvga-events" (takes only the event lock)
 void ev_publish(NVGAccelerator *a);
+// nvga_cache.cpp, from the publisher timer: "nvga-aperture" (0.6.47), on change
+void cache_publish(NVGAccelerator *a);
 
 // nvga_present.cpp (A5, 2508c38b:docs/historico/diseno/NVGA-A5-pantalla.md): IOSurfaces on screen through NVGFramebuffer's flips
 // From a4_open, under the family's lock, after nvga_rm_backend and before nvga_init: be then goes through NVGA's display
@@ -184,6 +186,7 @@ public:
     NVGA_COUNTED_EXTERNAL_METHOD
     NVGA_IOFAM_PURE_IOAccelLegacySurface
     NVGA_IOFAM_FORWARD_IOAccelLegacySurface
+    nvga_ret_t set_id_mode(unsigned int, unsigned int) override;   // slot 321: recorded, the family's answer (nvga_wsurf.cpp)
 };
 
 class NVGA2DContext final : public IOAccel2DContext2 {

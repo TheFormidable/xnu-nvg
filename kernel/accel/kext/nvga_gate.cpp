@@ -305,7 +305,8 @@ static uint64_t nvga_wsurf_sum(const struct nvga_wsurf_stat *w)
 {
     return w->swap + w->blit_copy + w->blit_fill + w->copy_from + w->copy_to + w->shape + w->dirty_bits + w->slot327 +
            w->slot333 + w->blit_done_rects + w->blit_clipped + w->blit_empty + w->blit_unbound + w->blit_no_core +
-           w->blit_unlocked + w->blit_busy + w->blit_access + w->blit_format + w->blit_geometry + w->blit_failed;
+           w->blit_unlocked + w->blit_busy + w->blit_access + w->blit_format + w->blit_geometry + w->blit_failed +
+           w->idmode_calls;
 }
 
 static void nvga_publish_wsurf(NVGAccelerator *a, const struct nvga_wsurf_stat *w)
@@ -328,6 +329,10 @@ static void nvga_publish_wsurf(NVGAccelerator *a, const struct nvga_wsurf_stat *
         { "blit-unlocked", w->blit_unlocked }, { "blit-busy", w->blit_busy }, { "blit-access", w->blit_access },
         { "blit-format", w->blit_format }, { "blit-geometry", w->blit_geometry }, { "blit-failed", w->blit_failed },
         { "blit-last-access", w->blit_last_access }, { "blit-last-rm", w->blit_last_rm },
+        // set_id_mode (slot 321): what WindowServer asked for and what the family refused
+        { "idmode-calls", w->idmode_calls }, { "idmode-last", w->idmode_last }, { "idmode-or", w->idmode_or },
+        { "idmode-failed", w->idmode_failed }, { "idmode-failed-last", w->idmode_failed_last },
+        { "idmode-failed-status", w->idmode_failed_status },
     };
     for (auto &e : n)
         if (OSNumber *o = OSNumber::withNumber(e.v, 64)) {
@@ -391,6 +396,7 @@ static void nvga_publish(OSObject *owner, IOTimerEventSource *timer)
         g_wsurf_published = ws;
     }
     nvgak::ev_publish(a);   // P5: "nvga-events"
+    nvgak::cache_publish(a);   // 0.6.47: "nvga-aperture"
     nvgak::a4_reap_detached(a);
     {   // A7: "nvga-lock-waits" = acquisitions, contended, total ms, longest ms, over 100 ms
         const struct nvgak::fam_wait_stats *fw = nvgak::fam_wait();

@@ -149,6 +149,56 @@ void nvgak::cache_words(NVGAccelerator *a, NVGAResource *res)
 
 static volatile uint32_t g_refusal;   // allocPhysical's last refusal, for cache_refusal
 
+// "nvga-aperture" (K1 macOS 27, 2-ene: 29 video memory wires refused, 13 apertures refused, 15 CPU locks with no memory):
+// what the CPU aperture gave and refused, and which resources NVGA gave no video memory. A type is the family's byte at
+// +0x14 (0xc0: an IOSurface device cache), +1 so that 0 means none seen. kind of the last refused aperture: 1 video
+// memory of NVGA's that is not a framebuffer front buffer (page-off, D-A12), 2 a framebuffer resource without its
+// front buffer, 3 system memory without a descriptor that holds it, 4 any other memory.
+static struct {
+    volatile uint64_t sys, sys_removed, fb, refused, vid_refused, changes;
+    volatile uint32_t refused_type1, refused_kind, vid_refused_type1;
+    volatile uint64_t refused_bytes, vid_refused_bytes;
+} g_ap;
+
+static inline void ap_bump(volatile uint64_t *c)
+{
+    __atomic_fetch_add(c, 1, __ATOMIC_RELAXED);
+    __atomic_fetch_add(&g_ap.changes, 1, __ATOMIC_RELAXED);
+}
+
+void nvgak::cache_publish(NVGAccelerator *a)
+{
+    static uint64_t shown = ~0ull;
+    const uint64_t now = __atomic_load_n(&g_ap.changes, __ATOMIC_RELAXED);
+    if (!a || now == shown)
+        return;
+    OSDictionary *d = OSDictionary::withCapacity(12);
+    if (!d)
+        return;
+    const struct { const char *k; uint64_t v; } n[] = {
+        { "system-memory", g_ap.sys }, { "system-memory-removed", g_ap.sys_removed }, { "front-buffer", g_ap.fb },
+        { "refused", g_ap.refused }, { "refused-kind", g_ap.refused_kind }, { "refused-bytes", g_ap.refused_bytes },
+        { "vid-refused", g_ap.vid_refused }, { "vid-refused-bytes", g_ap.vid_refused_bytes },
+    };
+    for (const auto &e : n)
+        if (OSNumber *o = OSNumber::withNumber(e.v, 64)) {
+            d->setObject(e.k, o);
+            o->release();
+        }
+    const struct { const char *k; uint32_t v1; } t[] = {
+        { "refused-type", g_ap.refused_type1 }, { "vid-refused-type", g_ap.vid_refused_type1 },
+    };
+    for (const auto &e : t)
+        if (e.v1)
+            if (OSNumber *o = OSNumber::withNumber((uint64_t) (e.v1 - 1u), 32)) {
+                d->setObject(e.k, o);
+                o->release();
+            }
+    a->setProperty("nvga-aperture", d);
+    d->release();
+    shown = now;
+}
+
 uint32_t nvgak::cache_refusal()
 {
     const uint32_t st = __atomic_load_n(&g_refusal, __ATOMIC_RELAXED);
@@ -251,6 +301,8 @@ void nvgak::cache_current(OSObject *cache, OSObject *surf)
 
 void NVGAResource::free()   // slot 18
 {
+    if (OSObject *md = (OSObject *) __atomic_exchange_n(&nv.sys_aperture, (void *) nullptr, __ATOMIC_ACQ_REL))
+        md->release();   // added and never removed (the family removes it in unlock_vidmem)
     if (nv.id) {
         NVGA_SLOT("NVGAResource::free (bound plane dropped)");
         NVGAccelerator *a = nvgak::accelerator();
@@ -557,7 +609,8 @@ nvga_ret_t NVGAResource::calculateIOSurfaceDeviceCacheVRAMBytes(unsigned long lo
 //    range NVGFramebuffer gives any CPU drawer (getApertureRange), so the desktop is drawn where it is shown, as with
 //    no accelerator. Refusing it left the lock with no memory at all, and WindowServer wrote to address 0 (K1 macOS 27
 //    2-ene: 17 restarts, "after pageoff, sys memory data still invalid").
-//  - Any other resource is refused by design: a CPU reader gets an IOSurface plane through system memory, paged off by
+//  - A resource whose memory is system memory (the family's fallback, see sys_descriptor) gets that memory itself.
+//  - Video memory of NVGA's is refused by design: a CPU reader gets an IOSurface plane through system memory, paged off by
 //    the copy engine (D-A12: CPU reads through BAR1 ran at 9 MiB/s on the card, and BAR1 is 64 MiB in K1, too little to
 //    keep planes mapped). The refusal is the family's own fallback: lockForCPUAccess goes on to pageoffIfNeeded when
 //    lock_vidmem gives nothing, which reaches NVGA's page-off; pageoffWithCPU and pageonWithCPU (the other callers) run
@@ -569,17 +622,63 @@ static NVGAVidMemory *fb_memory(IOAccelResource2 *res)
     return vm && vm->nv.fbres && vm->nv.fb ? vm : nullptr;
 }
 
+// 0.6.47 (K1 macOS 27, 2-ene: WindowServer with IOPresentment off). A resource NVGA gives no video memory (allocPhysical
+// below: a legacy surface's buffer, a data buffer) is moved by the family to system memory when its wire fails
+// (IOAccelResource2::prepare, "trying to fall back to system memory"; fallback() puts the IOAccelSysMemory in +0x88). A
+// CPU lock of it then calls lock_vidmem, which asks this slot for an aperture onto +0x88; refusing it left the lock on
+// the family's own page-off, which has nothing to copy from, and WindowServer wrote to address 0 ("after pageoff, sys
+// memory data still invalid or non-linear", 15 times). The aperture of system memory is that memory: the descriptor the
+// family made it from (IOAccelSysMemory +0xd0, withMemoryDescriptor, KDK 25G342 and 26C60), when it holds what
+// lock_vidmem maps (+0xc8). Video memory of NVGA's stays on page-off (D-A12).
+#define SYSMEM_DESC 0xd0
+static IOMemoryDescriptor *sys_descriptor(IOAccelResource2 *res, uint32_t *kind)
+{
+    OSObject *m = *(OSObject *volatile *) at(res, RES_MEMORY);
+    IOAccelSysMemory *sm = OSDynamicCast(IOAccelSysMemory, m);
+    if (!sm) {
+        *kind = OSDynamicCast(NVGAVidMemory, m) ? (OSDynamicCast(NVGAVidMemory, m)->nv.fbres ? 2u : 1u) : 4u;
+        return nullptr;
+    }
+    IOMemoryDescriptor *md = OSDynamicCast(IOMemoryDescriptor, *(OSObject *volatile *) at(sm, SYSMEM_DESC));
+    const uint64_t bytes = *(const volatile uint64_t *) at(res, 0xc8);   // what lock_vidmem maps
+    if (!md || !bytes || md->getLength() < bytes) {
+        *kind = 3;
+        return nullptr;
+    }
+    return md;
+}
+
+static void ap_refused(IOAccelResource2 *res, uint32_t kind)
+{
+    __atomic_store_n(&g_ap.refused_type1, (uint32_t) *at(res, RES_TYPE) + 1u, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_ap.refused_kind, kind, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_ap.refused_bytes, *(const volatile uint64_t *) at(res, 0xc8), __ATOMIC_RELAXED);
+    ap_bump(&g_ap.refused);
+}
+
 nvga_ret_t NVGAResource::addToAperture()   // slot 63
 {
     NVGAVidMemory *vm = fb_memory(this);
     if (!vm) {
-        NVGA_SLOT("NVGAResource::addToAperture refused (CPU access by page-off, D-A12)");
-        return 0;
+        uint32_t kind = 0;
+        IOMemoryDescriptor *md = sys_descriptor(this, &kind);
+        if (!md) {
+            ap_refused(this, kind);
+            NVGA_SLOT("NVGAResource::addToAperture refused (CPU access by page-off, D-A12)");
+            return 0;
+        }
+        md->retain();
+        if (OSObject *old = (OSObject *) __atomic_exchange_n(&nv.sys_aperture, (void *) md, __ATOMIC_ACQ_REL))
+            old->release();
+        ap_bump(&g_ap.sys);
+        NVGA_SLOT("NVGAResource::addToAperture (system memory)");
+        return 1;
     }
     IOFramebuffer *fb = OSDynamicCast(IOFramebuffer, (OSObject *) vm->nv.fb);
     IODeviceMemory *ap = fb ? fb->getApertureRange(kIOFBSystemAperture) : nullptr;   // retained by getApertureRange
     const uint64_t bytes = *(const volatile uint64_t *) at(this, 0xc8);   // what lock_vidmem maps
     if (!ap || ap->getLength() < bytes) {
+        ap_refused(this, 2);
         NVGA_NOT_YET("NVGAResource::addToAperture refused (framebuffer without a front buffer that holds it)");
         if (ap)
             ap->release();
@@ -587,6 +686,7 @@ nvga_ret_t NVGAResource::addToAperture()   // slot 63
     }
     if (IODeviceMemory *old = (IODeviceMemory *) __atomic_exchange_n(&vm->nv.aperture, (void *) ap, __ATOMIC_ACQ_REL))
         old->release();   // a lock that found no mapping after an unlock that did not remove (never seen): the newest wins
+    ap_bump(&g_ap.fb);
     NVGA_SLOT("NVGAResource::addToAperture (framebuffer front buffer)");
     return 1;
 }
@@ -596,10 +696,17 @@ nvga_ret_t NVGAResource::removeFromAperture()   // slot 64
     NVGAVidMemory *vm = fb_memory(this);
     IODeviceMemory *ap = vm ? (IODeviceMemory *) __atomic_exchange_n(&vm->nv.aperture, (void *) nullptr, __ATOMIC_ACQ_REL)
                             : nullptr;
+    OSObject *md = (OSObject *) __atomic_exchange_n(&nv.sys_aperture, (void *) nullptr, __ATOMIC_ACQ_REL);
     if (ap)
         ap->release();   // the family's mapping is gone (unlock_vidmem), or it never made one
+    if (md) {
+        md->release();
+        ap_bump(&g_ap.sys_removed);
+    }
     if (ap)
         NVGA_SLOT("NVGAResource::removeFromAperture (framebuffer front buffer)");
+    else if (md)
+        NVGA_SLOT("NVGAResource::removeFromAperture (system memory)");
     else
         NVGA_SLOT("NVGAResource::removeFromAperture");
     return 0;
@@ -609,13 +716,16 @@ nvga_ret_t NVGAResource::getApertureMemoryDescriptor(unsigned long long *offset)
 {
     NVGAVidMemory *vm = fb_memory(this);
     void *ap = vm ? __atomic_load_n(&vm->nv.aperture, __ATOMIC_ACQUIRE) : nullptr;
+    void *md = ap ? nullptr : __atomic_load_n(&nv.sys_aperture, __ATOMIC_ACQUIRE);
     if (ap)
         NVGA_SLOT("NVGAResource::getApertureMemoryDescriptor (framebuffer front buffer)");
+    else if (md)
+        NVGA_SLOT("NVGAResource::getApertureMemoryDescriptor (system memory)");
     else
         NVGA_SLOT("NVGAResource::getApertureMemoryDescriptor refused (no aperture)");
     if (offset)
         *offset = 0;
-    return (nvga_ret_t) (uintptr_t) ap;   // not retained for the caller: lock_vidmem maps it and keeps no reference
+    return (nvga_ret_t) (uintptr_t) (ap ? ap : md);   // not retained for the caller: lock_vidmem maps it and keeps no reference
 }
 
 // P6, §11: a GPU address of the video memory, for the family's GPU page tables (IOAccelMemory::
@@ -726,7 +836,13 @@ nvga_ret_t NVGAVidMemory::allocPhysical()   // slot 61
         // P6, §11: video memory for any other resource of the family (new_resource, data buffers) is refused by
         // design: nothing NVGA runs reads it (the family's channels and page tables carry no GPU work, A3m §4; Metal's
         // memory is NVGMetal's, through the RM). createVidMemory then fails and allocMemory logs it.
-        NVGA_SLOT("NVGAVidMemory::allocPhysical refused (not an IOSurface plane: no family GPU work, A3m §4)");
+        // ASCII only: a slot name with other bytes shows in ioreg with no name (K1 macOS 27, 2-ene)
+        NVGA_SLOT("NVGAVidMemory::allocPhysical refused (not an IOSurface plane: no family GPU work, A3m s4)");
+        if (res) {
+            __atomic_store_n(&g_ap.vid_refused_type1, (uint32_t) *at(res, RES_TYPE) + 1u, __ATOMIC_RELAXED);
+            __atomic_store_n(&g_ap.vid_refused_bytes, *(const volatile uint64_t *) at(res, 0xc8), __ATOMIC_RELAXED);
+        }
+        ap_bump(&g_ap.vid_refused);
         return 0;
     }
     NVGAccelerator *a = nvgak::accelerator();

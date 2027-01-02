@@ -266,14 +266,32 @@ nvga_ret_t NVGASurface::shapeSurface(unsigned int mask, unsigned short w, unsign
     }
 #endif
     if (shaped)
-        NVGA_SLOT("NVGASurface::shapeSurface (spec 08 §10)");
+        NVGA_SLOT("NVGASurface::shapeSurface (spec 08 s10)");   // ASCII: ioreg shows no name otherwise
     return 0;
+}
+
+// 0.6.47 (K1 macOS 27, 2-ene: "IOAccelLegacySurface::set_id_mode: Surface mode contains bad bits" 54 times, four for
+// each WindowServer). The family's own slot decides, unchanged: it refuses any mode with a bit of 0xff8073c0 (KDK
+// 26C60, 0x13fbb) with kIOReturnBadArgument. What WindowServer asked for is recorded, to learn which bits those are;
+// the answer is the family's.
+nvga_ret_t NVGASurface::set_id_mode(unsigned int id, unsigned int mode)   // slot 321
+{
+    bump(&g_wsurf.idmode_calls);
+    put32(&g_wsurf.idmode_last, mode);
+    __atomic_fetch_or(&g_wsurf.idmode_or, mode, __ATOMIC_RELAXED);
+    const nvga_ret_t r = IOAccelLegacySurface::set_id_mode(id, mode);
+    if ((uint32_t) r) {
+        bump(&g_wsurf.idmode_failed);
+        put32(&g_wsurf.idmode_failed_last, mode);
+        put32(&g_wsurf.idmode_failed_status, (uint32_t) r);
+    }
+    return r;
 }
 
 nvga_ret_t NVGASurface::getDirtyBufferBitsFromPrivateModeBits(unsigned long long)   // slot 307
 {
     // spec 08 §10: no buffer is dirtied by a private mode change beyond what update_shape already takes (0x1190)
-    NVGA_SLOT("NVGASurface::getDirtyBufferBitsFromPrivateModeBits (0, spec 08 §10)");
+    NVGA_SLOT("NVGASurface::getDirtyBufferBitsFromPrivateModeBits (0, spec 08 s10)");
     bump(&g_wsurf.dirty_bits);
     return 0;
 }

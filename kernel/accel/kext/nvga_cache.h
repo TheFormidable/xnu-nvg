@@ -22,6 +22,8 @@ struct nvga_cache_res {
     uint64_t seen;                  // the IOSurface's CPU counters when NVGA last made its video memory current
     uint32_t seen_valid;
     uint16_t bit;                   // the bit of the family's validity words for this plane (nvga_po_valid_bit)
+    void *sys_aperture;             // IOMemoryDescriptor * (retained) of the resource's system memory while added to
+                                    // the aperture (addToAperture): what a CPU lock maps when the family fell back
 };
 
 // NVGA's IOAccelVidMemory: the resource it was made for (slot 60) and what allocPhysical backed it with.
