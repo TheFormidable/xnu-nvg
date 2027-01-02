@@ -306,7 +306,7 @@ static uint64_t nvga_wsurf_sum(const struct nvga_wsurf_stat *w)
     return w->swap + w->blit_copy + w->blit_fill + w->copy_from + w->copy_to + w->shape + w->dirty_bits + w->slot327 +
            w->slot333 + w->blit_done_rects + w->blit_clipped + w->blit_empty + w->blit_unbound + w->blit_no_core +
            w->blit_unlocked + w->blit_busy + w->blit_access + w->blit_format + w->blit_geometry + w->blit_failed +
-           w->idmode_calls;
+           w->idmode_calls + w->front_copies + w->front_refused;
 }
 
 static void nvga_publish_wsurf(NVGAccelerator *a, const struct nvga_wsurf_stat *w)
@@ -332,7 +332,11 @@ static void nvga_publish_wsurf(NVGAccelerator *a, const struct nvga_wsurf_stat *
         // set_id_mode (slot 321): what WindowServer asked for and what the family refused
         { "idmode-calls", w->idmode_calls }, { "idmode-last", w->idmode_last }, { "idmode-or", w->idmode_or },
         { "idmode-failed", w->idmode_failed }, { "idmode-failed-last", w->idmode_failed_last },
-        { "idmode-failed-status", w->idmode_failed_status },
+        { "idmode-failed-status", w->idmode_failed_status }, { "idmode-retried", w->idmode_retried },
+        // 0.6.48: legacy swaps copied to the framebuffer's front buffer (macOS 27 without IOPresentment)
+        { "front-copies", w->front_copies }, { "front-bytes", w->front_bytes }, { "front-refused", w->front_refused },
+        { "front-why", w->front_why }, { "front-us-last", w->front_us_last }, { "front-us-max", w->front_us_max },
+        { "front-geom", w->front_geom },
     };
     for (auto &e : n)
         if (OSNumber *o = OSNumber::withNumber(e.v, 64)) {

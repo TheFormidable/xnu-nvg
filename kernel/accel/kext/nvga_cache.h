@@ -9,6 +9,9 @@
 class OSObject;
 class NVGAccelerator;
 class NVGAResource;
+class IOAccelResource2;
+class IOMemoryDescriptor;
+class IODeviceMemory;
 
 // An IOSurface device cache resource of NVGA (type 0xc0): the plane of the core it stands for.
 struct nvga_cache_res {
@@ -97,4 +100,9 @@ void owner_pin();
 void owner_unpin();
 // Whether the calling thread holds the family's lock (P7: the legacy blits run only inside the family's own hold).
 bool owner_held();
+// 0.6.48 (macOS 27 without IOPresentment): under the family's lock. The system memory of a resource the family moved
+// there (the descriptor addToAperture hands out; not retained: it lives as long as the resource's memory), or NULL.
+IOMemoryDescriptor *cache_sys_memory(IOAccelResource2 *res);
+// The front buffer of a display pipe's framebuffer resource (its IOFramebuffer's system aperture), retained, or NULL.
+IODeviceMemory *cache_front_buffer(IOAccelResource2 *res);
 }

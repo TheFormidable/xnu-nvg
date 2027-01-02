@@ -12,6 +12,10 @@
 #include "nvga_fam_geom.h"
 #if !NVGA_HOST_STUBS
 #include "nvga_cache.h"
+#include <IOKit/IOBufferMemoryDescriptor.h>
+#include <IOKit/IODeviceMemory.h>
+#include <IOKit/IOMemoryDescriptor.h>
+#include <kern/clock.h>
 extern "C" {
 #include "nvga_abi.h"
 #include "nvga_core.h"
@@ -190,7 +194,108 @@ static void ws_blit(bool fill, IOAccelResource2 *src_r, IOAccelResource2 *dst_r,
         nvgak::cache_words(a, s.res);
     nvgak::owner_unpin();
 }
+
+// ---- 0.6.48 (macOS 27 without IOPresentment, K1 2-ene): a legacy swap to the screen ----
+// IOAccelLegacySurface::submit_swap (KDK 26C60, 0x15a55) ends a swap on an active framebuffer with
+// submitSwapCopy(event, getFramebufferResource(fb, 0), the surface's buffer at +0x11c8): the vendor copies the buffer
+// into the framebuffer. The framebuffer resource is the display pipe's (NVGADisplayPipe::initFramebufferResource), whose
+// memory stands for the IOFramebuffer's front buffer, the one the display scans while nothing of NVGA is flipped. The
+// buffer is a legacy surface's, in the system memory the family fell back to (NVGA gives it no video memory), which
+// WindowServer's software compositor draws by CPU lock (addToAperture, 0.6.47). So the copy is the CPU's, rows from
+// that memory to the front buffer's BAR1 range, as any CPU drawer of the framebuffer does (the family's own
+// copyFromBufferWithCPU does the same for its reads). Both sizes are the family's (26C60): a buffer's width +0xb0 and
+// height +0xb2 (u16), pitch +0xb8 and bytes +0xc8 (initSurfaceBuffer), bytes a pixel +0xad; the framebuffer resource's
+// the same, with bytes a pixel at +0xd8 (IOAccelDisplayPipe::init_framebuffer_resource, from getPixelInformation).
+// Only 4 bytes a pixel on both sides is copied; anything else is refused and counted (nvga-wsurf front-*).
+#define RES_W 0xb0
+#define RES_H 0xb2
+#define RES_PITCH 0xb8
+#define RES_BYTES 0xc8
+#define RES_BUF_BPP 0xad
+#define RES_FB_BPP 0xd8
+static inline uint16_t rd16(const void *o, unsigned off) { return *(const volatile uint16_t *) ((const uint8_t *) o + off); }
+static inline uint64_t rd64(const void *o, unsigned off) { return *(const volatile uint64_t *) ((const uint8_t *) o + off); }
+
+static bool front_refuse(uint32_t why)
+{
+    bump(&g_wsurf.front_refused);
+    put32(&g_wsurf.front_why, why);
+    return false;
+}
+
+// The front buffer's kernel mapping, kept from one swap to the next (the family's lock serialises every caller) and
+// made again when the framebuffer hands out another range (a mode change).
+static IOMemoryMap *g_front_map;
+static uint64_t g_front_pa, g_front_len;
+
+static volatile uint8_t *front_va(IODeviceMemory *ap)
+{
+    const uint64_t pa = ap->getPhysicalAddress(), len = ap->getLength();
+    if (!g_front_map || pa != g_front_pa || len != g_front_len) {
+        if (g_front_map)
+            g_front_map->release();
+        g_front_map = ap->createMappingInTask(kernel_task, 0, kIOMapAnywhere | kIOMapWriteCombineCache);
+        g_front_pa = g_front_map ? pa : 0, g_front_len = g_front_map ? len : 0;
+    }
+    return g_front_map ? (volatile uint8_t *) g_front_map->getVirtualAddress() : nullptr;
+}
+
+static bool ws_front_copy(IOAccelResource2 *fbr, IOAccelResource2 *buf)
+{
+    if (!fbr || !buf)
+        return front_refuse(1);
+    IODeviceMemory *ap = nvgak::cache_front_buffer(fbr);
+    if (!ap)
+        return front_refuse(1);
+    IOMemoryDescriptor *md = nvgak::cache_sys_memory(buf);
+    if (!md) {
+        ap->release();
+        return front_refuse(2);
+    }
+    if (*((const uint8_t *) buf + RES_BUF_BPP) != 4 || rd16(fbr, RES_FB_BPP) != 4) {
+        ap->release();
+        return front_refuse(3);
+    }
+    const uint64_t sp = rd64(buf, RES_PITCH), dp = rd64(fbr, RES_PITCH);
+    const uint32_t w = rd16(buf, RES_W) < rd16(fbr, RES_W) ? rd16(buf, RES_W) : rd16(fbr, RES_W);
+    const uint32_t h = rd16(buf, RES_H) < rd16(fbr, RES_H) ? rd16(buf, RES_H) : rd16(fbr, RES_H);
+    const uint64_t row = (uint64_t) w * 4;
+    if (!w || !h || row > sp || row > dp || sp * (h - 1) + row > rd64(buf, RES_BYTES) ||
+        sp * (h - 1) + row > md->getLength() || dp * (h - 1) + row > ap->getLength()) {
+        ap->release();
+        return front_refuse(4);
+    }
+    const uint64_t t0 = mach_absolute_time();
+    volatile uint8_t *dst = front_va(ap);
+    ap->release();
+    IOMemoryMap *sm = nullptr;
+    const uint8_t *src = nullptr;
+    if (IOBufferMemoryDescriptor *b = OSDynamicCast(IOBufferMemoryDescriptor, md))
+        src = (const uint8_t *) b->getBytesNoCopy();
+    if (!src && (sm = md->createMappingInTask(kernel_task, 0, kIOMapAnywhere | kIOMapReadOnly)))
+        src = (const uint8_t *) sm->getVirtualAddress();
+    if (!dst || !src) {
+        if (sm)
+            sm->release();
+        return front_refuse(5);
+    }
+    for (uint32_t y = 0; y < h; y++)
+        memcpy((void *) (dst + dp * y), src + sp * y, (size_t) row);
+    if (sm)
+        sm->release();
+    uint64_t ns = 0;
+    absolutetime_to_nanoseconds(mach_absolute_time() - t0, &ns);
+    const uint64_t us = ns / 1000;
+    __atomic_store_n(&g_wsurf.front_us_last, us, __ATOMIC_RELAXED);
+    if (us > __atomic_load_n(&g_wsurf.front_us_max, __ATOMIC_RELAXED))
+        __atomic_store_n(&g_wsurf.front_us_max, us, __ATOMIC_RELAXED);
+    put32(&g_wsurf.front_geom, (h << 16) | (uint32_t) (row / 4 & 0xffffu));
+    bump(&g_wsurf.front_bytes, row * h);
+    bump(&g_wsurf.front_copies);
+    return true;
+}
 #else
+static bool ws_front_copy(IOAccelResource2 *, IOAccelResource2 *) { return false; }
 static void ws_blit(bool, IOAccelResource2 *, IOAccelResource2 *, const IOAccel2DBlitRectStruc *, unsigned int, uint32_t) {}
 #endif
 
@@ -222,6 +327,8 @@ nvga_ret_t NVGASurface::submitSwapCopy(IOAccelEvent*, IOAccelResource2 *a, IOAcc
         return 0;
     }
     const struct nvga_swap_sink *sink = __atomic_load_n(&g_swap_sink, __ATOMIC_ACQUIRE);
+    if ((!sink || !sink->present) && ws_front_copy(a, b))
+        return 0;   // 0.6.48: the front buffer needs no sink
     if (!sink || !sink->present) {
         static volatile int said;
         if (!__atomic_exchange_n(&said, 1, __ATOMIC_RELAXED))
@@ -229,7 +336,10 @@ nvga_ret_t NVGASurface::submitSwapCopy(IOAccelEvent*, IOAccelResource2 *a, IOAcc
         bump(&g_wsurf.swap_no_sink);
         return 0;
     }
-    bump(sink->present(sink->ctx, this, a, b) ? &g_wsurf.swap_presented : &g_wsurf.swap_refused);
+    if (sink->present(sink->ctx, this, a, b))
+        bump(&g_wsurf.swap_presented);
+    else if (!ws_front_copy(a, b))   // 0.6.48: a buffer in system memory to the framebuffer's front buffer
+        bump(&g_wsurf.swap_refused);
     return 0;
 }
 
@@ -271,15 +381,23 @@ nvga_ret_t NVGASurface::shapeSurface(unsigned int mask, unsigned short w, unsign
 }
 
 // 0.6.47 (K1 macOS 27, 2-ene: "IOAccelLegacySurface::set_id_mode: Surface mode contains bad bits" 54 times, four for
-// each WindowServer). The family's own slot decides, unchanged: it refuses any mode with a bit of 0xff8073c0 (KDK
-// 26C60, 0x13fbb) with kIOReturnBadArgument. What WindowServer asked for is recorded, to learn which bits those are;
-// the answer is the family's.
+// each WindowServer). The family's own slot decides: it refuses any mode with a bit of 0xff8073c0 (KDK 26C60, 0x14057)
+// with kIOReturnBadArgument. What WindowServer asked for is recorded, to learn which bits those are; the answer is the
+// family's, asked once more only for 0x4000 (below).
 nvga_ret_t NVGASurface::set_id_mode(unsigned int id, unsigned int mode)   // slot 321
 {
     bump(&g_wsurf.idmode_calls);
     put32(&g_wsurf.idmode_last, mode);
     __atomic_fetch_or(&g_wsurf.idmode_or, mode, __ATOMIC_RELAXED);
-    const nvga_ret_t r = IOAccelLegacySurface::set_id_mode(id, mode);
+    nvga_ret_t r = IOAccelLegacySurface::set_id_mode(id, mode);
+    // 0.6.48: the family's other surface class, IOAccelSurfaceMTL (user client type 0x20), refuses only 0xff8033c0 and
+    // clears 0x4000 before it goes on (KDK 26C60, 0xf3de and 0xf4a5); IOAccelLegacySurface refuses 0x4000 with the rest.
+    // A mode refused for that bit alone is set as the family sets it on its own surfaces: without it. Any other bad bit
+    // stays refused.
+    if ((uint32_t) r == 0xe00002c2u && (mode & 0xff8073c0u) == 0x4000u) {
+        bump(&g_wsurf.idmode_retried);
+        r = IOAccelLegacySurface::set_id_mode(id, mode & ~0x4000u);
+    }
     if ((uint32_t) r) {
         bump(&g_wsurf.idmode_failed);
         put32(&g_wsurf.idmode_failed_last, mode);

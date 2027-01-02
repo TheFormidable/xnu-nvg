@@ -648,6 +648,19 @@ static IOMemoryDescriptor *sys_descriptor(IOAccelResource2 *res, uint32_t *kind)
     return md;
 }
 
+IOMemoryDescriptor *nvgak::cache_sys_memory(IOAccelResource2 *res)
+{
+    uint32_t kind = 0;
+    return res ? sys_descriptor(res, &kind) : nullptr;
+}
+
+IODeviceMemory *nvgak::cache_front_buffer(IOAccelResource2 *res)
+{
+    NVGAVidMemory *vm = res ? fb_memory(res) : nullptr;
+    IOFramebuffer *fb = vm ? OSDynamicCast(IOFramebuffer, (OSObject *) vm->nv.fb) : nullptr;
+    return fb ? fb->getApertureRange(kIOFBSystemAperture) : nullptr;   // retained by getApertureRange
+}
+
 static void ap_refused(IOAccelResource2 *res, uint32_t kind)
 {
     __atomic_store_n(&g_ap.refused_type1, (uint32_t) *at(res, RES_TYPE) + 1u, __ATOMIC_RELAXED);
