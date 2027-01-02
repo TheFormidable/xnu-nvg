@@ -43,7 +43,22 @@ jobs:
       - name: Compilar (dependencias, kexts, Metal, GL, vídeo, Vulkan, tanda y paquete)
         env:
           VERSION: ${{ inputs.version }}
+          # with a version, the package is made below, after CUDA's tree: the lite one carries CUDA compiled (no compiler
+          # on the user's Mac), as the one made on Isaac's Mac
+          XNVG_SIN_PAQUETE: ${{ inputs.version != '' && '1' || '0' }}
         run: tools/compilar.sh "${VERSION:-${GITHUB_REF_NAME//\//-}}"
+      - name: CUDA compilada (tools/xnvg-cuda setup) y paquete lite
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          df -h / | tail -1
+          tools/xnvg-cuda setup
+          df -h / | tail -1
+          bash tools/paquete.sh "build/tanda-$VERSION" "$VERSION" 2>&1 | tee build/compilar-logs/paquete-lite.log
+          grep -q "PAQUETE AVISO sin CUDA" build/compilar-logs/paquete-lite.log && { echo "::error::el paquete salió sin CUDA compilada"; exit 1; }
+          XNVG_SIN_NVIDIA=1 bash tools/check_paquete.sh "build/paquete/xnu-nvg-$VERSION"
+          ls -la build/paquete/; cat "build/paquete/xnu-nvg-$VERSION-lite.sha256"
       - name: Segundos por módulo
         if: always()
         run: cat build/independent/build-summary.txt 2>/dev/null || true
