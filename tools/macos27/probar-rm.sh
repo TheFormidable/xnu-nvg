@@ -3,26 +3,31 @@
 # probar-rm.sh: first step of acceleration on macOS 27 with Anathema. It prepares XnuNvgRM (the kext that starts the
 # GPU through NVIDIA's RM) for ONE start through Anathema's own driver manager (`anathema-driver try`): the start
 # after that is back to the current one, whatever happens. Nothing else changes: the kext and the GSP firmware come
-# from the Tahoe installation on the same computer (volume "os - Datos", read only), the firmware is copied to
+# from the lite package in Downloads (the firmware from NVIDIA's .run, as the installer does), and goes to
 # /Library/Application Support/xnu-nvg/firmware, where XnuNvgRM looks for it.
 #   sh probar-rm.sh            then restart; after logging in: sh registros.sh anterior
 set -u
 die() { echo "ALTO: $*" >&2; exit 1; }
 AD=$(command -v anathema-driver || ls /usr/local/bin/anathema-driver /Library/Anathema/anathema-driver 2>/dev/null | head -1)
 [ -n "$AD" ] || die "no encuentro anathema-driver (hace falta Anathema 0.1.3 o más nuevo)"
-# the Tahoe data volume ("os - Datos", mounted read only if it is not) and, in it, the newest XnuNvgRM.kext and firmware
-[ -d "/Volumes/os - Datos/Library" ] || diskutil mount readOnly "os - Datos" >/dev/null 2>&1
-src="/Volumes/os - Datos"; [ -d "$src/Library" ] || die "no puedo montar el volumen «os - Datos» de Tahoe"
-echo "buscando XnuNvgRM.kext en $src (un minuto)"
-K=$(find "$src/Library/Extensions" "$src/Library/Application Support/xnu-nvg" "$src/Library/Apple/System/Library/Extensions" \
-      "$src/Users"/*/xnu-nvg-work "$src/Users"/*/xnu-nvg "$src/Users"/*/Desktop -maxdepth 6 -type d -name XnuNvgRM.kext 2>/dev/null \
-      | while IFS= read -r k; do printf '%s\t%s\n' "$(stat -f %m "$k/Contents/Info.plist" 2>/dev/null || echo 0)" "$k"; done | sort -rn | head -1 | cut -f2-)
-F="$src/Library/Application Support/xnu-nvg/firmware"
-[ -n "$K" ] && [ -d "$K" ] || die "no encuentro XnuNvgRM.kext en $src: pega aquí la salida de  ls \"$src/Library/Extensions\""
-[ -d "$F" ] || die "no está $F"
-echo "kext: $K"
-echo "de: $src"; /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$K/Contents/Info.plist" 2>/dev/null | sed 's/^/XnuNvgRM versión /'
+# the lite package (GitHub Actions artifact, in Downloads, zipped or not): XnuNvgRM.kext from its payload, the GSP
+# firmware from NVIDIA's own .run through the package's tools/nvidia.sh (curl and shasum only, no Xcode, no Python)
+D="$HOME/Downloads"
+Z=$(ls -t "$D"/xnu-nvg-cand*-lite*.zip 2>/dev/null | head -1)
+P=$(ls -t "$D"/xnu-nvg-cand*-lite*.pkg "$D"/xnu-nvg-cand*-lite*/*.pkg 2>/dev/null | head -1)
 T=$(mktemp -d /tmp/xnvg27.XXXXXX) || die "sin carpeta temporal"
+if [ -z "$P" ] && [ -n "$Z" ]; then ditto -x -k "$Z" "$T/zip" && P=$(ls "$T"/zip/*.pkg | head -1); fi
+[ -n "$P" ] || die "no está el paquete lite en Descargas: bájalo de GitHub (enlace en el chat) y repite"
+echo "paquete: $P"
+pkgutil --expand-full "$P" "$T/pkg" >/dev/null || die "no pude abrir el paquete"
+R=$(find "$T/pkg" -type f -path '*/tools/nvidia.sh' | head -1); R=${R%/tools/nvidia.sh}
+PL=$(find "$T/pkg" -type f -name NVIDIA.sha256 -path '*/payload/*' | head -1); PL=${PL%/NVIDIA.sha256}
+K=$(find "$T/pkg" -type d -name XnuNvgRM.kext | head -1)
+[ -n "$R" ] && [ -n "$PL" ] && [ -n "$K" ] || die "el paquete no tiene lo esperado (nvidia.sh, payload, XnuNvgRM.kext)"
+echo "(pide tu contraseña) firmware de NVIDIA: descarga del .run oficial (unos 400 MB) y comprobación de su SHA-256"
+(cd "$R" && sudo bash tools/nvidia.sh poner "$PL") || die "no se pudo poner lo de NVIDIA"
+F=$(ls -d "$PL"/firmware 2>/dev/null) || die "no salió el firmware"
+/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$K/Contents/Info.plist" 2>/dev/null | sed 's/^/XnuNvgRM versión /'
 ditto "$K" "$T/XnuNvgRM.kext" || die "no pude copiar el kext"
 echo "firmware a /Library/Application Support/xnu-nvg/firmware (pide tu contraseña)"
 sudo mkdir -p "/Library/Application Support/xnu-nvg" && sudo ditto "$F" "/Library/Application Support/xnu-nvg/firmware" || die "no pude copiar el firmware"
