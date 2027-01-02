@@ -10,16 +10,17 @@ set -u
 die() { echo "ALTO: $*" >&2; exit 1; }
 AD=$(command -v anathema-driver || ls /usr/local/bin/anathema-driver /Library/Anathema/anathema-driver 2>/dev/null | head -1)
 [ -n "$AD" ] || die "no encuentro anathema-driver (hace falta Anathema 0.1.3 o más nuevo)"
-# the Tahoe data volume: the first mounted one that has our kext, else mount "os - Datos" read only
-src=""
-for v in /Volumes/*; do [ -d "$v/Library/Extensions/XnuNvgRM.kext" ] && { src=$v; break; }; done
-if [ -z "$src" ]; then
-  diskutil mount readOnly "os - Datos" >/dev/null 2>&1 || die "no puedo montar el volumen «os - Datos» de Tahoe"
-  src="/Volumes/os - Datos"
-fi
-K="$src/Library/Extensions/XnuNvgRM.kext"; F="$src/Library/Application Support/xnu-nvg/firmware"
-[ -d "$K" ] || die "no está $K"
+# the Tahoe data volume ("os - Datos", mounted read only if it is not) and, in it, the newest XnuNvgRM.kext and firmware
+[ -d "/Volumes/os - Datos/Library" ] || diskutil mount readOnly "os - Datos" >/dev/null 2>&1
+src="/Volumes/os - Datos"; [ -d "$src/Library" ] || die "no puedo montar el volumen «os - Datos» de Tahoe"
+echo "buscando XnuNvgRM.kext en $src (un minuto)"
+K=$(find "$src/Library/Extensions" "$src/Library/Application Support/xnu-nvg" "$src/Library/Apple/System/Library/Extensions" \
+      "$src/Users"/*/xnu-nvg-work "$src/Users"/*/xnu-nvg "$src/Users"/*/Desktop -maxdepth 6 -type d -name XnuNvgRM.kext 2>/dev/null \
+      | while IFS= read -r k; do printf '%s\t%s\n' "$(stat -f %m "$k/Contents/Info.plist" 2>/dev/null || echo 0)" "$k"; done | sort -rn | head -1 | cut -f2-)
+F="$src/Library/Application Support/xnu-nvg/firmware"
+[ -n "$K" ] && [ -d "$K" ] || die "no encuentro XnuNvgRM.kext en $src: pega aquí la salida de  ls \"$src/Library/Extensions\""
 [ -d "$F" ] || die "no está $F"
+echo "kext: $K"
 echo "de: $src"; /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$K/Contents/Info.plist" 2>/dev/null | sed 's/^/XnuNvgRM versión /'
 T=$(mktemp -d /tmp/xnvg27.XXXXXX) || die "sin carpeta temporal"
 ditto "$K" "$T/XnuNvgRM.kext" || die "no pude copiar el kext"
