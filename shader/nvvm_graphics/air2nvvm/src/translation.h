@@ -55,6 +55,7 @@ struct Translation {
   void dropAir();
   void emitMetadata();
   void finishKernel();
+  void retypeAllocaGeps();
   void writeModule();
   void writeReflection();
 

@@ -124,8 +124,51 @@ void Translation::finishKernel() {
       }
     }
 
+  retypeAllocaGeps();
+
   std::string verr; raw_string_ostream vos(verr);
   if (verifyModule(M, &vos)) fail("legalization", "verifier: " + vos.str().substr(0, 400));
+}
+
+// NVIDIA's compiler (620.85.02, every generation) reads through a null pointer on a GEP straight on an alloca whose
+// source element type is a leading member of the alloca's type instead of that type itself (LLVM drops the leading
+// zero indices): RealityKit's fsRealityPbr, fsSimpleWater, fsMeshSoftShadowReceiver* and fsRealityShadowReceiver
+// (CoreRE, macOS 12 to 27) took the process with them. Such a GEP is written again from the alloca's own type: the
+// leading zeros back when the source type is that member, else a byte offset when every index is constant.
+void Translation::retypeAllocaGeps() {
+  const DataLayout &dl = M.getDataLayout();
+  Type *i32 = Type::getInt32Ty(C), *i64 = Type::getInt64Ty(C);
+  for (Function &f : M) {
+    if (f.isDeclaration()) continue;
+    std::vector<GetElementPtrInst *> geps;
+    for (BasicBlock &bb : f)
+      for (Instruction &I : bb)
+        if (auto *g = dyn_cast<GetElementPtrInst>(&I))
+          if (auto *a = dyn_cast<AllocaInst>(g->getPointerOperand()))
+            if (g->getSourceElementType() != a->getAllocatedType() && !a->isArrayAllocation()) geps.push_back(g);
+    for (GetElementPtrInst *g : geps) {
+      auto *a = cast<AllocaInst>(g->getPointerOperand());
+      Type *t = a->getAllocatedType(), *src = g->getSourceElementType();
+      SmallVector<Value *, 8> idx{ConstantInt::get(i64, 0)};
+      while (t != src) {
+        if (auto *st = dyn_cast<StructType>(t); st && st->getNumElements()) { t = st->getElementType(0); idx.push_back(ConstantInt::get(i32, 0)); }
+        else if (auto *at = dyn_cast<ArrayType>(t); at && at->getNumElements()) { t = at->getElementType(); idx.push_back(ConstantInt::get(i64, 0)); }
+        else break;
+      }
+      Value *n = nullptr;
+      auto *first = dyn_cast<ConstantInt>(g->getOperand(1));
+      if (t == src && first && first->isZero()) {
+        for (unsigned i = 2; i < g->getNumOperands(); i++) idx.push_back(g->getOperand(i));
+        n = GetElementPtrInst::Create(a->getAllocatedType(), a, idx, "", g->getIterator());
+        cast<GetElementPtrInst>(n)->setNoWrapFlags(g->getNoWrapFlags());
+      } else {
+        APInt off(dl.getIndexTypeSizeInBits(g->getType()), 0);
+        if (!g->accumulateConstantOffset(dl, off)) continue;
+        n = GetElementPtrInst::Create(Type::getInt8Ty(C), a, {ConstantInt::get(i64, off.getSExtValue())}, "", g->getIterator());
+      }
+      n->takeName(g); g->replaceAllUsesWith(n); g->eraseFromParent();
+    }
+  }
 }
 
 }  // namespace a2n
