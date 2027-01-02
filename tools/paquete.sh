@@ -82,6 +82,7 @@ fi
 # macOS 26's metallibs here; macOS 15's (not on this Mac) in docs/generaciones-24H241.txt, a PASS on a commit whose shader path is this one's
 GT=$(git -C "$X" ls-tree HEAD shader metal native/inproc 2>/dev/null | shasum -a 256 | cut -c1-16)
 if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "nota: generaciones sin comprobar en CI (no hay libs de NVIDIA)"
+elif [ "${XNVG_SIN_GENERACIONES:-0}" = 1 ]; then echo "AVISO: generaciones de macOS 26 SIN comprobar en este Mac (XNVG_SIN_GENERACIONES=1, solo con el permiso de Isaac)" >&2
 else
   R15=$(sed -n 's/^commit \([0-9a-f]\{7,40\}\) .*GENERACIONES PASS.*/\1/p' "$X/docs/generaciones-24H241.txt" 2>/dev/null | tail -1)
   [ -n "$R15" ] && git -C "$X" diff --quiet "$R15" HEAD -- shader metal native/inproc ':!*.md' ':!metal/shader/ws_pipelines_build.sh' ':!metal/shader/test_generaciones.sh' ':!metal/shader/ws_pipelines.py' ':!metal/shader/ws_ops.py' 2>/dev/null \
