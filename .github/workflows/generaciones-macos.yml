@@ -49,7 +49,7 @@ jobs:
       - name: test_generaciones cc ${{ matrix.cc }}, ${{ matrix.part }}
         run: |
           set +e
-          R=$(ls -d /tmp/apple/*/ | head -n 1); mkdir -p /tmp/part; n=0
+          R=$(ls -d /tmp/apple/*/ | head -n 1); R=${R%/}; mkdir -p /tmp/part; n=0
           while IFS= read -r f; do n=$((n + 1)); ln -s "$f" "/tmp/part/$(echo "${f#"$R"}" | tr "/ " "__")"; done < <(
             case "${{ matrix.part }}" in
               Frameworks|PrivateFrameworks) find "$R/System/Library/${{ matrix.part }}" -name '*.metallib' -type f ;;

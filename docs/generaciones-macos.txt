@@ -11,4 +11,7 @@ commit 563d120 macOS 12.6.1 21G217 Frameworks: GENERACIONES PASS cc 7.5 8.6 8.9:
 commit 563d120 macOS 13.6 22G120 Frameworks: GENERACIONES PASS cc 7.5 8.6 8.9: all 10216 that the RTX 50 takes (889 ops, 10219 metallib jobs)
 commit 563d120 macOS 14.6.1 23G93 Frameworks: GENERACIONES PASS cc 7.5 8.6 8.9: all 10497 that the RTX 50 takes (889 ops, 10802 metallib jobs)
 commit 563d120 macOS 27.3.1 26C91 Frameworks: GENERACIONES PASS cc 7.5 8.6 8.9: all 11625 that the RTX 50 takes (889 ops, 12619 metallib jobs)
-# PrivateFrameworks y resto: sin veredicto todavía; GitHub perdió el runner en 6 de 24 trabajos («lost communication», 1-1,5 h).
+# PrivateFrameworks y resto: sin veredicto en la CI. Se pasan del tope de 5 h 50 min de GitHub o pierden el runner (18 de 24 trabajos).
+# Único rechazo visto, 13.6 PrivateFrameworks cc 7.5 y 8.9 (2 de 14320): CoreRE (RealityKit). El compilador de NVIDIA se cerraba
+# con 5 fragmentos en 12 a 27 y en todas las series, la 50 incluida: 250-470 trabajos por versión. Arreglado en b619489 (air2nvvm,
+# GEP sobre alloca): CoreRE default.metallib queda con 0 cierres en 12, 13, 14 y 27.
