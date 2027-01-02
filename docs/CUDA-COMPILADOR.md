@@ -32,7 +32,7 @@ Para empaquetar un motor, o si ese Mac tiene ya otro CUDA en `/usr/local/cuda`:
 | Makefile | `eval "$(~/xnu-nvg/tools/xnvg-cuda env)"` y luego `make` |
 | Un archivo suelto | `~/xnu-nvg/tools/xnvg-cuda c++ -O2 programa.cu -o programa -lcudart` |
 
-- Lo compilado así busca las librerías en la carpeta `build/` de ese clon (un `rpath`), y sin nombrar arquitectura CMake compila para sm_90, no para sm_75.
+- Lo compilado así busca las librerías en la carpeta `build/` de ese clon (un `rpath`), y sin nombrar arquitectura CMake compila para la tarjeta de ese Mac (sm_90 en una RTX 50); si no hay tarjeta, para sm_75, que vale en todas.
 - Todo queda dentro del clon: lo descargado, en `vendor-local/`; nuestras librerías, en `build/`. Para guardarlo en otro disco, `export NVG_VENDOR_ROOT=/ruta` antes del primer `setup`.
 - Tras actualizar el clon (`git pull`), otro `setup` vuelve a montar el árbol y compila otra vez nuestro cargador solo si han cambiado sus fuentes.
 - Lo normal es un `vendor-local` por clon. Si varios comparten uno, el árbol sirve al último que hizo `setup`, que lo avisa.

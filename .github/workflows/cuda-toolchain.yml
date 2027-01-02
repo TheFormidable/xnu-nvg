@@ -43,10 +43,10 @@ jobs:
         run: |
           tools/xnvg-cuda test
           # what a binary packs for the card can be read in it: the PTX is text. The two probes the tree's assembly builds
-          # by itself (native/cuda/build_cuda_dylib.sh) and the example hold theirs, which is all an RTX 50 can use of them
+          # by itself (native/cuda/build_cuda_dylib.sh) and the example hold theirs, which every card can use
           # (an nvcc command that names no architecture gets the oldest one NVIDIA's compiler of this driver writes)
           B=vendor-local/cuda-build/example
-          for p in 90:build/sdk_axpy_gpu 90:build/sdk_feat_gpu 90:$B/cmake/libkernels.dylib 75:$B/nvcc/libkernels.dylib 120a:$B/sm120a/libkernels.dylib; do
+          for p in 75:build/sdk_axpy_gpu 75:build/sdk_feat_gpu 75:$B/cmake/libkernels.dylib 75:$B/nvcc/libkernels.dylib 120a:$B/sm120a/libkernels.dylib; do
             ls -l "${p#*:}"; strings -a "${p#*:}" | grep -q "^\.target sm_${p%%:*}" || { echo "${p#*:} holds no PTX for sm_${p%%:*}"; exit 1; }
           done
       - name: Un núcleo con __cluster_dims__ no compila en silencio
@@ -136,9 +136,9 @@ jobs:
           [ "$(basename "$(readlink vendor-local/cuda-sdk/llvm)")" = "LLVM-$V-macOS-X64" ] || { echo "the tree did not keep the clang chosen"; exit 1; }
           v=$(tools/xnvg-cuda c++ --version | head -1); echo "$v"
           case $v in *"clang version $V"*) ;; *) echo "the tree's compiler is not clang $V"; exit 1 ;; esac
-          # clang 20 packs no PTX unless told: the probes the assembly builds by itself, for sm_90, have to hold theirs
+          # clang 20 packs no PTX unless told: the probes the assembly builds by itself, for sm_75 where no card answers, have to hold theirs
           for p in build/sdk_axpy_gpu build/sdk_feat_gpu; do
-            ls -l "$p"; strings -a "$p" | grep -q '^\.target sm_90' || { echo "$p holds no PTX for sm_90"; exit 1; }
+            ls -l "$p"; strings -a "$p" | grep -q '^\.target sm_75' || { echo "$p holds no PTX for sm_75"; exit 1; }
           done
       - name: Proyecto de ejemplo
         if: matrix.llvm == '19.1.7'
@@ -149,9 +149,9 @@ jobs:
           tools/xnvg-cuda test > "$RUNNER_TEMP/test.txt" 2>&1 && rc=0 || rc=$?; cat "$RUNNER_TEMP/test.txt"; [ $rc = 0 ]
           grep -q 'también para sm_120a' "$RUNNER_TEMP/test.txt" || { echo "the example was not built for sm_120a"; exit 1; }
           B=vendor-local/cuda-build/example
-          strings -a "$B/cmake/libkernels.dylib" | grep -q '^\.target sm_90' || { echo "the default build holds no PTX for sm_90"; exit 1; }
+          strings -a "$B/cmake/libkernels.dylib" | grep -q '^\.target sm_75' || { echo "the default build holds no PTX for sm_75"; exit 1; }
           strings -a "$B/sm120a/libkernels.dylib" | grep -q '^\.target sm_120a' || { echo "the sm_120a build holds no PTX for sm_120a"; exit 1; }
-          # with no driver it ends refused, as the sm_90 one does
+          # with no driver it ends refused, as the sm_75 one does
           perl -e 'alarm shift; exec @ARGV' 120 "$B/sm120a/example" && rc=0 || rc=$?; echo "rc=$rc"; [ $rc = 4 ]
       - name: Un núcleo con __cluster_dims__ no compila en silencio
         run: bash native/cuda/tools/test_cluster_dims.sh

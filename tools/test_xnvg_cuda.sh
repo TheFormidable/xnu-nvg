@@ -7,6 +7,7 @@ set -uo pipefail
 # (GitHub's job runs this with NVG_TOOLKIT_NO_EXTRAS=1, which is for its own setup step)
 unset NVG_TOOLKIT_NO_EXTRAS NVG_TOOLKIT_NO_CUBLAS NVG_TOOLKIT_CUPTI NVG_CUDA_REBUILD NVG_CUDA_LLVM NVG_DRIVER_VERSION \
       NVG_JOBS NVG_GPU_OWNER GUIA_DIR MODELO RONDAS CAPAS CMAKE_B XNVG_REPO XNVG_REF LLAMA_REPO
+cmake_real=$(command -v cmake || true)   # before this test's own goes in front
 H=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 V=$T/vendor; S=$V/cuda-sdk; mkdir -p "$S/bin" "$T/bin" "$T/empty"; : > "$S/toolchain.cmake"
 printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "%s/cc.argv"\n' "$T" > "$S/bin/nvg-cuda-clang++"
@@ -302,6 +303,19 @@ t "test with a clang that writes sm_120a also builds the example for it, asked a
 : > "$T/fail120"; PATH="$T/nomac:$PATH" run "$X" test
 t "and when that build fails, test fails and names it" eval '[ "$rc" != 0 ] && grep -q "sm_120a" "$T/err" && no grep -q "TEST COMPILADO" "$T/out"'
 rm -f "$T/clang20" "$T/fail120"
+
+# the CMake file itself: what a project that names no architecture is compiled for, by the card that answers
+if [ -n "$cmake_real" ]; then
+  TC=$T/tc; mkdir -p "$TC/bin"; cp "$H/../native/cuda/tools/toolchain.cmake" "$TC/"
+  printf '#!/bin/sh\n[ -e "%s/carta" ] || exit 1\ncat "%s/carta"\n' "$TC" "$TC" > "$TC/bin/__nvcc_device_query"; chmod +x "$TC/bin/__nvcc_device_query"
+  echo "include($TC/toolchain.cmake)
+message(STATUS \"arch=\${CMAKE_CUDA_ARCHITECTURES}=\")" > "$TC/ver.cmake"
+  para() { rm -f "$TC/carta"; [ -z "$1" ] || echo "$1" > "$TC/carta"; shift; "$cmake_real" "$@" -P "$TC/ver.cmake" 2>&1; }
+  t "with no card CMake compiles for sm_75, which every card runs, as nvcc does" eval 'para "" | grep -q "arch=75="'
+  t "and so does native" eval 'para "" -DCMAKE_CUDA_ARCHITECTURES=native | grep -q "arch=75="'
+  t "an older card takes its own, a newer one sm_90" eval 'para 89 | grep -q "arch=89=" && para 120 | grep -q "arch=90="'
+  t "and what the project names wins" eval 'para "" -DCMAKE_CUDA_ARCHITECTURES=120 | grep -q "arch=120="'
+fi
 
 # probar-guia-cuda.sh: what the guide promises, with CUDA installed in a folder of the test and stand-ins for all it runs. The
 # engines come from repositories of the test: git, asked for one of the authors' at the commit the script fixes, is given

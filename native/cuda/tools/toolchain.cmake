@@ -13,12 +13,16 @@ if(NOT DEFINED CMAKE_CUDA_COMPILER)
 endif()
 set(CUDAToolkit_ROOT "${_nvg_tree}" CACHE PATH "The xnu-nvg CUDA toolkit tree")
 # The card in this Mac says what to compile for: cards of 9.0 and newer take 90 (its PTX runs on a newer one too: the
-# driver compiles it when it loads), an older card takes its own capability, and with no card it is 90.
+# driver compiles it when it loads), an older card takes its own capability, and with no card it is 75, whose PTX
+# every card runs, as for nvcc: what a Mac with no card builds (GitHub's, say) is for somebody else's.
 # -DCMAKE_CUDA_ARCHITECTURES=120 packs code for the RTX 50 series itself.
-set(_nvg_arch 90)
+set(_nvg_arch 75)
 execute_process(COMMAND "${_nvg_tree}/bin/__nvcc_device_query" RESULT_VARIABLE _nvg_no_card OUTPUT_VARIABLE _nvg_cards ERROR_QUIET)
-if(_nvg_no_card EQUAL 0 AND _nvg_cards MATCHES "^([0-9]+)" AND CMAKE_MATCH_1 LESS 90)
+if(_nvg_no_card EQUAL 0 AND _nvg_cards MATCHES "^([0-9]+)")
   set(_nvg_arch ${CMAKE_MATCH_1})
+  if(_nvg_arch GREATER 90)
+    set(_nvg_arch 90)
+  endif()
 endif()
 set(CMAKE_CUDA_ARCHITECTURES ${_nvg_arch} CACHE STRING "CUDA device architectures")
 # "native" is what CMake finds in the card by running a program while it configures. With no card, CMake takes what that

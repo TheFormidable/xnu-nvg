@@ -9,6 +9,7 @@ Las rutas `docs/historico/...` de entradas antiguas están en git (`git show 250
 - **CUDA arranca también en las tarjetas que no son RTX 50** (causa vista en una RTX 4060; el arreglo, sin validar en la tarjeta: para el paquete que siga a `cand15.5`). `cuInit` iba bien, pero al crear el contexto CUDA pide el motor de copia con otros valores que en una RTX 50, y nuestra capa los rechazaba porque solo conocía los de esa. Sin contexto, ningún programa de CUDA funciona, y Minecraft se cerraba al activarse Smooth Motion. Ahora esos valores, los avisos del canal y las palabras de la memoria de CUDA los juzga el driver de NVIDIA, como en Linux.
 - **`xnvg informe` dice si CUDA arranca y, si no, en qué paso falla y con qué error.** A mano: `nvidia-smi --cuda-check`.
 - El programa con que el instalador prueba CUDA compila para todas las series (antes, solo desde `sm_90`).
+- **Lo que se compila con `xnvg-cuda cmake` en un Mac sin tarjeta vale para todas las series** (`sm_75`; antes `sm_90`, que no arranca en GTX 16 ni RTX 20, 30 y 40). Con tarjeta no cambia nada.
 
 ## 2027-01-01
 
