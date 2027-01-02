@@ -29,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [llama-app, ollama-app, strata, strata-poly]   # basalt is for sm_120 only (its author's choice)
+        engine: [llama-app, strata, strata-poly]   # ollama-app passed in run 53233010117; basalt is for sm_120 only (its author's choice)
     env:
       NVG_TOOLKIT_NO_EXTRAS: 1
       ENGINE: ${{ matrix.engine }}
@@ -37,7 +37,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Toolkit CUDA
-        run: tools/xnvg-cuda setup
+        # Strata's build script names clang 19.1.7 (its CUDA wrappers and flags); the rest, the tool's own (23.1.7)
+        run: NVG_CUDA_LLVM=${{ startsWith(matrix.engine, 'strata') && '19.1.7' || '' }} tools/xnvg-cuda setup
       - name: llama.cpp
         if: matrix.engine == 'llama'
         run: |
@@ -149,9 +150,9 @@ jobs:
       - name: Código para todas las series (sm_75 y PTX de sm_90)
         if: matrix.engine != 'basalt'
         run: |
-          T=$RUNNER_TEMP/arq; mkdir -p "$T"
+          T=$RUNNER_TEMP/arq; mkdir -p "$T"; shopt -s nullglob
           for z in "$RUNNER_TEMP"/out/*.tar.gz; do tar -xzf "$z" -C "$T"; done
-          for z in "$RUNNER_TEMP"/out/*.zip; do [ -e "$z" ] && ditto -x -k "$z" "$T"; done
+          for z in "$RUNNER_TEMP"/out/*.zip; do ditto -x -k "$z" "$T"; done
           t=$(find "$T" -type f \( -perm +111 -o -name '*.dylib' \) -exec strings -a {} + | grep -E '^\.target sm_' | sort | uniq -c)
           echo "$t"; for a in 75 90; do grep -q "\.target sm_$a\$" <<< "$t" || { echo "falta PTX de sm_$a"; exit 1; }; done
       - uses: actions/upload-artifact@v4
