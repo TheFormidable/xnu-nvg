@@ -55,7 +55,12 @@ línea de 24H241: QuartzCore, SkyLight, CoreImage y CoreDisplay (14 o 15 metalli
 `generaciones-macos` (manual, o al cambiar ese archivo o el script). Veredictos y commit: `docs/generaciones-macos.txt`.
 
 CI en 563d120: Frameworks (unos 10 000 trabajos por versión) PASS en 12, 13, 14 y 27 con las tres series. PrivateFrameworks
-y el resto, en curso; GitHub apaga a veces el runner de esas partes («lost communication»), así que pueden quedar sin veredicto.
+y el resto no caben en un runner de GitHub: se pasan de las 6 h o lo pierden, y quedan sin veredicto.
+- RealityKit (CoreRE, 12 a 27): el compilador de NVIDIA se cerraba, en todas las series, con un GEP directo sobre una alloca
+  cuyo tipo era el de su primer miembro. Pasaba con fsRealityPbr, fsSimpleWater, fsMeshSoftShadowReceiver* y
+  fsRealityShadowReceiver. air2nvvm lo escribe con el tipo de la alloca (b619489): 0 cierres. Lo que CoreRE aún no traduce
+  falla igual en la RTX 50 y es de air2nvvm, no de la generación: texturas o samplers dentro de argument buffers (93 en 12-14,
+  1749 en 27), `array<sampler, n>` (45), `air.sample_mask_in` (24) y punteros constantes al espacio constante (1272 en 27).
 
 Lo que hizo falta para que pasen (2-ene):
 - 12 y 13: `llvm.experimental.noalias.scope.decl`, que escribe el inliner de LLVM con la AIR de esas versiones, dejaba sin
