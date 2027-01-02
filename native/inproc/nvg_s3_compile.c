@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* S3 compile: GLVC -> NVuc through NVIDIA's own compiler, in process (nvg_s3_compile.h). */
+#ifndef _GNU_SOURCE
 #define _GNU_SOURCE               /* clock_gettime under -std=c11 */
+#endif
 #include "nvg_s3_compile.h"
 #include "nvg_s3_blob.h"
 #include <errno.h>
