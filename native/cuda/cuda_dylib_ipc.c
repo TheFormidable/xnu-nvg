@@ -8,11 +8,11 @@
 #include <string.h>
 #include <sys/wait.h>
 #include <unistd.h>
-#include "cuda_sm120_cubin.h"
+#include "nvg_store_image.h"
 extern char **environ;
 typedef unsigned long long dptr;
 typedef struct { char reserved[64]; } ipc_handle;
-int cuInit(unsigned); int cuDeviceGet(int *, int); int cuDevicePrimaryCtxRetain(void **, int); int cuDevicePrimaryCtxRelease_v2(int);
+int cuInit(unsigned); int cuDeviceGet(int *, int); int cuDeviceGetAttribute(int *, int, int); int cuDevicePrimaryCtxRetain(void **, int); int cuDevicePrimaryCtxRelease_v2(int);
 int cuCtxSetCurrent(void *); int cuCtxSynchronize(void); int cuModuleLoadData(void **, const void *); int cuModuleGetFunction(void **, void *, const char *);
 int cuModuleUnload(void *); int cuMemAlloc_v2(dptr *, size_t); int cuMemFree_v2(dptr); int cuMemcpyDtoH_v2(void *, dptr, size_t);
 int cuGetErrorName(int, const char **); int cuIpcGetMemHandle(ipc_handle *, dptr); int cuIpcOpenMemHandle_v2(dptr *, ipc_handle, unsigned); int cuIpcCloseMemHandle(dptr);
@@ -38,8 +38,10 @@ int main(int argc, char **argv)
     if (argc > 2 && !strcmp(argv[1], "import")) return child(argv[2]);
     const char *who = "exporter"; int dev = -1, st = -1; void *ctx = NULL, *mod = NULL, *fn = NULL; dptr d = 0; uint32_t base = BASE; void *params[2] = { &d, &base };
     ipc_handle h; char hex[129]; pid_t pid = 0;
+    int ma = 0, mi = 0;
     CU(cuInit(0)); CU(cuDeviceGet(&dev, 0)); CU(cuDevicePrimaryCtxRetain(&ctx, dev)); CU(cuCtxSetCurrent(ctx));
-    CU(cuModuleLoadData(&mod, k_sm120_cubin)); CU(cuModuleGetFunction(&fn, mod, "nvg_store")); CU(cuMemAlloc_v2(&d, N * 4));
+    CU(cuDeviceGetAttribute(&ma, 75 /* COMPUTE_CAPABILITY_MAJOR */, dev)); CU(cuDeviceGetAttribute(&mi, 76 /* _MINOR */, dev));
+    CU(cuModuleLoadData(&mod, nvg_store_image(ma, mi, NULL))); CU(cuModuleGetFunction(&fn, mod, "nvg_store")); CU(cuMemAlloc_v2(&d, N * 4));
     CU(cuLaunchKernel(fn, 4, 1, 1, 256, 1, 1, 0, NULL, params, NULL)); CU(cuCtxSynchronize());
     memset(&h, 0, sizeof h); CU(cuIpcGetMemHandle(&h, d));
     for (int i = 0; i < 64; i++) snprintf(hex + 2 * i, 3, "%02x", (unsigned char)h.reserved[i]);

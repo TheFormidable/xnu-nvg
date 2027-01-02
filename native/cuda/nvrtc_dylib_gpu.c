@@ -10,7 +10,7 @@ int nvrtcVersion(int *, int *); const char *nvrtcGetErrorString(int);
 int nvrtcCreateProgram(void **, const char *, const char *, int, const char *const *, const char *const *);
 int nvrtcCompileProgram(void *, int, const char *const *); int nvrtcGetPTXSize(void *, size_t *); int nvrtcGetPTX(void *, char *);
 int nvrtcGetProgramLogSize(void *, size_t *); int nvrtcGetProgramLog(void *, char *); int nvrtcDestroyProgram(void **);
-int cuInit(unsigned); int cuDeviceGet(int *, int); int cuDevicePrimaryCtxRetain(void **, int); int cuDevicePrimaryCtxRelease_v2(int);
+int cuInit(unsigned); int cuDeviceGet(int *, int); int cuDeviceGetAttribute(int *, int, int); int cuDevicePrimaryCtxRetain(void **, int); int cuDevicePrimaryCtxRelease_v2(int);
 int cuCtxSetCurrent(void *); int cuCtxSynchronize(void); int cuModuleLoadData(void **, const void *); int cuModuleGetFunction(void **, void *, const char *);
 int cuModuleUnload(void *); int cuMemAlloc_v2(dptr *, size_t); int cuMemFree_v2(dptr); int cuMemcpyDtoH_v2(void *, dptr, size_t); int cuGetErrorName(int, const char **);
 int cuLaunchKernel(void *, unsigned, unsigned, unsigned, unsigned, unsigned, unsigned, unsigned, void *, void **, void **);
@@ -26,16 +26,21 @@ int main(void)
 {
     enum { N = 4096 }; int maj = 0, min = 0, dev = -1, good = 0; void *prog = NULL, *ctx = NULL, *mod = NULL, *fn = NULL; size_t n = 0, ln = 0; dptr d = 0;
     uint32_t base = 0x7c7c0000u; float scale = 3.0f; void *params[3] = { &d, &base, &scale }; static uint32_t words[N];
-    const char *opts[] = { "--gpu-architecture=sm_120", "--std=c++17" };
+    int ma = 0, mi = 0; char arch[40];
     setvbuf(stdout, NULL, _IOLBF, 0);
-    NV(nvrtcVersion(&maj, &min)); printf("libnvrtc.dylib: NVRTC %d.%d\n", maj, min);
+    /* for the card that answers, as a program asks NVRTC for it: sm_120 on an RTX 50, sm_75 to sm_89 on the others */
+    CU(cuInit(0)); CU(cuDeviceGet(&dev, 0));
+    CU(cuDeviceGetAttribute(&ma, 75 /* COMPUTE_CAPABILITY_MAJOR */, dev)); CU(cuDeviceGetAttribute(&mi, 76 /* _MINOR */, dev));
+    snprintf(arch, sizeof arch, "--gpu-architecture=sm_%d%d", ma, mi);
+    const char *opts[] = { arch, "--std=c++17" };
+    NV(nvrtcVersion(&maj, &min)); printf("libnvrtc.dylib: NVRTC %d.%d, %s\n", maj, min, arch);
     NV(nvrtcCreateProgram(&prog, src, "nvg_mix.cu", 0, NULL, NULL));
     const int ce = nvrtcCompileProgram(prog, 2, opts);
     if (!nvrtcGetProgramLogSize(prog, &ln) && ln > 1) { char *log = malloc(ln); if (log && !nvrtcGetProgramLog(prog, log)) printf("nvrtc log: %s\n", log); free(log); }
     if (ce) { printf("NVRTC_DYLIB_GPU REFUSED nvrtcCompileProgram = %d (%s)\n", ce, nvrtcGetErrorString(ce)); return 4; }
     NV(nvrtcGetPTXSize(prog, &n)); char *ptx = malloc(n); if (!ptx) return 2; NV(nvrtcGetPTX(prog, ptx)); NV(nvrtcDestroyProgram(&prog));
     printf("nvrtc: %zu bytes of PTX\n", n);
-    CU(cuInit(0)); CU(cuDeviceGet(&dev, 0)); CU(cuDevicePrimaryCtxRetain(&ctx, dev)); CU(cuCtxSetCurrent(ctx));
+    CU(cuDevicePrimaryCtxRetain(&ctx, dev)); CU(cuCtxSetCurrent(ctx));
     CU(cuModuleLoadData(&mod, ptx)); CU(cuModuleGetFunction(&fn, mod, "nvg_mix")); CU(cuMemAlloc_v2(&d, sizeof words));
     CU(cuLaunchKernel(fn, N / 256, 1, 1, 256, 1, 1, 0, NULL, params, NULL)); CU(cuCtxSynchronize()); CU(cuMemcpyDtoH_v2(words, d, sizeof words));
     for (uint32_t i = 0; i < N; i++) good += words[i] == ((i * 2654435761u) ^ base ^ (uint32_t)(scale * (float)(i & 255u)));

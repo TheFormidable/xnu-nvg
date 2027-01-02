@@ -154,8 +154,11 @@ if [ $fmt = macho ] && [ -r "$S/include/cuda_runtime.h" ] && [ -r "$O/libnvfatbi
   K=$(printenv NVG_CUDA_CLANG || true)
   [ -n "$K" ] || for k in /usr/local/opt/llvm/bin/clang++ /opt/homebrew/opt/llvm/bin/clang++; do [ -x "$k" ] && { K=$k; break; }; done
   if [ -n "$K" ] && "$K" --print-targets 2>/dev/null | grep -q nvptx64; then
+    # sm_90 as before on an RTX 50 (9.0 or more); on an older series its own architecture (PTX of sm_90 does not load
+    # on 7.5 to 8.9), and sm_75, which every series runs, where no card answers
+    g=$("$S/bin/__nvcc_device_query" 2>/dev/null || true); g=${g%%,*}; case $g in ''|*[!0-9]*) g=75 ;; esac; [ "$g" -lt 90 ] || g=90
     for p in axpy feat; do   # as anybody compiles a program: what clang needs besides is the tree's nvcc's to say
-      NVG_CUDA_CLANG=$K "$S/bin/nvcc" -arch=sm_90 -std=c++17 -O2 sdk_${p}_gpu.cu -o "$O/sdk_${p}_gpu" && echo "CUDA_SDK BUILD PASS sdk_${p}_gpu ($("$K" --version | head -1))"
+      NVG_CUDA_CLANG=$K "$S/bin/nvcc" -arch=sm_$g -std=c++17 -O2 sdk_${p}_gpu.cu -o "$O/sdk_${p}_gpu" && echo "CUDA_SDK BUILD PASS sdk_${p}_gpu ($("$K" --version | head -1))"
     done
   else echo "CUDA_SDK SKIP compile test: no clang with the NVPTX target (brew install llvm, or NVG_CUDA_CLANG)"; fi
 else [ $fmt = macho ] && echo "CUDA_SDK SKIP: $S/include or the nvfatbin/nvptxcompiler/cudart dylibs are missing (tools/cuda-toolkit.sh DIR sdk)"; fi

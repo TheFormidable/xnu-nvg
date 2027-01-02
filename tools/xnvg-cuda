@@ -162,8 +162,9 @@ test)
   # 1. como un proyecto CMake cualquiera
   CMAKE_TOOLCHAIN_FILE="$S/toolchain.cmake" "$CM" -S "$E" -B "$B/cmake" -DCMAKE_BUILD_TYPE=Release > "$B/cmake.log" 2>&1 || { tail -30 "$B/cmake.log"; die "el ejemplo no se configuró con cmake ($B/cmake.log)"; }
   "$CM" --build "$B/cmake" >> "$B/cmake.log" 2>&1 || { tail -30 "$B/cmake.log"; die "el ejemplo no compiló con cmake ($B/cmake.log)"; }
-  # un proyecto que pide la arquitectura de la tarjeta («native»): la suya si contesta; donde no la hay, sm_90
-  a=$("$S/bin/__nvcc_device_query" 2>/dev/null || true); a=${a%%,*}; a=sm_${a:-90}
+  # un proyecto que pide la arquitectura de la tarjeta («native»): la suya si contesta; donde no la hay, sm_75, la que
+  # pone entonces nvg-cuda-clang++ (la más antigua que corren todas las series)
+  a=$("$S/bin/__nvcc_device_query" 2>/dev/null || true); a=${a%%,*}; a=sm_${a:-75}
   CMAKE_TOOLCHAIN_FILE="$S/toolchain.cmake" "$CM" -S "$E" -B "$B/native" -DCMAKE_CUDA_ARCHITECTURES=native -DCMAKE_EXPORT_COMPILE_COMMANDS=ON > "$B/native.log" 2>&1 || { tail -30 "$B/native.log"; die "el ejemplo no se configuró con la arquitectura native ($B/native.log)"; }
   grep -Eq -- "--cuda-gpu-arch=$a([ \"]|\$)" "$B/native/compile_commands.json" || die "con la arquitectura native no se compila para $a ($B/native/compile_commands.json)"
   # 2. como un Makefile que llama a nvcc

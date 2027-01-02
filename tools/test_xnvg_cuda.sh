@@ -276,7 +276,7 @@ cat > "$T/bin/cmake" <<EOF
 #!/bin/sh
 echo "\$*" >> "$T/cmake.all"
 [ "\$1" != --build ] || { case \$2 in */sm120a) [ ! -e "$T/fail120" ] || exit 1 ;; esac; cp "$T/example" "\$2/example"; }
-a=sm_90; for x; do [ "\$x" != -DCMAKE_CUDA_ARCHITECTURES=120a-real ] || a=sm_120a; done
+a=sm_75; for x; do [ "\$x" != -DCMAKE_CUDA_ARCHITECTURES=120a-real ] || a=sm_120a; done
 while [ \$# -gt 1 ]; do [ "\$1" != -B ] || { mkdir -p "\$2"; echo " --cuda-gpu-arch=\$a " > "\$2/compile_commands.json"; }; shift; done
 EOF
 cat > "$S/bin/nvcc" <<EOF
