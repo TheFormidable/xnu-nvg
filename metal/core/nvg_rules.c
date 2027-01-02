@@ -2,8 +2,11 @@
 /* Formats and F0 rules of nvg-core: what NVGMetal answers for a descriptor before any driver call.
  * Every file-scope name carries the nvg_ prefix: the Metal plugin compiles this file inside its single translation unit. */
 #include "nvg_core.h"
+#include <stdio.h>
 
-static const struct nvg_format nvg_format_rows[] = {
+/* Written once per device by nvg_format_from_driver: the features are the driver's answer, the table's are only what a
+ * build without a device (host tests, rule checks before the first device) goes by. */
+static struct nvg_format nvg_format_rows[] = {
 #include "nvg_format_table.h"
 };
 #define NVG_NFORMATS (sizeof(nvg_format_rows) / sizeof(nvg_format_rows[0]))
@@ -20,6 +23,28 @@ const struct nvg_format *nvg_format_lookup(uint32_t mtl)
 }
 size_t nvg_format_count(void) { return NVG_NFORMATS; }
 const struct nvg_format *nvg_format_at(size_t i) { return i < NVG_NFORMATS ? &nvg_format_rows[i] : NULL; }
+
+/* The features of every format with a VkFormat, as the driver of the GPU in use reports them (optimalTilingFeatures of
+ * vkGetPhysicalDeviceFormatProperties, through features_of). One GPU per process: the last device made decides, and a
+ * rebuild of the same GPU writes the same values. Returns how many rows changed; diff (may be NULL) names them. */
+size_t nvg_format_from_driver(uint32_t (*features_of)(void *ctx, uint32_t vk), void *ctx, char *diff, size_t diff_len)
+{
+    size_t changed = 0, used = 0;
+    if (diff && diff_len) diff[0] = 0;
+    for (size_t i = 0; features_of && i < NVG_NFORMATS; i++) {
+        struct nvg_format *f = &nvg_format_rows[i];
+        if (!f->vk) continue;
+        uint32_t now = features_of(ctx, f->vk), before = __atomic_load_n(&f->vk_features, __ATOMIC_RELAXED);
+        if (now == before) continue;
+        __atomic_store_n(&f->vk_features, now, __ATOMIC_RELAXED);
+        changed++;
+        if (diff && used + 1 < diff_len) {
+            int w = snprintf(diff + used, diff_len - used, "%s%s 0x%x->0x%x", used ? ", " : "", f->name, before, now);
+            if (w > 0) used += (size_t)w < diff_len - used ? (size_t)w : diff_len - used - 1;
+        }
+    }
+    return changed;
+}
 
 static struct nvg_check nvg_ok_(void) { struct nvg_check c = { NVG_OK, "ok" }; return c; }
 static struct nvg_check nvg_verdict_(enum nvg_verdict v, const char *why) { struct nvg_check c = { v, why }; return c; }

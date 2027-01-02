@@ -17,6 +17,7 @@ nuestro código daba por hecho de la RTX 5050, la única probada, y cómo queda 
 | BAR1 y primer encendido | medido en la 5050 | por serie (ab5799f) | la 4060 movió su BAR1 igual |
 | Rayos en GTX 16 (sin núcleos RT) | el dispositivo se crea sin ellos salvo que se pidan, y solo si el driver da aceleración y ray query | igual | lectura de código |
 | CUDA | cubins de prueba sm_120 solo en sondas | el toolkit compila para la tarjeta presente | 1ddeab0 |
+| Capacidades de cada formato de textura (muestrear, filtrar, dibujar, escribir, mezclar, BC) | tabla fija medida en la 5050 (`nvg_format_table.h`) | las responde el driver al crear el dispositivo (`vkGetPhysicalDeviceFormatProperties`, `nvg_format_from_driver`); la tabla solo vale antes de eso (pruebas de host). Lo que difiere de la 5050 sale en el registro: `nvg: formats: N differ…` | pruebas de host con lavapipe (66 formatos distintos, 0 fallos) |
 
 ## Prueba automática
 
@@ -28,7 +29,8 @@ nuestro código daba por hecho de la RTX 5050, la única probada, y cómo queda 
 
 - Que se dibuje bien: los parámetros del dispositivo de las plantillas GLVC (`dp-templates`: formato de la cabecera de
   texturas, desplazamientos, warps por SM) y el bloque de estado de 748 bytes vienen de la 5050.
-- La tabla de formatos (`nvg_format_table.h`) se midió en la 5050 con el mismo driver.
+- Qué formatos responde el driver en cada serie: el registro `nvg: formats:` de la primera tarjeta que no sea la 5050
+  lo dirá. Ya no hace falta medirlo: se usa lo que el driver conteste.
 - Firmware GSP de Turing (`gsp_tu10x`), modos de pantalla de cada monitor, Xid, vídeo y rendimiento.
 - ViewportToNDC, VTMTSComputeFunction y los metallib de 15.8.5 que rechazó la 4060 con cand15.3.
 

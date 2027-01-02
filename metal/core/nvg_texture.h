@@ -6,8 +6,8 @@
  * over memory imported from an IOSurface through NVGAccelerator), "argumentos" (handles in argument buffers).
  * A change to a declaration here goes through the integrator, so no package builds on a shape another one changed.
  *
- * Rules: Metal's pixel formats come from nvg_format_table.h (generated from the driver's measured format list); a
- * format the table marks unsupported is refused, never emulated silently. Every image is declared to the queue's
+ * Rules: Metal's pixel formats come from nvg_format_table.h, with the features the driver in use reports for each one
+ * (nvg_format_from_driver, at device creation); a format the driver does not offer is refused, never emulated silently. Every image is declared to the queue's
  * hazard tracker (nvg_hz_add_image) when it is made and removed when its deferred release runs. */
 #ifndef NVG_TEXTURE_H
 #define NVG_TEXTURE_H

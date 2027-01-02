@@ -26,7 +26,8 @@ struct nvg_texfmt {
     uint32_t vk;                     /* VkFormat on the driver (0: none) */
     uint32_t block_w, block_h, bytes_per_block;
     uint32_t flags;                  /* NVG_TEXFMT_* */
-    uint32_t features;               /* optimalTilingFeatures measured on the RTX 5050 (nvg_format_table.h) */
+    uint32_t features;               /* optimalTilingFeatures from the driver in use (nvg_format_from_driver); before
+                                      * the first device, the table measured on the RTX 5050 */
     uint32_t srgb_pair;              /* the MTLPixelFormat that differs only in sRGB (RGBA8Unorm <-> RGBA8Unorm_sRGB), 0 */
 };
 /* 0, or -1 for a value that is no MTLPixelFormat NVGMetal knows */

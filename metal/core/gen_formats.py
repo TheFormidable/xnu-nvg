@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 """Generate metal/core/nvg_format_table.h: every Metal pixel format NVGMetal knows, its VkFormat on the proprietary
-driver and the optimal-tiling features measured on the RTX 5050.
+driver and the optimal-tiling features measured on the RTX 5050. Those features only stand in until a device exists:
+nvg_device.c then takes every format's features from the driver of the GPU in use (nvg_format_from_driver), so the
+table never decides for a GTX 16, RTX 20, 30 or 40.
 
   python3 -I metal/core/gen_formats.py [--vulkan-header /usr/include/vulkan/vulkan_core.h] [--check]
 

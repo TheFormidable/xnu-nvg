@@ -77,6 +77,17 @@ int nvg_texfmt_a8_native(uint32_t *features)
     if (features && atomic_load(&a8_native)) *features = atomic_load(&a8_feats);
     return atomic_load(&a8_native);
 }
+/* nvg_rules.c (nvg_core.h, which cannot meet nvg_device.h in one unit); a build without it keeps no format table */
+size_t nvg_format_from_driver(uint32_t (*features_of)(void *ctx, uint32_t vk), void *ctx, char *diff, size_t diff_len)
+    __attribute__((weak));
+struct fmt_query { PFN_vkGetPhysicalDeviceFormatProperties get; VkPhysicalDevice phys; };
+static uint32_t fmt_features(void *ctx, uint32_t vk)
+{
+    const struct fmt_query *q = ctx;
+    VkFormatProperties fp = { 0, 0, 0 };
+    q->get(q->phys, (VkFormat)vk, &fp);
+    return (uint32_t)fp.optimalTilingFeatures;
+}
 #define IPA(name) (d->vk.name = (PFN_vk##name)info->gipa(d->instance, "vk" #name))
 #define DPA(name) (d->vk.name = (PFN_vk##name)d->gdpa(d->dev, "vk" #name))
 #define QPA(name) (d->qf.name = (PFN_vk##name)d->gdpa(d->dev, "vk" #name))
@@ -792,6 +803,18 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
             if ((fp.optimalTilingFeatures & need) == need) { on = 1; feats = (uint32_t)fp.optimalTilingFeatures; }
         }
         atomic_store(&a8_feats, feats); atomic_store(&a8_native, on);
+    }
+    if (nvg_format_from_driver) {   /* every format's features from this GPU's driver, not from the table of one card */
+        struct fmt_query fq = { (PFN_vkGetPhysicalDeviceFormatProperties)info->gipa(d->instance, "vkGetPhysicalDeviceFormatProperties"), d->phys };
+        char diff[512];
+        size_t n = fq.get ? nvg_format_from_driver(fmt_features, &fq, diff, sizeof diff) : 0;
+        if (!fq.get) fprintf(stderr, "nvg: formats: no vkGetPhysicalDeviceFormatProperties; the measured table stands\n");
+        else if (n) {
+            fprintf(stderr, "nvg: formats: %zu differ from the table measured on the RTX 5050, the driver's answer is used: %s\n", n, diff);
+#ifdef __APPLE__
+            if (!strcmp(getprogname(), "WindowServer")) nvg_log("NVGMetal: formats: %zu differ from the RTX 5050 table, driver's answer used: %s", n, diff);
+#endif
+        }
     }
     DPA(DestroyDevice); DPA(DeviceWaitIdle); DPA(GetDeviceQueue); DPA(AllocateMemory); DPA(FreeMemory); DPA(MapMemory);
     DPA(CreateBuffer); DPA(DestroyBuffer); DPA(GetBufferMemoryRequirements); DPA(GetDeviceBufferMemoryRequirements); DPA(BindBufferMemory); DPA(GetBufferDeviceAddress);
