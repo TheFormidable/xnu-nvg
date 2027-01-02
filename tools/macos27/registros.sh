@@ -7,6 +7,8 @@
 # Serial numbers, UUIDs, MAC addresses and the user's name are replaced before the archive is made: it may go to a
 # public repository (k1-results). Apple's and NVIDIA's binaries are never copied, only their names and SHA-256.
 set -u
+# sh registros.sh anterior: the logs of the last 3 hours (the trial start too, not only this one)
+export LB='--last boot'; [ "${1:-}" = anterior ] && export LB='--last 3h'
 D=$(date -u +%Y%m%dT%H%MZ)
 N=macos27-registros-$D
 O=${TMPDIR:-/tmp}/$N
@@ -35,10 +37,11 @@ t dyld.txt sh -c 'for d in /System/Volumes/Preboot/Cryptexes/OS/System/Library/d
 t metallibs.txt sh -c 'for f in /System/Library/Frameworks/QuartzCore.framework/Versions/A/Resources/default.metallib /System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/*.metallib /System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/default.metallib /System/Library/Frameworks/CoreImage.framework/Versions/A/CoreImage.metallib /System/Library/PrivateFrameworks/RenderBox.framework/Versions/A/Resources/default.metallib /System/Library/PrivateFrameworks/CoreUI.framework/Versions/A/Resources/default.metallib; do [ -f "$f" ] && shasum -a 256 "$f"; done'
 t procesos.txt sh -c 'ps axo pid,ppid,%cpu,%mem,rss,etime,comm | grep -v -E "^ *[0-9]+ +[0-9]+ +0.0 +0.0 .*(cfprefs|mdworker)"'
 t nucleo-dmesg.txt sudo -n dmesg
-t nucleo.txt sh -c 'log show --last boot --predicate "process == \"kernel\"" --style compact 2>&1 | grep -v -E "Sandbox: .*deny|AppleKeyStore" | tail -n 60000'
-t nucleo-gpu.txt sh -c 'log show --last boot --predicate "process == \"kernel\"" --style compact 2>&1 | grep -i -E "nv|gpu|accel|framebuffer|IOFB|display|metal|pci|bar|anathema|agdc|presentment|iosurface|panic|assert" | tail -n 30000'
-t windowserver.txt sh -c 'log show --last boot --predicate "process == \"WindowServer\"" --style compact 2>&1 | tail -n 40000'
-t metal-log.txt sh -c 'log show --last boot --predicate "subsystem BEGINSWITH \"com.apple.Metal\" OR subsystem BEGINSWITH \"com.apple.SkyLight\" OR subsystem BEGINSWITH \"com.apple.coreanimation\" OR subsystem == \"com.apple.iokit.IOAccelerator\"" --style compact 2>&1 | tail -n 30000'
+t nucleo.txt sh -c 'log show $LB --predicate "process == \"kernel\"" --style compact 2>&1 | grep -v -E "Sandbox: .*deny|AppleKeyStore" | tail -n 60000'
+t nucleo-gpu.txt sh -c 'log show $LB --predicate "process == \"kernel\"" --style compact 2>&1 | grep -i -E "nv|gpu|accel|framebuffer|IOFB|display|metal|pci|bar|anathema|agdc|presentment|iosurface|panic|assert" | tail -n 30000'
+t windowserver.txt sh -c 'log show $LB --predicate "process == \"WindowServer\"" --style compact 2>&1 | tail -n 40000'
+t metal-log.txt sh -c 'log show $LB --predicate "subsystem BEGINSWITH \"com.apple.Metal\" OR subsystem BEGINSWITH \"com.apple.SkyLight\" OR subsystem BEGINSWITH \"com.apple.coreanimation\" OR subsystem == \"com.apple.iokit.IOAccelerator\"" --style compact 2>&1 | tail -n 30000'
+t anathema-driver.txt sh -c 'a=$(command -v anathema-driver || ls /usr/local/bin/anathema-driver /Library/Anathema/anathema-driver 2>/dev/null | head -1); [ -n "$a" ] && { "$a" list; "$a" report /tmp/xnvg-driver-report.txt && cat /tmp/xnvg-driver-report.txt; }; cat /Library/Anathema/Drivers/state.json /Library/Anathema/Drivers/builtin.json'
 t fallos.txt sh -c 'ls -lat /Library/Logs/DiagnosticReports ~/Library/Logs/DiagnosticReports 2>&1 | head -60; for f in $(ls -t /Library/Logs/DiagnosticReports/*.panic /Library/Logs/DiagnosticReports/WindowServer* /Library/Logs/DiagnosticReports/*GPU* ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -12); do echo "===== $f"; head -c 60000 "$f"; echo; done'
 t pantallas.txt sh -c 'system_profiler SPDisplaysDataType -detailLevel full 2>&1 | grep -v -i serial; ioreg -l -w0 -r -c IODisplayConnect | grep -E "IODisplayEDID|DisplayProductName|IODisplayPrefsKey" | head -40'
 # the archive must not name the user or the machine: serials, UUIDs and MAC addresses out
