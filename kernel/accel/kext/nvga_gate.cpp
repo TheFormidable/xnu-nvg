@@ -78,6 +78,58 @@ static IOService *nvga_rm_service(IOService *provider)
     return found;
 }
 
+// When every kext sits in the boot collection (Anathema on macOS 27), the PCI function is matched once with all
+// categories together: IOKit probes each candidate attached and detaches it again, and starts them only afterwards, so
+// NVGA's probe never sees XnuNvgRM, and nothing matches the function again. A probe that finds no XnuNvgRM waits for
+// the first publication of the XnuNvgRM on this function (its service registers once the GPU is up) and then has the
+// function matched again: the categories that already have their driver keep it, NVGA's probes once more and now finds
+// the RM. Any GPU, any macOS: where the RM was already there (the auxiliary collection of 15 and 26), nothing changes.
+// One wait per function; the record stays allocated (a few bytes per GPU and boot), because another GPU's publication
+// may still be reading it when this one's is done.
+struct nvga_rm_wait_rec {
+    IOService *pci;
+    volatile UInt32 done;
+};
+
+static bool nvga_rm_published(void *target, void *ref, IOService *rm, IONotifier *notifier)
+{
+    nvga_rm_wait_rec *w = static_cast<nvga_rm_wait_rec *>(target);
+    (void)ref;
+    if (!rm || rm->getProvider() != w->pci || !OSCompareAndSwap(0, 1, &w->done))
+        return true;   // another GPU's XnuNvgRM, or this one's already handled
+    IOLog("NVGA: XnuNvgRM publicado; se vuelve a emparejar el dispositivo para NVGA\n");
+    w->pci->setProperty("nvga-probe", "XnuNvgRM publicado: segundo intento");
+    w->pci->registerService(kIOServiceAsynchronous);
+    notifier->remove();
+    w->pci->release();
+    return true;
+}
+
+static void nvga_rm_wait(IOService *provider)
+{
+    if (provider->getProperty("nvga-rm-wait"))
+        return;   // already waiting (probes of one function are serialised by its matching)
+    nvga_rm_wait_rec *w = static_cast<nvga_rm_wait_rec *>(IOMalloc(sizeof(*w)));
+    OSDictionary *m = w ? IOService::serviceMatching("XnuNvgRM") : nullptr;
+    if (!m) {
+        if (w)
+            IOFree(w, sizeof(*w));
+        IOLog("NVGA: sin memoria para esperar a XnuNvgRM\n");
+        return;
+    }
+    provider->setProperty("nvga-rm-wait", kOSBooleanTrue);
+    provider->retain();
+    w->pci = provider;
+    w->done = 0;
+    IONotifier *n = IOService::addMatchingNotification(gIOFirstPublishNotification, m, nvga_rm_published, w, nullptr);
+    m->release();
+    if (!n && OSCompareAndSwap(0, 1, &w->done)) {
+        provider->removeProperty("nvga-rm-wait");
+        provider->release();
+        IOLog("NVGA: no se pudo esperar a XnuNvgRM; NVGA no se adjunta en este arranque\n");
+    }
+}
+
 IOService *NVGAccelerator::probe(IOService *provider, SInt32 *score)
 {
     char build[32] = {0};
@@ -95,13 +147,18 @@ IOService *NVGAccelerator::probe(IOService *provider, SInt32 *score)
     if (unproven) {
         IOLog("NVGA: macOS %s no es la build de la tabla (%s) y no se ha podido comprobar: %s; no se adjunta\n", build,
               NVGA_IOFAM_BUILD, unproven);
+        provider->setProperty("nvga-probe", unproven);   // the log of an early probe is often gone: ioreg keeps it
         return nullptr;
     }
     if (!nvga_rm_service(provider)) {
-        IOLog("NVGA: XnuNvgRM no está sobre este dispositivo; NVGA no se adjunta\n");
+        IOLog("NVGA: XnuNvgRM no está sobre este dispositivo todavía; NVGA lo espera\n");
+        provider->setProperty("nvga-probe", "XnuNvgRM todavía no está: esperando su publicación");
+        nvga_rm_wait(provider);
         return nullptr;
     }
-    return IOGraphicsAccelerator2::probe(provider, score);
+    IOService *r = IOGraphicsAccelerator2::probe(provider, score);
+    provider->setProperty("nvga-probe", r ? "aceptado" : "IOGraphicsAccelerator2::probe lo rechazó");
+    return r;
 }
 
 // ---- A3m ----

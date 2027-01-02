@@ -55,6 +55,7 @@ for f in "$O"/*.txt; do
 done
 ls -la "$O" > "$O/indice.txt"
 (cd "${O%/*}" && tar czf "$N.tgz" "$N") || exit 1
-cp "${O%/*}/$N.tgz" "$HOME/Desktop/" 2>/dev/null; mkdir -p /Users/Shared/xnvg-registros 2>/dev/null; cp "${O%/*}/$N.tgz" /Users/Shared/xnvg-registros/ 2>/dev/null; chmod 644 /Users/Shared/xnvg-registros/"$N.tgz" 2>/dev/null
-ls -la "$HOME/Desktop/$N.tgz" /Users/Shared/xnvg-registros/"$N.tgz" 2>/dev/null
+E="${HOME:-/var/root}/Desktop"; [ "$(id -u)" = 0 ] && [ -n "${XNVG_USER:-}" ] && E="/Users/$XNVG_USER/Desktop"
+cp "${O%/*}/$N.tgz" "$E/" 2>/dev/null; mkdir -p /Users/Shared/xnvg-registros 2>/dev/null; cp "${O%/*}/$N.tgz" /Users/Shared/xnvg-registros/ 2>/dev/null; chmod 644 /Users/Shared/xnvg-registros/"$N.tgz" 2>/dev/null
+ls -la "$E/$N.tgz" /Users/Shared/xnvg-registros/"$N.tgz" 2>/dev/null
 echo "LISTO: $N.tgz en el Escritorio. Arrástralo al chat de Claude."
