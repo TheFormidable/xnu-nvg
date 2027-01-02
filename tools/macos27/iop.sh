@@ -70,7 +70,8 @@ for f in "$V/Library/Preferences/com.apple.CoreDisplay.plist" "$V/System/Volumes
   [ -f "$f" ] && { P=$f; break; }
 done
 keys() { [ -n "$P" ] || { echo "sin archivo"; return; }; for k in useIOP useIOP_onIG; do printf '%s=%s ' "$k" "$($PB -c "Print :$k" "$P" 2>/dev/null || echo '-')"; done; echo; }
-echo "IOP: $V ($BUILD): UseIOPresentment $now; CoreDisplay: $(keys)"
+if [ "$(hexat "$C" "$SLOT" 32)" = "$(page_hash "$C" "$PAGE")" ]; then sig=cuadra; else sig="NO cuadra"; fi
+echo "IOP: $V ($BUILD): UseIOPresentment $now; firma de la página $PAGE: $sig; CoreDisplay: $(keys)"
 [ "$cmd" = estado ] && exit 0
 
 [ "$(id -u)" = 0 ] || [ -n "${IOP_PB:-}" ] || die "hace falta sudo: sudo sh $0 $cmd $V"
@@ -81,7 +82,7 @@ R="$V/Library/Application Support/xnu-nvg/iop"
 mkdir -p "$R"
 
 # antes de escribir: el hash guardado de la página debe ser el de la página tal como está
-[ "$(hexat "$C" "$SLOT" 32)" = "$(page_hash "$C" "$PAGE")" ] || die "la firma no cuadra con la página $PAGE: no toco nada"
+[ "$sig" = cuadra ] || die "la firma no cuadra con la página $PAGE: no toco nada"
 
 if [ "$cmd" = encender ]; then
   if [ "$now" = apagado ]; then
