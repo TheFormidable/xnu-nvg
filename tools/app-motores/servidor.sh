@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-only
 # Programa de las apps «Basalt» y «PolyStrata» (@MOTOR@): la primera vez baja Python, el código de la rama del fork y el
-# motor de su Release; luego pide un modelo, arranca el servidor local y abre la página. CUDA lo dejó listo arranque.
+# motor (el que lleva la app en Resources/motor o, si no, el de su Release); luego pide un modelo, arranca el servidor local y abre la página. CUDA lo dejó listo arranque.
 M=$(cd "$(dirname "$0")" && pwd -P); RES=$M/../Resources; MOTOR=@MOTOR@
 R=/Users/Shared/xnu-nvg-motores/xnu-nvg
 D="$HOME/Library/Application Support/xnu-nvg-$MOTOR"; LOG=$HOME/Library/Logs/xnu-nvg-$MOTOR.log
@@ -22,6 +22,7 @@ instalar() {
   rm -rf "$D/python" "$D/venv" "$D/src" "$D/$PKG"; tar -xzf "$D/python.tar.gz" -C "$D" && rm "$D/python.tar.gz" || return 1
   git clone -q --depth 1 -b $BRANCH https://github.com/TheFormidable/$REPO "$D/src" || return 1
   local u=https://github.com/TheFormidable/$REPO/releases/download/mac-intel-0.1 t=$PKG-macos-x86_64.tar.gz
+  [ ! -f "$RES/motor/$t" ] || u=$(cd "$RES/motor" && pwd -P); u="file://${u// /%20}"
   curl -fL --retry 3 -o "$D/$t" "$u/$t" && curl -fL --retry 3 -o "$D/SHA256SUMS" "$u/SHA256SUMS" || return 1
   [ "$(shasum -a 256 "$D/$t" | cut -d' ' -f1)" = "$(awk -v f=$t '{sub(/^\*/,"",$2)} $2==f{print $1}' "$D/SHA256SUMS")" ] || { echo "SHA-256 del motor no coincide"; return 1; }
   tar -xzf "$D/$t" -C "$D" && rm "$D/$t" && ln -sfn "$R/build" "$D/$PKG/cuda" || return 1
@@ -32,6 +33,11 @@ instalar() {
     "$D/venv/bin/pip" install -q -r "$D/src/terminal/requirements.txt"
   fi
 }
+# Basalt está hecho solo para la serie RTX 50 (compute 12.x; lo decidió su autor). Si la tarjeta no contesta, se intenta.
+if [ $MOTOR = Basalt ]; then
+  c=$("$R/vendor-local/cuda-sdk/bin/__nvcc_device_query" 2>/dev/null); c=${c%%,*}
+  case $c in ''|12[0-9]) ;; *) di "Basalt solo funciona con tarjetas RTX 50 (así lo hizo su autor) y esta es de compute ${c%?}.${c#${c%?}}. Usa llama.cpp, Ollama, Strata o PolyStrata, que sirven para todas las series." "Cerrar"; exit 1 ;; esac
+fi
 if [ ! -f "$D/listo" ]; then
   osascript -e "display dialog \"Solo la primera vez se instala $MOTOR (Python, su código y el motor, unos 300 MB).\" with title \"$MOTOR\" buttons {\"Cancelar\",\"Instalar\"} default button 2 cancel button 1" >/dev/null 2>&1 || exit 0
   osascript -e "display notification \"Instalando…\" with title \"$MOTOR\"" >/dev/null 2>&1
