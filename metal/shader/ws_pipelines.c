@@ -136,6 +136,12 @@ static int render_state(const char *spec, struct nvg_render_state *rs)
         p += used;
         if (*p == ',') p++;
     }
+    /* WSP_SAMPLES=<n>, WSP_STENCIL=1, WSP_DEPTH=1: the same pipelines as an app draws them, multisampled or with a depth
+     * and stencil attachment it writes (what the driver's compiler adds sections for) */
+    const char *e;
+    if ((e = getenv("WSP_SAMPLES")) && atoi(e) > 1) rs->samples = (uint32_t)atoi(e);
+    if ((e = getenv("WSP_STENCIL")) && *e == '1') rs->stencil_write = 1;
+    if ((e = getenv("WSP_DEPTH")) && *e == '1') rs->depth_write = 1;
     return rs->color_count ? 0 : -1;
 }
 
@@ -308,7 +314,11 @@ static int run(int argc, char **argv)
             else {
                 keep_nvuc(f[1], f[5], st.nvuc, st.nvuc_len);
                 struct nvg_s3_mem m; int mr = nvg_s3_nvuc_memory(st.nvuc, st.nvuc_len, &m);
-                printf("%s\tOK\t%s alone: nvuc %zu memory %d%s\n", f[1], f[5], st.nvuc_len, mr, mr == 0 && m.unknown_op ? " (an unknown opcode, taken as touching memory)" : "");
+                uint32_t kind = 0;   /* a section the packer would refuse (nvg_s3_blob_pack), as the R jobs check */
+                if (nvg_s3_nvuc_unknown_kind(st.nvuc, st.nvuc_len, &kind))
+                    printf("%s\tFAIL\tblob\t%s NVuc has section kind 0x%x, which no S3 export of that stage has shown\n", f[1], f[5], kind);
+                else
+                    printf("%s\tOK\t%s alone: nvuc %zu memory %d%s\n", f[1], f[5], st.nvuc_len, mr, mr == 0 && m.unknown_op ? " (an unknown opcode, taken as touching memory)" : "");
             }
             nvg_shader_stage_free(&st);
             free(air);
