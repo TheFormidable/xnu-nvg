@@ -16,8 +16,8 @@ env:
   # whose PTX the driver compiles for the RTX 50 (clang 19 writes nothing newer). Strata's build script names its own.
   CUDA_ARCHS: 75;80;90
   LLAMA_REF: b13705
-  POLY_REF: 86d305043            # TheFormidable/PolyStrata experimental/macos-intel-cuda-739e18e (upstream 739e18e9)
-  STRATA_REF: 612e4b9bc          # TheFormidable/Strata mac-intel-cuda-64056e7d (upstream 64056e7d)
+  POLY_REF: e3ff58b              # TheFormidable/PolyStrata experimental/macos-intel-cuda-739e18e (upstream 739e18e9)
+  STRATA_REF: e4d1b6c            # TheFormidable/Strata mac-intel-cuda-64056e7d (upstream 64056e7d)
   BASALT_REF: 240bfedc4          # TheFormidable/basalt macos-intel-354283a (upstream 354283a)
   OLLAMA_TAG: v0.40.25           # still the latest release
   OLLAMA_REF: 370dbc51be0d99d9de6c72e86fa7fb145fe6ee7f
@@ -29,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [llama-app, strata, strata-poly]   # ollama-app passed in run 53233010117; basalt is for sm_120 only (its author's choice)
+        engine: [strata, strata-poly]   # ollama-app passed in run 53233010117, llama-app in 53242751328; basalt is for sm_120 only (its author's choice)
     env:
       NVG_TOOLKIT_NO_EXTRAS: 1
       ENGINE: ${{ matrix.engine }}
