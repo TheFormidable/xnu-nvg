@@ -24,6 +24,8 @@ jobs:
       matrix:
         release: ${{ fromJSON(github.event.inputs.releases || '["12","13","14","27"]') }}
         cc: ['7.5', '8.6', '8.9']
+        # a third of the system each: with a whole release in one job GitHub shut the runner down after 2 to 3 h
+        part: [Frameworks, PrivateFrameworks, resto]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -44,20 +46,26 @@ jobs:
         run: VULKAN_INCLUDE=$PWD/vkh/include bash metal/shader/ws_pipelines_build.sh /tmp/ws llvm-config-20
       - name: macOS ${{ matrix.release }} metallibs (Apple's restore image, ranged reads)
         run: bash metal/shader/metallib_apple.sh ${{ matrix.release }} /tmp/apple
-      - name: test_generaciones cc ${{ matrix.cc }}
+      - name: test_generaciones cc ${{ matrix.cc }}, ${{ matrix.part }}
         run: |
           set +e
+          R=$(ls -d /tmp/apple/*/ | head -n 1); mkdir -p /tmp/part; n=0
+          while IFS= read -r f; do n=$((n + 1)); ln -s "$f" "/tmp/part/$(echo "${f#"$R"}" | tr "/ " "__")"; done < <(
+            case "${{ matrix.part }}" in
+              Frameworks|PrivateFrameworks) find "$R/System/Library/${{ matrix.part }}" -name '*.metallib' -type f ;;
+              *) find "$R" -name '*.metallib' -type f -not -path "$R/System/Library/Frameworks/*" -not -path "$R/System/Library/PrivateFrameworks/*" ;;
+            esac)
           GEN_JOBS=2 GEN_CC=${{ matrix.cc }} GEN_OUT=/tmp/gen LLVM_AS=llvm-as-20 LLVM_DIS=llvm-dis-20 \
-            bash metal/shader/test_generaciones.sh /tmp/ws/ws_pipelines /tmp/nvlib "$(ls -d /tmp/apple/*/ | head -n 1)" > /tmp/gen.log 2>&1
+            bash metal/shader/test_generaciones.sh /tmp/ws/ws_pipelines /tmp/nvlib /tmp/part > /tmp/gen.log 2>&1
           r=$?
           mkdir -p /tmp/keep; grep -E '^GENERACIONES|^  ' /tmp/gen.log | tee /tmp/keep/veredicto.txt
           cp /tmp/gen/rechazos.txt /tmp/keep/ 2>/dev/null
           for f in /tmp/gen/sys.*/results.tsv; do [ -f "$f" ] && cut -f1-4 "$f" > /tmp/keep/$(basename "$(dirname "$f")").tsv; done
-          { echo "macOS ${{ matrix.release }}, cc ${{ matrix.cc }}, $(git rev-parse --short HEAD)"; cat /tmp/keep/veredicto.txt; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "macOS ${{ matrix.release }}, cc ${{ matrix.cc }}, ${{ matrix.part }} ($n metallib), $(git rev-parse --short HEAD)"; cat /tmp/keep/veredicto.txt; } >> "$GITHUB_STEP_SUMMARY"
           exit $r
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: generaciones-${{ matrix.release }}-cc${{ matrix.cc }}
+          name: generaciones-${{ matrix.release }}-cc${{ matrix.cc }}-${{ matrix.part }}
           path: /tmp/keep
           if-no-files-found: ignore
