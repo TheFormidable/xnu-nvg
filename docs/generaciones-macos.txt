@@ -1,0 +1,8 @@
+# test_generaciones.sh (cc 7.5 8.6 8.9 frente a la RTX 50) con los shaders del escritorio de cada macOS que no está en el
+# Mac de Isaac: QuartzCore, SkyLight, CoreImage y CoreDisplay de la imagen de restauración de Apple
+# (metal/shader/metallib_apple.sh), más las 889 operaciones de ws_ops.py. Nube, libs NVIDIA 620.85.02 Linux, LLVM 20.
+# Una línea por versión: commit, versión y build, veredicto, y lo que falla también en la RTX 50 (no cuenta como rechazo).
+commit 541eef8 ws_pipelines.c sha256 4ee23633c09ec11f276c018019d2cc0108e2dd7990deb4068d4273d4006bf6e2 macOS 12.6.1 21G217 (15 metallib): GENERACIONES PASS cc 7.5 8.6 8.9: all 1868 that the RTX 50 takes (889 ops, 979 metallib jobs); en la 50 fallan 0
+commit 541eef8 ws_pipelines.c sha256 4ee23633c09ec11f276c018019d2cc0108e2dd7990deb4068d4273d4006bf6e2 macOS 13.6 22G120 (15 metallib): GENERACIONES PASS cc 7.5 8.6 8.9: all 1871 that the RTX 50 takes (889 ops, 986 metallib jobs); en la 50 fallan 4 (imageblocks fuera del modo tile)
+commit 541eef8 ws_pipelines.c sha256 4ee23633c09ec11f276c018019d2cc0108e2dd7990deb4068d4273d4006bf6e2 macOS 14.6.1 23G93 (15 metallib): GENERACIONES PASS cc 7.5 8.6 8.9: all 1753 that the RTX 50 takes (889 ops, 875 metallib jobs); en la 50 fallan 11 (imageblocks fuera del modo tile)
+commit 541eef8 ws_pipelines.c sha256 4ee23633c09ec11f276c018019d2cc0108e2dd7990deb4068d4273d4006bf6e2 macOS 27.3.1 26C91 (14 metallib): GENERACIONES PASS cc 7.5 8.6 8.9: all 2009 that the RTX 50 takes (889 ops, 1133 metallib jobs); en la 50 fallan 13 (imageblocks fuera del modo tile)

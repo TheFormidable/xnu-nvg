@@ -2,7 +2,7 @@
 # Every card generation NVIDIA's 620.85.02 drives (cc 7.5, 8.6, 8.9 against the RTX 50) over the system shaders of the
 # macOS releases that are not on Isaac's Mac: 12, 13, 14 and 27 (docs/GENERACIONES.md). Apple's metallibs come from
 # Apple's restore image in the runner (metal/shader/metallib_apple.sh) and never leave it: only the verdicts and the
-# list of refusals are kept as artifacts.
+# list of refusals are kept as artifacts. Two compiles at a time: with four, GitHub shut the runner down twice on macOS 14 (probably memory: MPS kernels).
 name: generaciones-macos
 on:
   push:   # a dispatch needs the file on the default branch: a push of this file (or of the fetch script) runs it
@@ -47,7 +47,7 @@ jobs:
       - name: test_generaciones cc ${{ matrix.cc }}
         run: |
           set +e
-          GEN_CC=${{ matrix.cc }} GEN_OUT=/tmp/gen LLVM_AS=llvm-as-20 LLVM_DIS=llvm-dis-20 \
+          GEN_JOBS=2 GEN_CC=${{ matrix.cc }} GEN_OUT=/tmp/gen LLVM_AS=llvm-as-20 LLVM_DIS=llvm-dis-20 \
             bash metal/shader/test_generaciones.sh /tmp/ws/ws_pipelines /tmp/nvlib "$(ls -d /tmp/apple/*/ | head -n 1)" > /tmp/gen.log 2>&1
           r=$?
           mkdir -p /tmp/keep; grep -E '^GENERACIONES|^  ' /tmp/gen.log | tee /tmp/keep/veredicto.txt

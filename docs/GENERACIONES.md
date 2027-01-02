@@ -39,14 +39,29 @@ nuestro código daba por hecho de la RTX 5050, la única probada, y cómo queda 
 
 ## Versiones de macOS (de Monterey a 27)
 
-| macOS | Tablas del acelerador | Shaders del sistema en la prueba | Cargado alguna vez |
+| macOS | Tablas del acelerador | Shaders del escritorio por serie (RTX 20-40 frente a la 50) | Cargado alguna vez |
 |---|---|---|---|
-| 12 Monterey | sin datos: hace falta el KDK 12.7 de Apple | sin metallib | no |
-| 13 Ventura, 14 Sonoma | iguales a 24H241 (kernel/accel/README.md) | sin metallib | no |
-| 15 Sequoia (24H241, 24H350) | medidas | sí (24H241) | sí, RTX 5050 y RTX 4060 |
-| 26 Tahoe (25G450) | medidas | sí (25G342 y 25G450) | sí, RTX 5050 |
-| 27 | casi iguales (kernel/accel/README.md) | sin metallib | no |
+| 12 Monterey | 21G217 (12.6.1), de los binarios de la imagen de Apple, sin KDK: igual que 24H241 salvo el hueco 50 de `IOAccelMemoryMap` (reservado en 12; NVGA no lo usa). La guardia ve 19 de 31 testigos | PASS (12.6.1) | no |
+| 13 Ventura | iguales a 24H241 (KDK 22H722) | PASS (13.6) | no |
+| 14 Sonoma | iguales a 24H241 (KDK 23J643) | PASS (14.6.1) | no |
+| 15 Sequoia (24H241, 24H350) | medidas | PASS (24H241) | sí, RTX 5050 y RTX 4060 |
+| 26 Tahoe (25G450) | medidas | PASS en el Mac (25G342 y 25G450) | sí, RTX 5050 |
+| 27 | casi iguales (kernel/accel/README.md) | PASS (27.3.1) | no |
 
-Huecos concretos: el KDK de 12.7 y los metallib de /System/Library de 12, 13, 14 y 27 (se copian de un Mac o
-de una máquina virtual con esa versión, y nunca se suben a un repositorio público). Además, hoy los binarios piden
-como mínimo macOS 15: bajar a 12 es un trabajo aparte, sin empezar.
+Los metallib de 12, 13, 14 y 27 salen en la nube de la imagen de restauración de Apple (`metal/shader/metallib_apple.sh`,
+que solo lee los trozos de esos archivos) y nunca se suben a un repositorio. «Escritorio» es el mismo conjunto que la
+línea de 24H241: QuartzCore, SkyLight, CoreImage y CoreDisplay (14 o 15 metallib por versión), más las 889 operaciones de
+`ws_ops.py`. El resto del sistema (MPS, RealityKit, apps: unos 20 000 shaders por versión) lo pasa la CI
+`generaciones-macos` (manual, o al cambiar ese archivo o el script). Veredictos y commit: `docs/generaciones-macos.txt`.
+
+Lo que hizo falta para que pasen (2-ene):
+- 12 y 13: `llvm.experimental.noalias.scope.decl`, que escribe el inliner de LLVM con la AIR de esas versiones, dejaba sin
+  NVuc al compilador de NVIDIA en todas las series, la RTX 50 incluida (40 shaders del escritorio): air2nvvm lo quita.
+- 12 y 13: `@_ZL14unused_sampler` de QuartzCore, una global que nadie lee y cuyo valor nombra un estado de sampler, hacía
+  fallar la traducción (165 shaders, también en la 50): air2nvvm la borra antes de los samplers.
+- 27 en RTX 20-40: `IMAD.WIDE` con un operando en el banco constante (opcode 0x625) va en `nvg_s3_opclass.h`; sus sumandos
+  de 64 bits van en la sección 16 de un vértice, que ya se acepta (319f049).
+
+Lo que sigue fallando en todas las series por igual: los shaders con imageblocks fuera del modo tile (ninguno en 12, 4 en 13,
+11 en 14, 13 en 15 y 27). Además, hoy los binarios piden como mínimo macOS 15: bajar a 12 es un trabajo aparte, sin
+empezar, y antes de cargar NVGA en 12 hay que leer uno a uno los 12 testigos que la guardia no encuentra.
