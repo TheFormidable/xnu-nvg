@@ -9,7 +9,8 @@ nuestro código daba por hecho de la RTX 5050, la única probada, y cómo queda 
 |---|---|---|---|
 | Generación para el compilador de shaders | lista de números PCI por generación | la que da el driver: compute capability de `VK_NV_cuda_kernel_launch` (`nvg_shader_set_arch`); sin ella, el número PCI | sin tarjeta |
 | Funciones que el compilador de NVIDIA no admite antes de la RTX 50 (`fptoui.sat`, `exp2`, `rint`, `round`, `i128` en `mad_sat`) | se le pasaban: sin NVuc (`nvg_s3_compile 4`) o el compilador se cerraba | escritas con otras operaciones (`X.preBlackwell`, air2nvvm) | 888 operaciones en cc 7.5, 8.6, 8.9 y 12.0 |
-| Sección vacía del NVuc (0x3e) | rechazada | aceptada: un registro vacío no dice nada | shaders del sistema |
+| Sección 0x3e del NVuc (color de un fragmento que solo escribe constantes, en sus cuatro palabras) | rechazada | aceptada, vacía o con el color | shaders del sistema y ws_ops.py (sample-positions y stencil-export de la 4060) |
+| Tabla de saltos (16 y 0x1210) en vértices y teselación | rechazada | aceptada como en cómputo, por analogía y sin medir | ws_ops.py: rsqrt, rint y round en un vértice |
 | Byte de generación del NVuc (+0x12) | se exigía el de la RTX 50 | cualquiera | 27e19ec |
 | Instrucciones de sm_75 a sm_89 fuera de la tabla de memoria | tomadas como acceso a memoria | PLOP3, I2I, F2IP y UIMAD.WIDE: sin memoria (nvdisasm) | censo de 888 operaciones |
 | Cabecera de texturas y warps por SM en las plantillas del dispositivo | las de la RTX 50: `hopperTextureHeader: true`, `warpsPerSM` 48 | cabecera V2 solo desde Hopper (open-gpu-doc: `clc997tex.h` no la tiene, `clcb97tex.h` sí), `false` en Turing, Ampere y Ada; 32 warps en Turing | sin tarjeta; en cc 8.9 no cambia las instrucciones de los shaders del sistema |
