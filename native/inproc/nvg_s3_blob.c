@@ -57,7 +57,10 @@ static int kind_known(uint32_t stage, uint32_t k) {
     /* 78 (no data, aux 0xffff0000) in a vertex stage that instances the views of a multiview pass in the shader
      * (multiviewInShaderViewInstancing): the driver's own export of oracle omv (k1-results/vissum-20261215/omv, 013-0),
      * whose state words are otab's */
-    case NVG_S3_STAGE_VERTEX: return k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83 || k == 78;
+    /* 16 in a vertex stage: the constants NVIDIA's compiler puts in c[0x1], as in compute and fragment stages. Before
+     * the RTX 50 it writes the 64-bit addends of IMAD.WIDE there (macOS 27.3.1's QuartzCore stroke_*_vert on cc 7.5 to
+     * 8.9: 8, 16 and 32 for c[0x1][0x0], [0x8] and [0x10]); not yet seen in the driver's own export of a vertex stage */
+    case NVG_S3_STAGE_VERTEX: return k == 16 || k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83 || k == 78;
     /* pb48: the kinds of the vertex stage's export (45 53 54 55 58 83) in both tessellation stages */
     case NVG_S3_STAGE_TESS_CONTROL: case NVG_S3_STAGE_TESS_EVAL: return k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83;
     /* 16 and 0x1210 in a fragment stage: a BRX jump table in c[0x1] and its relocations (a switch NVIDIA's compiler

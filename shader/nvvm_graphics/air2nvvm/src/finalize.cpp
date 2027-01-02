@@ -14,9 +14,15 @@ void Translation::dropAir() {
   std::vector<NamedMDNode *> mds;
   for (NamedMDNode &N : M.named_metadata()) mds.push_back(&N);
   for (NamedMDNode *N : mds) N->eraseFromParent();
+  std::vector<Instruction *> hints;
   for (Instruction &I : instructions(entry)) {  // AIR's tbaa/alias scopes/loop hints are left as they are; strip debug locs
     I.setDebugLoc(DebugLoc());
+    // llvm.experimental.noalias.scope.decl (LLVM's inliner writes it for the noalias arguments of the AIR of macOS 12
+    // and 13): only a hint, and NVIDIA's compiler gives no NVuc for a stage that has one, on every generation
+    if (auto *ii = dyn_cast<IntrinsicInst>(&I))
+      if (ii->getIntrinsicID() == Intrinsic::experimental_noalias_scope_decl) hints.push_back(ii);
   }
+  for (Instruction *I : hints) I->eraseFromParent();
   for (GlobalVariable &g : M.globals()) {
     unsigned as = g.getAddressSpace();
     // 5: a ray query (nvmtl.rq, the private global NVIDIA's frontend gives rayQueryEXT)

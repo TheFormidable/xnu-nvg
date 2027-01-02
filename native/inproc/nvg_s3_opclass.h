@@ -46,7 +46,9 @@
  * No opcode means one class there and another on sm_120, so one table serves all; the rows marked sm_75 to sm_89 are new.
  * 2027-01-01 (test_generaciones.sh: ws_ops.py's 888 modules for cc 7.5, 8.6 and 8.9): four ALU opcodes only those
  * generations' compilers emit, named by nvdisasm 13.5.37 (-b SM75/SM86/SM89): 0x21f PLOP3.LUT, 0x238 I2I.S16.S32.SAT,
- * 0x243 F2IP.U8.F32.TRUNC.NTZ, 0x2a5 UIMAD.WIDE.U32; none touches memory. */
+ * 0x243 F2IP.U8.F32.TRUNC.NTZ, 0x2a5 UIMAD.WIDE.U32; none touches memory.
+ * 2027-01-02 (the same test over macOS 27.3.1's QuartzCore, stroke_*_vert): 0x625, which nvdisasm 13.5.37 -b SM89 names
+ * IMAD.WIDE(.U32) R, R, R, c[bank][offset]: the 0x225 ALU with its third operand in a constant bank, no memory. */
 #ifndef NVG_S3_OPCLASS_H
 #define NVG_S3_OPCLASS_H
 #include <stdint.h>
@@ -176,6 +178,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x589, 0 },   /* SHFL */
     { 0x607, 0 },   /* SEL */
     { 0x624, 0 },   /* IMAD (sm_75 to sm_89) */
+    { 0x625, 0 },   /* IMAD.WIDE with a constant-bank operand (sm_75 to sm_89) */
     { 0x627, 0 },   /* IMAD (sm_75 to sm_89) */
     { 0x7ac, 0 },   /* LDCU */
     { 0x802, 0 },   /* MOV */

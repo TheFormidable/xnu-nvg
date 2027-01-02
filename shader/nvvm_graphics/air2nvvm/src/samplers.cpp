@@ -4,6 +4,18 @@
 namespace a2n {
 
 void Translation::lowerStaticSamplers() {
+  // a module-local global nobody reads whose initializer names a sampler state (QuartzCore of macOS 12 and 13:
+  // @_ZL14unused_sampler = internal constant %"struct.metal::sampler" { ptr addrspace(2) @__air_sampler_state }) is
+  // the only constant expression over that state: dead, so it goes, and with it what it alone kept alive
+  std::function<bool(const Constant *)> namesState = [&](const Constant *c) {
+    if (auto *gv = dyn_cast<GlobalVariable>(c)) return gv->getName().starts_with("__air_sampler_state");
+    for (const Use &o : c->operands()) if (auto *k = dyn_cast<Constant>(o.get()); k && namesState(k)) return true;
+    return false;
+  };
+  bool dead = false;
+  for (GlobalVariable &g : make_early_inc_range(M.globals()))
+    if (g.hasLocalLinkage() && g.use_empty() && g.hasInitializer() && namesState(g.getInitializer())) { g.eraseFromParent(); dead = true; }
+  if (dead) for (GlobalVariable &g : M.globals()) if (g.getName().starts_with("__air_sampler_state")) g.removeDeadConstantUsers();
   // a program-scope table of constexpr samplers (constant sampler t[n] = {...}): each load of an entry becomes the
   // selection of its sampler state by the index, so every use below is an instruction (S10, audit3 s10_samplers)
   for (GlobalVariable &g : make_early_inc_range(M.globals())) {
