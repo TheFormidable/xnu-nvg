@@ -15,3 +15,8 @@ commit 563d120 macOS 27.3.1 26C91 Frameworks: GENERACIONES PASS cc 7.5 8.6 8.9: 
 # Único rechazo visto, 13.6 PrivateFrameworks cc 7.5 y 8.9 (2 de 14320): CoreRE (RealityKit). El compilador de NVIDIA se cerraba
 # con 5 fragmentos en 12 a 27 y en todas las series, la 50 incluida: 250-470 trabajos por versión. Arreglado en b619489 (air2nvvm,
 # GEP sobre alloca): CoreRE default.metallib queda con 0 cierres en 12, 13, 14 y 27.
+# Sistema completo en la CI, run 53324039708 sobre 3769112 (= e899ace en shaders), todas las partes, cc 7.5 8.6 8.9:
+commit e899ace macOS 13.6 22G120 PrivateFrameworks: GENERACIONES PASS: all 14598 that the RTX 50 takes (889 ops, 14356 metallib jobs); resto: PASS all 7854 (7650 metallib jobs); Frameworks: PASS all 10219
+commit e899ace macOS 14.6.1 23G93 PrivateFrameworks: GENERACIONES PASS: all 14796 that the RTX 50 takes (889 ops, 15317 metallib jobs); resto: PASS all 7387 (8087 metallib jobs); Frameworks: PASS all 10500
+commit e899ace macOS 27.3.1 26C91 PrivateFrameworks: GENERACIONES PASS: all 31920-31922 that the RTX 50 takes (889 ops, 41300 metallib jobs); resto: PASS all 8970 (10016 metallib jobs); Frameworks: PASS all 11628
+# macOS 12.6.1 entero: run 53348528741 (en curso). En la nube, la RTX 50 en PrivateFrameworks + resto: 0 cierres en 17622 trabajos.

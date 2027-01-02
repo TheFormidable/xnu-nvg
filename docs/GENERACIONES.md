@@ -54,8 +54,11 @@ línea de 24H241: QuartzCore, SkyLight, CoreImage y CoreDisplay (14 o 15 metalli
 `ws_ops.py`. El resto del sistema (MPS, RealityKit, apps: unos 20 000 shaders por versión) lo pasa la CI
 `generaciones-macos` (manual, o al cambiar ese archivo o el script). Veredictos y commit: `docs/generaciones-macos.txt`.
 
-CI en 563d120: Frameworks (unos 10 000 trabajos por versión) PASS en 12, 13, 14 y 27 con las tres series. PrivateFrameworks
-y el resto no caben en un runner de GitHub: se pasan de las 6 h o lo pierden, y quedan sin veredicto.
+Sistema completo (CI en e899ace, tres partes por versión): PASS en 13, 14 y 27 con las tres series (32 000 a 52 000
+trabajos por versión). 12: Frameworks PASS; el resto, en curso. Antes no cabía en GitHub porque la parte «resto» repetía todo
+el sistema (af7329b) y porque los cierres del compilador reiniciaban el proceso una y otra vez.
+- SceneKit (e899ace): exp2 de un entero que llega a una lectura de textura derivada (scn_ssao_compute, RTX 50) se escribe
+  exacto desde los bits. Una alloca cuya dirección se guarda en memoria (commonprofile, todas las series) pasa por SROA al final.
 - RealityKit (CoreRE, 12 a 27): el compilador de NVIDIA se cerraba, en todas las series, con un GEP directo sobre una alloca
   cuyo tipo era el de su primer miembro. Pasaba con fsRealityPbr, fsSimpleWater, fsMeshSoftShadowReceiver* y
   fsRealityShadowReceiver. air2nvvm lo escribe con el tipo de la alloca (b619489): 0 cierres. Lo que CoreRE aún no traduce
