@@ -96,3 +96,36 @@ jobs:
             build/paquete/xnu-nvg-${{ inputs.version }}-lite.sha256
           if-no-files-found: error
           retention-days: 14
+  # The lite package also goes to a draft release (paquetes-prueba), never published: only collaborators see it, and its
+  # assets download from GitHub's release host, which every session can reach, where an artifact's storage host changes
+  # from run to run. The four newest packages are kept.
+  borrador:
+    needs: compilar
+    if: success() && inputs.version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      V: ${{ inputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: xnu-nvg-${{ inputs.version }}-lite
+      - name: Subir al borrador paquetes-prueba
+        run: |
+          set -eu
+          id=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.draft and .tag_name == "paquetes-prueba") | .id' | head -1)
+          if [ -z "$id" ]; then
+            id=$(gh api -X POST "repos/$GH_REPO/releases" -f tag_name=paquetes-prueba -f name="Paquetes de prueba (borrador, no publicar)" \
+              -f body="Paquetes lite de prueba que compila compilar.yml. Borrador: no se publica." -F draft=true -F prerelease=true --jq .id)
+          fi
+          for f in "xnu-nvg-$V-lite.pkg" "xnu-nvg-$V-lite.sha256"; do
+            old=$(gh api "repos/$GH_REPO/releases/$id/assets?per_page=100" --jq ".[] | select(.name == \"$f\") | .id")
+            [ -z "$old" ] || gh api -X DELETE "repos/$GH_REPO/releases/assets/$old"
+            gh api -X POST -H "Content-Type: application/octet-stream" --input "$f" \
+              "https://uploads.github.com/repos/$GH_REPO/releases/$id/assets?name=$f" --jq '.name + " " + (.size|tostring)'
+          done
+          gh api "repos/$GH_REPO/releases/$id/assets?per_page=100" --jq 'sort_by(.created_at) | reverse | .[8:] | .[].id' |
+            while read -r a; do gh api -X DELETE "repos/$GH_REPO/releases/assets/$a"; done
