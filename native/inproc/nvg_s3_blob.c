@@ -57,9 +57,14 @@ static int kind_known(uint32_t stage, uint32_t k) {
     /* 78 (no data, aux 0xffff0000) in a vertex stage that instances the views of a multiview pass in the shader
      * (multiviewInShaderViewInstancing): the driver's own export of oracle omv (k1-results/vissum-20261215/omv, 013-0),
      * whose state words are otab's */
-    case NVG_S3_STAGE_VERTEX: return k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83 || k == 78;
+    /* 16 and 0x1210 in a vertex or tessellation stage: the fragment stage's jump table below, which RTX 20 to 40 compilers
+     * emit in a vertex function of rsqrt, rint or round (test_generaciones.sh, ws_ops.py); NOT measured on a driver export
+     * of a vertex stage, taken by analogy as the compute stage's */
+    case NVG_S3_STAGE_VERTEX: return k == 23 || k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83 || k == 78 ||
+                                     k == 16 || k == 0x1210u;
     /* pb48: the kinds of the vertex stage's export (45 53 54 55 58 83) in both tessellation stages */
-    case NVG_S3_STAGE_TESS_CONTROL: case NVG_S3_STAGE_TESS_EVAL: return k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83;
+    case NVG_S3_STAGE_TESS_CONTROL: case NVG_S3_STAGE_TESS_EVAL: return k == 45 || k == 53 || k == 54 || k == 55 || k == 58 || k == 83 ||
+                                                                      k == 16 || k == 0x1210u;
     /* 16 and 0x1210 in a fragment stage: a BRX jump table in c[0x1] and its relocations (a switch NVIDIA's compiler
      * lowered to an indirect branch). pb46 (K1 24H241, layout_oracle switch): the driver's own export of such a
      * fragment carries both sections and the state nvg_s3_state_graphics builds, no word changed (s3_states.py: none) */
@@ -77,13 +82,20 @@ static int kind_known(uint32_t stage, uint32_t k) {
     }
 }
 
-/* a record with no data, no size and no word set states nothing but its kind (0x3e in the fragments of WindowServer's
- * fixed_frag on an RTX 20 to 40, which write constants alone): the driver's to read, never a reason to refuse */
+/* a record with no data, no size and no word set states nothing but its kind: the driver's to read, never a reason to refuse */
 static int record_empty(const uint8_t *r) {
     for (uint32_t o = 4; o < UC_REC; o++) if (r[o]) return 0;
     return 1;
 }
-static int record_known(uint32_t stage, const uint8_t *r) { return record_empty(r) || kind_known(stage, rd32(r)); }
+/* 0x3e (62) in a fragment stage before the RTX 50: the colour a fragment that writes constants alone returns, inline in
+ * the record's four words, no data (a fragment of float4(0, 1, 0, 1): 0 3f800000 0 3f800000; WindowServer's fixed_frag
+ * of zeros: an empty record). The RTX 50's compiler leaves it out; the driver reads it from the NVuc as it does on Linux */
+static int record_constant_colour(uint32_t stage, const uint8_t *r) {
+    return stage == NVG_S3_STAGE_FRAGMENT && rd32(r) == 62u && rd32(r + 4) == 0 && !rd32(r + 8) && !rd32(r + 12);
+}
+static int record_known(uint32_t stage, const uint8_t *r) {
+    return record_empty(r) || record_constant_colour(stage, r) || kind_known(stage, rd32(r));
+}
 
 static int uc_check(const uint8_t *uc, size_t len, uint32_t *n, uint32_t *total, uint64_t *base) {
     if (len < UC_SECTIONS || memcmp(uc, "NVuc", 4) || rd32(uc + 4) != 1) return NVG_S3_BAD_NVUC;

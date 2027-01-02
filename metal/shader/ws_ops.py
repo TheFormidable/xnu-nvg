@@ -108,6 +108,12 @@ def one(a):
     return 'S\t%s\t%s\tm\t-\t%s\n' % (st + '.' + n, f + '.air', 'fragment' if st == 'f' else 'vertex')
 with cf.ThreadPoolExecutor(8) as p:
     R = list(p.map(one, [(*o, s, t) for s, t in (('f', FRAG), ('k', KERN), ('v', VERT)) for o in ops]))
+# a fragment that writes constants alone (reads nothing): RTX 20 to 40 compilers add a record with the colour (0x3e)
+CONST = FRAG.replace('%%x = extractelement <4 x float> %%p, i64 0\n%s%%v = insertelement <4 x float> %%p, float %%r, i64 1\nret <4 x float> %%v',
+                     'ret <4 x float> <float 0.0, float 1.0, float 0.0, float 1.0>') % ''
+open(D + 'f.constant.ll', 'w').write(PRE + CONST + MODS)
+r = subprocess.run([AS, D + 'f.constant.ll', '-o', D + 'f.constant.air'], capture_output=True, text=True)
+R.append('ERR constant ' + r.stderr[:200] if r.returncode else 'S\tf.constant\t%sf.constant.air\tm\t-\tfragment\n' % D)
 er = [r for r in R if r.startswith('ERR')]
 if er: sys.exit('ws_ops: ' + er[0][:300])
 open(D + 'jobs', 'w').writelines(R)

@@ -274,6 +274,13 @@ int main(void) {
     CHECK(!nvg_s3_nvuc_unknown_kind(em, sizeof em, &kk));
     wr(em + 0x30, 1);
     CHECK(nvg_s3_nvuc_unknown_kind(em, sizeof em, &kk) && kk == 0x3e);
+    /* 0x3e in a fragment with its four words: the constant colour (float4(0, 1, 0, 1)) of a fragment that writes constants
+     * alone, inline (RTX 20 to 40); with data behind it, or in another stage, it stays unknown */
+    uint8_t fc[128]; memcpy(fc, em, sizeof fc); memset(fc + 0x20, 0, 0x20); wr(fc + 0x20, 0x3e);
+    wr(fc + 0x34, 0x3f800000u); wr(fc + 0x3c, 0x3f800000u); fc[0x10] = NVG_S3_STAGE_FRAGMENT; fc[0x11] = 0;   /* the stage (u16 at 0x10) */
+    CHECK(nvg_s3_nvuc_stage(fc, sizeof fc) == NVG_S3_STAGE_FRAGMENT && !nvg_s3_nvuc_unknown_kind(fc, sizeof fc, &kk));
+    wr(fc + 0x28, 0x40);
+    CHECK(nvg_s3_nvuc_unknown_kind(fc, sizeof fc, &kk) && kk == 0x3e);
     CHECK(strstr(what, "99(16)") && strstr(what, "first unknown record 00000063"));
     /* +0x12 is the card's generation (1 Turing, 2 Ampere, 5 Ada, 4 Blackwell): every one is a compute NVuc */
     for (unsigned g = 1; g <= 5; g++) {
