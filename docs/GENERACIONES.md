@@ -12,6 +12,7 @@ nuestro código daba por hecho de la RTX 5050, la única probada, y cómo queda 
 | Sección vacía del NVuc (0x3e) | rechazada | aceptada: un registro vacío no dice nada | shaders del sistema |
 | Byte de generación del NVuc (+0x12) | se exigía el de la RTX 50 | cualquiera | 27e19ec |
 | Instrucciones de sm_75 a sm_89 fuera de la tabla de memoria | tomadas como acceso a memoria | PLOP3, I2I, F2IP y UIMAD.WIDE: sin memoria (nvdisasm) | censo de 888 operaciones |
+| Cabecera de texturas y warps por SM en las plantillas del dispositivo | las de la RTX 50: `hopperTextureHeader: true`, `warpsPerSM` 48 | cabecera V2 solo desde Hopper (open-gpu-doc: `clc997tex.h` no la tiene, `clcb97tex.h` sí), `false` en Turing, Ampere y Ada; 32 warps en Turing | sin tarjeta; en cc 8.9 no cambia las instrucciones de los shaders del sistema |
 | Clases del RM (canal, copia, 3D, cómputo, vídeo, doorbell) | ya por familia (`NVG_CLASS_IS`) | igual | todas las de TU10x a GB20x en `g_gpu_class_list.c` de NVIDIA 620.85.02 |
 | Motor de copia y canal del kernel | el RM elige de su lista | igual (Turing incluido) | ab5799f, 1ddeab0 |
 | BAR1 y primer encendido | medido en la 5050 | por serie (ab5799f) | la 4060 movió su BAR1 igual |
