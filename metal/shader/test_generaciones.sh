@@ -16,6 +16,7 @@ here=$(cd "$(dirname "$0")" && pwd); X=$(cd "$here/../.." && pwd); R=$X/shader/n
 CCS=${GEN_CC:-7.5 8.6 8.9}; J=${GEN_JOBS:-4}
 export NVG_COMPILE_TIMEOUT=${NVG_COMPILE_TIMEOUT:-300}   # a loaded machine is slow, never a refusal
 O=${GEN_OUT:-$(mktemp -d "${TMPDIR:-/tmp}/generaciones.XXXXXX")}; mkdir -p "$O"
+export WS_FUNCS_CACHE=${WS_FUNCS_CACHE:-$O/funcs.json}   # llvm-dis once for every generation
 tool() { for c in ${1}-20 ${1}-19 ${1}-18 $1 /opt/local/libexec/llvm-20/bin/$1 /opt/local/libexec/llvm-19/bin/$1; do command -v "$c" >/dev/null && { echo "$c"; return; }; done; }
 AS=${LLVM_AS:-$(tool llvm-as)}; export LLVM_DIS=${LLVM_DIS:-$(tool llvm-dis)}
 [ -n "$AS" ] && [ -n "$LLVM_DIS" ] || { echo "GENERACIONES FAIL no llvm-as/llvm-dis (LLVM_AS, LLVM_DIS)"; exit 1; }

@@ -41,7 +41,21 @@ TWINS = {  # QuartzCore's imageblock kernels and the functions that do the same 
     'variable_blur_downsample_compute': 'variable_blur_downsample_frag, variable_blur_clamp_downsample_frag'}
 os.makedirs(OUT + '/air', exist_ok=True)
 
-funcs = []   # (lib, type, name, air path, constants [(name, type, index)])
+# the function constants need llvm-dis on every function: in parallel, and kept in $WS_FUNCS_CACHE (json) for the next
+# pass over the same libraries (test_generaciones.sh: one per generation)
+import json
+CACHE = os.environ.get('WS_FUNCS_CACHE')
+known = json.load(open(CACHE)) if CACHE and os.path.exists(CACHE) else {}
+def consts_of(air):
+    ll = subprocess.run([DIS, air, '-o', '-'], capture_output=True, text=True).stdout
+    nodes = dict(re.findall(r'^!(\d+) = (?:distinct )?!\{(.*)\}$', ll, re.M))
+    m = re.search(r'^!air\.function_constants = !\{(.*)\}$', ll, re.M)
+    consts = []
+    for ref in re.findall(r'!(\d+)', m.group(1)) if m else []:
+        c = re.match(r'.*?!"(\w+)", !"([^"]+)", i32 (\d+)', nodes.get(ref, ''))
+        if c: consts.append((c.group(2), c.group(1), int(c.group(3))))
+    return consts
+listed = []   # (lib, type, name, air path)
 for lib, suffix in LIBS:
     ml = [f for f in os.listdir(MLD) if f.endswith(suffix)]
     if len(ml) != 1: sys.exit('no single %s in %s' % (suffix, MLD))
@@ -52,14 +66,13 @@ for lib, suffix in LIBS:
     lp.check_returncode(); out = lp.stdout
     for line in out.splitlines():
         _, ty, name, air = line.split('\t')
-        ll = subprocess.run([DIS, air, '-o', '-'], capture_output=True, text=True).stdout
-        nodes = dict(re.findall(r'^!(\d+) = (?:distinct )?!\{(.*)\}$', ll, re.M))
-        m = re.search(r'^!air\.function_constants = !\{(.*)\}$', ll, re.M)
-        consts = []
-        for ref in re.findall(r'!(\d+)', m.group(1)) if m else []:
-            c = re.match(r'.*?!"(\w+)", !"([^"]+)", i32 (\d+)', nodes.get(ref, ''))
-            if c: consts.append((c.group(2), c.group(1), int(c.group(3))))
-        funcs.append((lib, ty, name, air, consts))
+        listed.append((lib, ty, name, air))
+def key(lib, ty, name, air): return '%s\t%s\t%s\t%d' % (lib, ty, name, os.path.getsize(air))
+todo = [f for f in listed if key(*f) not in known]
+with cf.ThreadPoolExecutor(max(J, os.cpu_count() or 4)) as ex:
+    for f, c in zip(todo, ex.map(lambda f: consts_of(f[3]), todo)): known[key(*f)] = c
+if CACHE and todo: json.dump(known, open(CACHE + '.tmp', 'w')); os.replace(CACHE + '.tmp', CACHE)
+funcs = [(lib, ty, name, air, [tuple(c) for c in known[key(lib, ty, name, air)]]) for lib, ty, name, air in listed]   # (lib, type, name, air path, constants)
 
 INTS = {'char', 'uchar', 'short', 'ushort', 'int', 'uint', 'long', 'ulong'}
 def variants(consts):

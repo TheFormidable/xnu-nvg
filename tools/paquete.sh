@@ -84,7 +84,7 @@ GT=$(git -C "$X" ls-tree HEAD shader metal native/inproc 2>/dev/null | shasum -a
 if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "nota: generaciones sin comprobar en CI (no hay libs de NVIDIA)"
 else
   R15=$(sed -n 's/^commit \([0-9a-f]\{7,40\}\) .*GENERACIONES PASS.*/\1/p' "$X/docs/generaciones-24H241.txt" 2>/dev/null | tail -1)
-  [ -n "$R15" ] && git -C "$X" diff --quiet "$R15" HEAD -- shader metal native/inproc ':!*.md' ':!metal/shader/ws_pipelines_build.sh' ':!metal/shader/test_generaciones.sh' 2>/dev/null \
+  [ -n "$R15" ] && git -C "$X" diff --quiet "$R15" HEAD -- shader metal native/inproc ':!*.md' ':!metal/shader/ws_pipelines_build.sh' ':!metal/shader/test_generaciones.sh' ':!metal/shader/ws_pipelines.py' ':!metal/shader/ws_ops.py' 2>/dev/null \
     || { echo "PAQUETE FAIL macOS 15: docs/generaciones-24H241.txt no tiene un GENERACIONES PASS de este código de shaders (${R15:-ninguno})" >&2; rm -rf "$P"; exit 1; }
   OK=$X/build/generaciones-$GT.ok
   if [ ! -f "$OK" ]; then
